@@ -1317,6 +1317,100 @@
     return SQLJS_PROMISE;
   }
 
+  /* ---- Disassembler (engine: Capstone 5.0.5, BSD-3-Clause, compiled to WASM, loaded on demand from vendor/capstone) ---- */
+  var DSM_ARCHS = [['x86-64', 2], ['x86-32', 1], ['x86-16', 0], ['ARM (32-bit)', 3], ['Thumb', 4], ['ARM64 (AArch64)', 5], ['MIPS32 big-endian', 6], ['MIPS32 little-endian', 7], ['RISC-V 32', 8], ['RISC-V 64', 9]];
+  var DSM_PROMISE = null;
+  function loadCapstone() {
+    if (DSM_PROMISE) return DSM_PROMISE;
+    DSM_PROMISE = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = 'vendor/capstone/capstone.js';
+      s.onload = function () { window.createCapstone({ locateFile: function (f) { return 'vendor/capstone/' + f; } }).then(res, rej); };
+      s.onerror = function () { DSM_PROMISE = null; rej(new Error('engine not available offline yet')); };
+      document.head.appendChild(s);
+    });
+    return DSM_PROMISE;
+  }
+  function hexToBytes(str) {
+    var t = String(str).replace(/0x/gi, ' ').replace(/\\x/gi, ' ').replace(/[,;:\s]+/g, '');
+    if (!t) return { ok: false, err: 'empty' };
+    if (/[^0-9a-fA-F]/.test(t)) return { ok: false, err: 'not hex' };
+    if (t.length % 2) return { ok: false, err: 'odd number of hex digits' };
+    var b = new Uint8Array(t.length / 2);
+    for (var i = 0; i < b.length; i++) b[i] = parseInt(t.substr(i * 2, 2), 16);
+    return { ok: true, bytes: b };
+  }
+  /* Run the wasm. M is the Capstone module. Returns {rows:[{addr,size,hex,mn,ops}], err}. */
+  function disRun(M, arch, att, bytes, addr, max) {
+    var p = M._malloc(Math.max(1, bytes.length)); M.HEAPU8.set(bytes, p);
+    var cnt = M._malloc(4), er = M._malloc(4);
+    var lo = addr % 4294967296, hi = Math.floor(addr / 4294967296);
+    var r = M._dis(arch, att ? 1 : 0, p, bytes.length, lo >>> 0, hi >>> 0, max || 0, cnt, er);
+    var txt = r ? M.UTF8ToString(r) : '', e = M.getValue(er, 'i32');
+    if (r) M._free(r); M._free(p); M._free(cnt); M._free(er);
+    var rows = txt ? txt.split('\n').filter(Boolean).map(function (l) { var f = l.split('\t'); return { addr: f[0], size: +f[1], hex: f[2], mn: f[3], ops: f[4] || '' }; }) : [];
+    return { rows: rows, err: e };
+  }
+  /* ELF / PE header parser (pure JS). */
+  function binParse(b) {
+    var dv = new DataView(b.buffer, b.byteOffset, b.byteLength), n = b.length;
+    function u16(o, le) { return dv.getUint16(o, le); }
+    function u32(o, le) { return dv.getUint32(o, le); }
+    function u64(o, le) { var l = le ? u32(o, true) : u32(o + 4, false), h = le ? u32(o + 4, true) : u32(o, false); return h * 4294967296 + l; }
+    function cstr(o, max) { var s = ''; for (var i = o; i < Math.min(n, o + (max || 64)) && b[i]; i++) s += String.fromCharCode(b[i]); return s; }
+    try {
+      if (n >= 20 && b[0] === 0x7f && b[1] === 0x45 && b[2] === 0x4c && b[3] === 0x46) {
+        var c64 = b[4] === 2, le = b[5] !== 2, w = c64 ? 8 : 4;
+        var rd = function (o) { return c64 ? u64(o, le) : u32(o, le); };
+        var mach = u16(18, le), type = u16(16, le), entry = rd(24);
+        var MN = { 3: 'x86', 62: 'x86-64', 40: 'ARM', 183: 'AArch64', 8: 'MIPS', 243: 'RISC-V', 20: 'PowerPC', 21: 'PowerPC64', 22: 'S390', 42: 'SuperH', 50: 'IA-64', 258: 'LoongArch' };
+        var arch = mach === 3 ? 1 : mach === 62 ? 2 : mach === 40 ? 3 : mach === 183 ? 5 : mach === 8 ? (le ? 7 : 6) : mach === 243 ? (c64 ? 9 : 8) : -1;
+        var TY = { 1: 'relocatable', 2: 'executable', 3: 'shared object / PIE', 4: 'core' };
+        var shoff = c64 ? u64(40, le) : u32(32, le), shentsize = u16(c64 ? 58 : 46, le), shnum = u16(c64 ? 60 : 48, le), shstr = u16(c64 ? 62 : 50, le);
+        var secs = [], i, o;
+        if (shoff && shentsize && shnum && shoff + shnum * shentsize <= n) {
+          var strOff = 0;
+          if (shstr < shnum) strOff = rd(shoff + shstr * shentsize + (c64 ? 24 : 16));
+          for (i = 0; i < shnum; i++) {
+            o = shoff + i * shentsize;
+            var nm = u32(o, le), ty = u32(o + 4, le), fl = rd(o + 8), ad = rd(o + 8 + w), of = rd(o + 8 + 2 * w), sz = rd(o + 8 + 3 * w);
+            secs.push({ name: strOff ? cstr(strOff + nm) : '', addr: ad, off: of, size: sz, exec: (fl & 4) !== 0, alloc: (fl & 2) !== 0, nobits: ty === 8 });
+          }
+        }
+        var loads = [], phoff = c64 ? u64(32, le) : u32(28, le), phsz = u16(c64 ? 54 : 42, le), phn = u16(c64 ? 56 : 44, le);
+        if (phoff && phsz && phn && phoff + phn * phsz <= n) for (i = 0; i < phn; i++) {
+          o = phoff + i * phsz;
+          if (u32(o, le) === 1) loads.push(c64 ? { off: u64(o + 8, le), vaddr: u64(o + 16, le), filesz: u64(o + 32, le) } : { off: u32(o + 4, le), vaddr: u32(o + 8, le), filesz: u32(o + 16, le) });
+        }
+        var eo = -1;
+        loads.forEach(function (l) { if (eo < 0 && entry >= l.vaddr && entry < l.vaddr + l.filesz) eo = l.off + (entry - l.vaddr); });
+        if (eo < 0) secs.forEach(function (s) { if (eo < 0 && s.alloc && !s.nobits && s.addr && entry >= s.addr && entry < s.addr + s.size) eo = s.off + (entry - s.addr); });
+        return { ok: true, format: 'ELF', bits: c64 ? 64 : 32, endian: le ? 'little' : 'big', machine: MN[mach] || ('0x' + mach.toString(16)), type: TY[type] || ('0x' + type.toString(16)), arch: arch, entry: entry, entryOff: eo, base: 0, sections: secs.filter(function (s) { return s.name || s.size; }) };
+      }
+      if (n >= 64 && b[0] === 0x4d && b[1] === 0x5a) {
+        var pe = u32(0x3c, true);
+        if (pe + 24 > n || u32(pe, true) !== 0x4550) return { ok: false, err: 'MZ header without a valid PE signature (DOS-only or truncated)' };
+        var m = u16(pe + 4, true), ns = u16(pe + 6, true), osz = u16(pe + 20, true), op = pe + 24;
+        var magic = u16(op, true), plus = magic === 0x20b;
+        if (magic !== 0x10b && magic !== 0x20b) return { ok: false, err: 'PE optional header magic 0x' + magic.toString(16) + ' not recognised' };
+        var PM = { 0x14c: 'x86', 0x8664: 'x86-64', 0x1c0: 'ARM', 0x1c4: 'ARM Thumb-2', 0xaa64: 'ARM64', 0x200: 'IA-64', 0x5064: 'RISC-V 64', 0x166: 'MIPS' };
+        var parch = m === 0x14c ? 1 : m === 0x8664 ? 2 : m === 0x1c0 ? 3 : m === 0x1c4 ? 4 : m === 0xaa64 ? 5 : m === 0x5064 ? 9 : -1;
+        var erva = u32(op + 16, true), ib = plus ? u64(op + 24, true) : u32(op + 28, true);
+        var ps = [], so = op + osz;
+        for (i = 0; i < ns && so + 40 * (i + 1) <= n; i++) {
+          o = so + 40 * i;
+          var vs = u32(o + 8, true), va = u32(o + 12, true), rs = u32(o + 16, true), rp = u32(o + 20, true), ch = u32(o + 36, true);
+          ps.push({ name: cstr(o, 8), addr: ib + va, rva: va, off: rp, size: Math.min(vs || rs, rs || vs), exec: (ch & 0x20000000) !== 0, vsize: vs, rawsize: rs });
+        }
+        var peo = -1;
+        ps.forEach(function (s) { if (peo < 0 && erva >= s.rva && erva < s.rva + Math.max(s.vsize, s.rawsize)) peo = s.off + (erva - s.rva); });
+        var chars = u16(pe + 22, true);
+        return { ok: true, format: plus ? 'PE32+' : 'PE32', bits: plus ? 64 : 32, endian: 'little', machine: PM[m] || ('0x' + m.toString(16)), type: (chars & 0x2000) ? 'DLL' : (chars & 2) ? 'executable' : 'object', arch: parch, entry: ib + erva, entryOff: peo, base: ib, sections: ps };
+      }
+      if (n >= 4 && ((u32(0, false) === 0xfeedface || u32(0, false) === 0xfeedfacf) || (u32(0, true) === 0xfeedface || u32(0, true) === 0xfeedfacf || u32(0, false) === 0xcafebabe))) return { ok: false, err: 'Mach-O file detected. Its headers are not parsed here; paste the code bytes and pick the architecture.' };
+    } catch (e) { return { ok: false, err: 'Header is truncated or corrupt' }; }
+    return { ok: false, err: 'Not an ELF or PE file' };
+  }
+
   /* ---- Diff v2: Myers line diff, ignore options, word-level highlights, side-by-side rows ---- */
   function diffNorm(s, o) {
     if (o.ignoreCase) s = s.toLowerCase();
@@ -2156,7 +2250,9 @@
   }
   function fcIsText(bytes) {
     var n = Math.min(bytes.length, 8000);
-    for (var i = 0; i < n; i++) if (bytes[i] === 0) return false;
+    var ctl = 0;
+    for (var i = 0; i < n; i++) { var b = bytes[i]; if (b === 0) return false; if ((b < 9 || (b > 13 && b < 32)) && b !== 27) ctl++; }
+    if (n && ctl / n > 0.02) return false;
     try { new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, bytes.length)); return true; } catch (e) { return false; }
   }
 
@@ -2466,7 +2562,8 @@
     { search: 'mermaid diagram editor flowchart sequence gantt er class state live preview مخطط ميرميد محرر رسم انسيابي' },
     { search: 'openapi swagger validator api spec yaml json endpoints docs preview تحقق واجهة برمجة مواصفات توثيق' },
     { search: 'database connection string parser builder mysql postgres postgresql jdbc url libpq dsn uri سلسلة اتصال قاعدة بيانات' },
-    { search: 'folder compare directory diff sync beyond compare ultracompare winmerge مقارنة مجلدات اختلاف ملفات' }
+    { search: 'folder compare directory diff sync beyond compare ultracompare winmerge مقارنة مجلدات اختلاف ملفات' },
+    { search: 'disassembler disassemble capstone elf pe header viewer x86 arm arm64 thumb mips riscv assembly machine code hex objdump ida binary مفكك تجميع ثنائي رأس ملف' },
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -2542,6 +2639,7 @@
       oa: 'OpenAPI validator', oaD: 'Paste an OpenAPI 3.x or Swagger 2.0 spec (JSON or YAML). Checks structure, path parameters, responses, duplicate IDs, $ref links and security names, then lists the endpoints. Runs on your device.', oaBtn: 'Validate', oaErr: 'Cannot read spec: ', oaValid: 'Valid. ', oaInvalid: 'Not valid. ', oaCount: ' errors, ', oaWarn: ' warnings', oaEps: 'Endpoints', oaNoIssues: 'No problems found.',
       dlD: 'Or paste SQL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM; PostgreSQL, MySQL or SQLite) and convert it to DBML. Other statements are ignored.', dlBtn: 'Convert SQL to DBML', dlErr: 'SQL import error: ', dlOk: ' tables, ', dlRefs: ' relationships.',
       cs: 'Connection string parser', csD: 'Paste a MySQL, MariaDB or PostgreSQL connection string (URL, JDBC, libpq keywords or key=value;) to split it into fields, or fill the fields to build every format. Nothing leaves your device.', csIn: 'Connection string', csParse: 'Parse', csEngine: 'Database', csHost: 'Host (comma-separate several)', csPort: 'Port (one per host, comma-separated)', csUser: 'User', csPass: 'Password', csDb: 'Database name', csParams: 'Options, one key=value per line', csMask: 'Hide password in the output', csErr: 'Cannot read the string: ', csFmt: 'Detected format: ',
+      dsm: 'Disassembler and ELF/PE viewer', dsmD: 'Paste machine code as hex, or open an ELF or PE file. Shows the headers, then disassembles with Capstone (compiled to WebAssembly, runs offline). Raw hex needs the right architecture selected; a file sets it for you.', dsmHex: 'Hex bytes', dsmFile: 'ELF or PE file', dsmArch: 'Architecture', dsmSyn: 'Syntax', dsmBase: 'Base address (hex)', dsmFrom: 'Disassemble from', dsmRaw: 'Start of file / pasted bytes', dsmEntry: 'Entry point', dsmGo: 'Disassemble', dsmNeed: 'Paste hex bytes or open a file first.', dsmBadHex: 'Hex problem: ', dsmNone: 'Nothing decoded. Check the architecture and the start offset.', dsmErr: 'Could not load the engine: ', dsmLoading: 'Loading the engine...', dsmCount: ' instructions (stops at 5000; file input reads 4096 bytes at most).', dsmNoArch: 'This machine type is not supported by the disassembler. Headers are shown only.',
       fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
@@ -2595,6 +2693,7 @@
       oa: 'مدقّق OpenAPI', oaD: 'الصق مواصفات OpenAPI 3.x أو Swagger 2.0 (بصيغة JSON أو YAML). يفحص البنية ومعاملات المسار والاستجابات والمعرّفات المكررة وروابط $ref وأسماء الأمان، ثم يعرض نقاط النهاية. يعمل على جهازك.', oaBtn: 'تحقّق', oaErr: 'تعذّرت قراءة المواصفات: ', oaValid: 'صالحة. ', oaInvalid: 'غير صالحة. ', oaCount: ' أخطاء، ', oaWarn: ' تحذيرات', oaEps: 'نقاط النهاية', oaNoIssues: 'لا مشاكل.',
       dlD: 'أو الصق SQL (‏CREATE TABLE وALTER TABLE ... FOREIGN KEY وCREATE TYPE ... ENUM، بصيغة PostgreSQL أو MySQL أو SQLite) لتحويله إلى DBML. تُتجاهل بقية الأوامر.', dlBtn: 'حوّل SQL إلى DBML', dlErr: 'خطأ في استيراد SQL: ', dlOk: ' جداول، ', dlRefs: ' علاقات.',
       cs: 'محلّل سلسلة الاتصال', csD: 'الصق سلسلة اتصال MySQL أو MariaDB أو PostgreSQL (رابط أو JDBC أو كلمات libpq أو مفتاح=قيمة;) لتفكيكها إلى حقول، أو املأ الحقول لتوليد كل الصيغ. لا يغادر شيء جهازك.', csIn: 'سلسلة الاتصال', csParse: 'حلّل', csEngine: 'قاعدة البيانات', csHost: 'المضيف (افصل بفواصل إن تعدد)', csPort: 'المنفذ (واحد لكل مضيف، بفواصل)', csUser: 'المستخدم', csPass: 'كلمة المرور', csDb: 'اسم قاعدة البيانات', csParams: 'خيارات، مفتاح=قيمة في كل سطر', csMask: 'أخفِ كلمة المرور في الناتج', csErr: 'تعذّرت قراءة السلسلة: ', csFmt: 'الصيغة المكتشفة: ',
+      dsm: 'مفكّك الشيفرة وعارض ترويسة ELF/PE', dsmD: 'الصق شيفرة الآلة بصيغة هيكس أو افتح ملف ELF أو PE. يعرض الترويسات ثم يفككها بمكتبة Capstone (مترجمة إلى WebAssembly وتعمل دون اتصال). للهيكس الخام اختر المعمارية الصحيحة، أما الملف فيضبطها تلقائياً.', dsmHex: 'بايتات هيكس', dsmFile: 'ملف ELF أو PE', dsmArch: 'المعمارية', dsmSyn: 'الصيغة', dsmBase: 'العنوان الأساسي (هيكس)', dsmFrom: 'فكّك من', dsmRaw: 'بداية الملف أو البايتات الملصقة', dsmEntry: 'نقطة الدخول', dsmGo: 'فكّك', dsmNeed: 'الصق بايتات هيكس أو افتح ملفاً أولاً.', dsmBadHex: 'مشكلة في الهيكس: ', dsmNone: 'لم يُفكّ شيء. تحقق من المعمارية ومن موضع البداية.', dsmErr: 'تعذّر تحميل المحرك: ', dsmLoading: 'جارٍ تحميل المحرك...', dsmCount: ' تعليمة (يتوقف عند 5000، والملف يُقرأ منه 4096 بايت كحد أقصى).', dsmNoArch: 'نوع الجهاز هذا غير مدعوم في المفكك. تُعرض الترويسات فقط.',
       fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
@@ -3529,6 +3628,65 @@
     wrap.appendChild(fcmTable);
     wrap.appendChild(fcmDetail);
 
+    var dsmHex = el('textarea', { rows: '4', dir: 'ltr', spellcheck: 'false', placeholder: '55 48 89 e5 b8 01 00 00 00 5d c3', 'aria-label': S.dsmHex });
+    var dsmFile = el('input', { type: 'file', 'aria-label': S.dsmFile });
+    var dsmArch = el('select', { 'aria-label': S.dsmArch }); DSM_ARCHS.forEach(function (a) { dsmArch.appendChild(el('option', { value: String(a[1]), text: a[0] })); });
+    var dsmSyn = el('select', { 'aria-label': S.dsmSyn }, [el('option', { value: '0', text: 'Intel' }), el('option', { value: '1', text: 'AT&T' })]);
+    var dsmBase = el('input', { type: 'text', dir: 'ltr', value: '0x1000', size: '14', 'aria-label': S.dsmBase });
+    var dsmFrom = el('select', { 'aria-label': S.dsmFrom });
+    var dsmInfo = el('pre', { class: 'dtout', dir: 'ltr', style: 'display:none' }), dsmOut = el('pre', { class: 'dtout', dir: 'ltr', style: 'display:none' });
+    var dsmErr = el('p', { class: 'err', style: 'display:none' }), dsmBin = null, dsmHdr = null;
+    function dsmFail(m) { dsmErr.style.display = ''; dsmErr.textContent = m; }
+    function hex(n) { return '0x' + n.toString(16); }
+    function dsmFill() {
+      dsmFrom.innerHTML = ''; dsmFrom.appendChild(el('option', { value: 'raw', text: S.dsmRaw }));
+      dsmInfo.style.display = 'none';
+      if (!dsmHdr || !dsmHdr.ok) { if (dsmBin && dsmHdr) { dsmInfo.style.display = ''; dsmInfo.textContent = dsmHdr.err; } return; }
+      var h = dsmHdr;
+      if (h.entryOff >= 0) dsmFrom.appendChild(el('option', { value: 'entry', text: S.dsmEntry + ' ' + hex(h.entry) }));
+      h.sections.forEach(function (s, i) { if (s.exec && s.size && !s.nobits) dsmFrom.appendChild(el('option', { value: 's' + i, text: (s.name || '?') + ' ' + hex(s.addr) + ' (' + s.size + ' B)' })); });
+      dsmFrom.value = h.entryOff >= 0 ? 'entry' : 'raw';
+      if (h.arch >= 0) dsmArch.value = String(h.arch);
+      dsmInfo.style.display = '';
+      dsmInfo.textContent = h.format + (h.bits ? ' ' + h.bits + '-bit' : '') + ', ' + h.endian + '-endian, ' + h.machine + ', ' + h.type + '\nentry ' + hex(h.entry) + (h.entryOff >= 0 ? ' (file offset ' + hex(h.entryOff) + ')' : '') + (h.format.indexOf('PE') === 0 ? '\nimage base ' + hex(h.base) : '') + '\n\n' +
+        h.sections.map(function (s) { return (s.name || '?').padEnd(14) + ' addr ' + hex(s.addr).padEnd(14) + ' off ' + hex(s.off).padEnd(10) + ' size ' + s.size + (s.exec ? '  [exec]' : ''); }).join('\n') + (h.arch < 0 ? '\n\n' + S.dsmNoArch : '');
+    }
+    dsmFile.addEventListener('change', function () {
+      var f = dsmFile.files[0]; if (!f) return;
+      f.arrayBuffer().then(function (ab) {
+        dsmBin = new Uint8Array(ab); dsmHdr = binParse(dsmBin); dsmErr.style.display = 'none';
+        if (!dsmHdr.ok) { dsmHex.value = ''; }
+        else if (dsmHdr.format === 'ELF' || dsmHdr.format.indexOf('PE') === 0) dsmHex.value = '';
+        dsmFill();
+      });
+    });
+    function dsmGo() {
+      dsmErr.style.display = 'none'; dsmOut.style.display = 'none';
+      var bytes, addr = parseInt(String(dsmBase.value).trim(), 16), from = dsmFrom.value;
+      if (dsmHex.value.trim()) { var hb = hexToBytes(dsmHex.value); if (!hb.ok) return dsmFail(S.dsmBadHex + hb.err); bytes = hb.bytes; from = 'raw'; }
+      else if (dsmBin) {
+        if (from === 'raw') bytes = dsmBin;
+        else if (from === 'entry') { bytes = dsmBin.subarray(dsmHdr.entryOff, Math.min(dsmBin.length, dsmHdr.entryOff + 4096)); addr = dsmHdr.entry; }
+        else { var sc = dsmHdr.sections[+from.slice(1)]; bytes = dsmBin.subarray(sc.off, Math.min(dsmBin.length, sc.off + sc.size)); addr = sc.addr; }
+      } else return dsmFail(S.dsmNeed);
+      if (from === 'raw' && (isNaN(addr) || addr < 0)) addr = isNaN(addr) ? 0 : addr;
+      var cap = from === 'raw' && dsmBin && !dsmHex.value.trim() ? 4096 : 0; if (cap) bytes = bytes.subarray(0, cap);
+      dsmOut.style.display = ''; dsmOut.textContent = S.dsmLoading;
+      loadCapstone().then(function (M) {
+        var r = disRun(M, +dsmArch.value, dsmSyn.value === '1', bytes, addr, 5000);
+        if (!r.rows.length) { dsmOut.style.display = 'none'; return dsmFail(S.dsmNone); }
+        var w = Math.max.apply(null, r.rows.map(function (x) { return x.hex.length; }));
+        dsmOut.textContent = r.rows.map(function (x) { return x.addr.padStart(8, '0') + '  ' + x.hex.padEnd(Math.min(w, 24)) + '  ' + x.mn.padEnd(8) + ' ' + x.ops; }).join('\n') + '\n\n' + r.rows.length + S.dsmCount;
+      }).catch(function (e) { dsmOut.style.display = 'none'; dsmFail(S.dsmErr + e.message); });
+    }
+    wrap.appendChild(el('h2', { text: S.dsm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.dsmD }));
+    wrap.appendChild(dsmHex);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [dsmFile]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [dsmArch, dsmSyn, el('label', { class: 'muted', text: S.dsmBase + ' ' }, [dsmBase]), dsmFrom]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.dsmGo, onclick: dsmGo })]));
+    wrap.appendChild(dsmErr); wrap.appendChild(dsmInfo); wrap.appendChild(dsmOut);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -3592,5 +3750,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

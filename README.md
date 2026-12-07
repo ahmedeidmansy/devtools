@@ -37,6 +37,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - ULID and nanoid generator: time-sortable ULID, URL-safe nanoid
 - CIDR / IPv4 subnet calculator: network, mask, wildcard, broadcast, host range, counts (/31 and /32 handled)
 - JSONPath tester: subset with . [] [n] [-n] [*] .. and slices; no filters or scripts
+- Disassembler and ELF/PE header viewer: Capstone (x86-16/32/64, ARM, Thumb, ARM64, MIPS, RISC-V), Intel or AT&T syntax, entry point and executable sections of ELF and PE files; runs offline
 - Date difference: calendar-aware years/months/days, total days, weeks, weekdays
 - chmod calculator: octal <-> symbolic, setuid/setgid/sticky
 - ASCII table: 0-127 with filter
@@ -64,3 +65,4 @@ Author: @ahmedeidmansy. MIT licence.
 
 - sql.js 1.17.0 (MIT), in `vendor/sqljs/`, used by the SQLite viewer. Licence file included. It bundles SQLite, which is public domain.
 - Mermaid 12.4.1 (MIT), in `vendor/mermaid/`, used by the Mermaid editor. Licence and its third-party notices are included. Copyright Knut Sveidqvist and contributors.
+- Capstone 5.0.5 (BSD-3-Clause, Copyright (c) 2013, COSEINC; parts LLVM/NCSA), compiled to WebAssembly from the official source, in `vendor/capstone/`, used by the disassembler. Licences, notices and the wrapper source are included.

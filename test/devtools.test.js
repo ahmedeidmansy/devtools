@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 42, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 43, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 42);
+assert.strictEqual(D.TOOLS_META.length, 43);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 42);
+assert.strictEqual(D.TOOLS_META.length, 43);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -703,6 +703,59 @@ console.log('devtools ddl and connection string tests passed');
   var hx = D.fcHexDump(new Uint8Array(20).map(function (_, i) { return 65 + i; }), 255);
   assert.strictEqual(hx.split('\n').length, 2); assert.ok(hx.indexOf('000000ff  41 42 43 44 45 46 47 48  49 4a 4b 4c 4d 4e 4f 50  |ABCDEFGHIJKLMNOP|') === 0, hx);
   assert.ok(D.fcIsText(new Uint8Array(Buffer.from('héllo'))) && !D.fcIsText(new Uint8Array([104, 0, 105])) && !D.fcIsText(new Uint8Array([0xff, 0xfe, 0xfa])));
+  assert.ok(!D.fcIsText(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])), 'control-byte data is binary'); assert.ok(D.fcIsText(new Uint8Array(Buffer.from('a\tb\r\nc\u001b[0m'))), 'tabs, CRLF and ANSI escapes stay text');
   assert.ok(D.fcIgnored('a/.git/x', ['.git']) && !D.fcIgnored('a/gitx/x', ['.git']) && D.fcIgnored('node_modules', ['node_modules']));
   console.log('devtools folder compare tests passed');
+})().catch(function (e) { console.error(e); process.exit(1); });
+
+/* ---- Disassembler: hex parsing, ELF / PE header parser, Capstone wasm vectors ---- */
+(function () {
+  var H = D.hexToBytes;
+  assert.deepStrictEqual(Array.from(H('55 48 89 e5').bytes), [0x55, 0x48, 0x89, 0xe5]);
+  assert.deepStrictEqual(Array.from(H('\\x55\\x48,0x89;e5').bytes), [0x55, 0x48, 0x89, 0xe5]);
+  assert.strictEqual(H('5').ok, false); assert.strictEqual(H('zz').ok, false); assert.strictEqual(H('').ok, false);
+  // minimal ELF64 LE: header only + one PT_LOAD + .text section
+  var e = Buffer.alloc(0x200);
+  e.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1]); e.writeUInt16LE(2, 16); e.writeUInt16LE(62, 18);
+  e.writeBigUInt64LE(0x401010n, 24); e.writeBigUInt64LE(64n, 32); e.writeBigUInt64LE(0x100n, 40);
+  e.writeUInt16LE(64, 52); e.writeUInt16LE(56, 54); e.writeUInt16LE(1, 56); e.writeUInt16LE(64, 58); e.writeUInt16LE(3, 60); e.writeUInt16LE(2, 62);
+  e.writeUInt32LE(1, 64); e.writeBigUInt64LE(0n, 72); e.writeBigUInt64LE(0x400000n, 80); e.writeBigUInt64LE(0x200n, 96);
+  e.write('\0.text\0.shstrtab\0', 0x1c0, 'latin1');
+  function sh(i, nm, ty, fl, ad, of, sz) { var o = 0x100 + i * 64; e.writeUInt32LE(nm, o); e.writeUInt32LE(ty, o + 4); e.writeBigUInt64LE(BigInt(fl), o + 8); e.writeBigUInt64LE(BigInt(ad), o + 16); e.writeBigUInt64LE(BigInt(of), o + 24); e.writeBigUInt64LE(BigInt(sz), o + 32); }
+  sh(1, 1, 1, 6, 0x401000, 0x1000 - 0xe00, 0x40); sh(2, 7, 3, 0, 0, 0x1c0, 0x10);
+  var r = D.binParse(new Uint8Array(e));
+  assert.ok(r.ok); assert.strictEqual(r.format, 'ELF'); assert.strictEqual(r.bits, 64); assert.strictEqual(r.machine, 'x86-64'); assert.strictEqual(r.arch, 2);
+  assert.strictEqual(r.entry, 0x401010); assert.strictEqual(r.entryOff, 0x210); assert.strictEqual(r.type, 'executable');
+  assert.ok(r.sections.some(function (s) { return s.name === '.text' && s.exec; }));
+  // minimal PE32+ x64
+  var p = Buffer.alloc(0x400);
+  p.write('MZ'); p.writeUInt32LE(0x80, 0x3c); p.write('PE\0\0', 0x80, 'latin1'); p.writeUInt16LE(0x8664, 0x84); p.writeUInt16LE(1, 0x86); p.writeUInt16LE(0xf0, 0x94); p.writeUInt16LE(0x22, 0x96);
+  var op = 0x98; p.writeUInt16LE(0x20b, op); p.writeUInt32LE(0x1000, op + 16); p.writeBigUInt64LE(0x140000000n, op + 24);
+  var so = op + 0xf0; p.write('.text', so, 'latin1'); p.writeUInt32LE(0x100, so + 8); p.writeUInt32LE(0x1000, so + 12); p.writeUInt32LE(0x200, so + 16); p.writeUInt32LE(0x200, so + 20); p.writeUInt32LE(0x60000020, so + 36);
+  r = D.binParse(new Uint8Array(p));
+  assert.ok(r.ok); assert.strictEqual(r.format, 'PE32+'); assert.strictEqual(r.machine, 'x86-64'); assert.strictEqual(r.entry, 0x140001000); assert.strictEqual(r.entryOff, 0x200); assert.strictEqual(r.base, 0x140000000);
+  assert.ok(r.sections[0].exec); assert.strictEqual(r.sections[0].name, '.text');
+  assert.strictEqual(D.binParse(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])).ok, false);
+  assert.strictEqual(D.binParse(new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 62, 0])).ok, false, 'truncated ELF is an error, not a crash');
+  assert.strictEqual(D.binParse(new Uint8Array(Buffer.from('MZ' + 'x'.repeat(80)))).ok, false);
+  // real Capstone wasm
+  var fs = require('fs'), path = require('path');
+  var cdir = path.join(__dirname, '..', 'vendor', 'capstone');
+  var mod = require(path.join(cdir, 'capstone.js'));
+  return mod({ locateFile: function (f) { return path.join(cdir, f); } }).then(function (M) {
+    function T(arch, att, hex) { var rr = D.disRun(M, arch, att, D.hexToBytes(hex).bytes, 0x1000, 0); return rr.rows.map(function (x) { return (x.mn + ' ' + x.ops).trim(); }); }
+    assert.deepStrictEqual(T(2, 0, '55 48 89 e5 b8 01 00 00 00 5d c3'), ['push rbp', 'mov rbp, rsp', 'mov eax, 1', 'pop rbp', 'ret']);
+    assert.deepStrictEqual(T(2, 1, '55 48 89 e5 c3'), ['pushq %rbp', 'movq %rsp, %rbp', 'retq']);
+    assert.deepStrictEqual(T(1, 0, '89 d8 c3'), ['mov eax, ebx', 'ret']);
+    assert.deepStrictEqual(T(0, 0, 'b8 34 12 cd 21'), ['mov ax, 0x1234', 'int 0x21']);
+    assert.deepStrictEqual(T(5, 0, 'fd 7b bf a9 c0 03 5f d6'), ['stp x29, x30, [sp, #-0x10]!', 'ret']);
+    assert.deepStrictEqual(T(4, 0, '70 b5 00 bf 70 bd'), ['push {r4, r5, r6, lr}', 'nop', 'pop {r4, r5, r6, pc}']);
+    assert.deepStrictEqual(T(3, 0, '04 b0 2d e5 00 00 a0 e1'), ['str fp, [sp, #-4]!', 'mov r0, r0']);
+    var rr = D.disRun(M, 2, 0, D.hexToBytes('90 90 90').bytes, 0x401000, 0);
+    assert.strictEqual(rr.rows[0].addr, '401000'); assert.strictEqual(rr.rows[2].addr, '401002');
+    assert.strictEqual(D.disRun(M, 2, 0, D.hexToBytes('90 90 90').bytes, 0x140001000, 2).rows.length, 2);
+    assert.strictEqual(D.disRun(M, 2, 0, D.hexToBytes('90 90').bytes, 0x140001000, 0).rows[0].addr, '140001000');
+    assert.strictEqual(T(2, 0, '06').length, 0);
+    console.log('disassembler ok');
+  });
 })().catch(function (e) { console.error(e); process.exit(1); });

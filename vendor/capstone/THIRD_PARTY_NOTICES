@@ -1,0 +1,10 @@
+capstone.wasm is built from the official Capstone 5.0.5 source
+(https://github.com/capstone-engine/capstone, tag 5.0.5) with Emscripten.
+Architectures enabled: X86, ARM, AArch64, MIPS, RISC-V.
+
+- Capstone: BSD-3-Clause, Copyright (c) 2013, COSEINC (see LICENSE).
+- Parts of Capstone derive from LLVM, under the University of Illinois/NCSA
+  Open Source License (see LICENSE_LLVM.txt).
+- capstone.js is Emscripten glue code (MIT / University of Illinois/NCSA, Copyright the Emscripten authors).
+- dis.c is the small wrapper written for this project (MIT, @ahmedeidmansy), included so the build can be reproduced:
+  emcc dis.c -I capstone/include libcapstone.a -O2 -sMODULARIZE=1 -sEXPORT_NAME=createCapstone -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_dis,_dis_version,_malloc,_free -sEXPORTED_RUNTIME_METHODS=UTF8ToString,HEAPU8,HEAP32,setValue,getValue -sFILESYSTEM=0
