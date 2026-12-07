@@ -522,7 +522,7 @@
     return out.join('\n');
   }
 
-  /* --- YAML subset: indentation maps/lists, scalars, quoted strings, full-line and trailing comments. No flow style, anchors, or multi-document. --- */
+  /* --- YAML subset: indentation maps/lists, scalars, quoted strings, comments, single-line flow [..] and {..}, block scalars | and >. No anchors or multi-document. --- */
   function yamlToJSON(text) {
     try {
       var rows = [];
@@ -532,7 +532,7 @@
         if (/^\s*(#|$)/.test(raw)) continue;
         if (/^\t/.test(raw)) return { ok: false, err: 'tabs are not valid YAML indentation (line ' + (i + 1) + ')' };
         var indent = (raw.match(/^ */) || [''])[0].length;
-        rows.push({ indent: indent, text: raw.slice(indent), line: i + 1 });
+        rows.push({ indent: indent, text: raw.slice(indent), line: i + 1, idx: i });
       }
       if (!rows.length) return { ok: false, err: 'empty document' };
       var pos = 0;
@@ -545,9 +545,47 @@
         else if (key[0] === "'" && key[key.length - 1] === "'") key = key.slice(1, -1).replace(/''/g, "'");
         return { key: key, value: m[2] };
       };
+      var flowParse = function (s) {
+        var p = 0;
+        var ws = function () { while (p < s.length && /\s/.test(s[p])) p++; };
+        var val = function () {
+          ws();
+          if (s[p] === '[') {
+            p++; var arr = []; ws();
+            if (s[p] === ']') { p++; return arr; }
+            for (;;) { arr.push(val()); ws(); if (s[p] === ',') { p++; ws(); if (s[p] === ']') { p++; return arr; } continue; } if (s[p] === ']') { p++; return arr; } throw new Error('bad flow list'); }
+          }
+          if (s[p] === '{') {
+            p++; var o = {}; ws();
+            if (s[p] === '}') { p++; return o; }
+            for (;;) {
+              ws(); var k = plain(true); ws();
+              if (s[p] === ':') { p++; o[k] = val(); } else o[k] = null;
+              ws(); if (s[p] === ',') { p++; ws(); if (s[p] === '}') { p++; return o; } continue; } if (s[p] === '}') { p++; return o; } throw new Error('bad flow map');
+            }
+          }
+          return plain(false, true);
+        };
+        var plain = function (isKey, asValue) {
+          ws();
+          if (s[p] === '"' || s[p] === "'") {
+            var q = s[p], j = p + 1, str = '';
+            while (j < s.length && !(s[j] === q && (q === '"' ? s[j - 1] !== '\\' : s[j + 1] !== "'"))) { if (q === "'" && s[j] === "'" && s[j + 1] === "'") { str += "'"; j += 2; continue; } str += s[j++]; }
+            if (j >= s.length) throw new Error('unterminated string in flow');
+            var raw = s.slice(p, j + 1); p = j + 1;
+            if (q === '"') { try { return JSON.parse(raw); } catch (e) { return raw.slice(1, -1); } }
+            return str;
+          }
+          var st = p; while (p < s.length && ',]}'.indexOf(s[p]) < 0 && !(s[p] === ':' && (isKey || asValue === false) && (p + 1 >= s.length || /[\s,\]}]/.test(s[p + 1])))) p++;
+          var tok = s.slice(st, p).trim();
+          return isKey ? tok : scalar(tok);
+        };
+        var v = val(); ws(); if (p < s.length) throw new Error('unexpected text after flow value'); return v;
+      };
       var scalar = function (s) {
         s = String(s).trim();
         if (s === '') return '';
+        if (s[0] === '[' || s[0] === '{') { var fc = s.replace(/\s+#.*$/, ''); try { return flowParse(fc); } catch (e) { throw new Error('invalid flow collection: ' + e.message); } }
         if (s[0] === '"' && s[s.length - 1] === '"' && s.length > 1) {
           try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); }
         }
@@ -560,6 +598,25 @@
         if (/^-?\d+$/.test(s)) { var n = Number(s); if (Number.isSafeInteger(n)) return n; return s; }
         if (/^-?(\d+\.\d*|\.\d+|\d+)[eE][+-]?\d+$|^-?(\d+\.\d*|\.\d+)$/.test(s)) { var f = Number(s); if (isFinite(f)) return f; }
         return s;
+      };
+      var isBlockHdr = function (v) { return typeof v === 'string' && /^[|>][+-]?\d*$/.test(v.trim()); };
+      var blockScalar = function (hdr, parentIndent, idx) {
+        hdr = hdr.trim();
+        var fold = hdr[0] === '>', chomp = /-/.test(hdr) ? 'strip' : /\+/.test(hdr) ? 'keep' : 'clip';
+        var i2 = idx + 1, body = [];
+        while (i2 < lines.length && (lines[i2].trim() === '' || (lines[i2].match(/^ */) || [''])[0].length > parentIndent)) { body.push(lines[i2]); i2++; }
+        var mi = Infinity; body.forEach(function (l) { if (l.trim() !== '') mi = Math.min(mi, (l.match(/^ */) || [''])[0].length); });
+        if (mi === Infinity) mi = parentIndent + 1;
+        var trailing = 0; while (body.length && body[body.length - 1].trim() === '') { body.pop(); trailing++; }
+        var ls = body.map(function (l) { return l.slice(Math.min(mi, (l.match(/^ */) || [''])[0].length)); });
+        var txt;
+        if (fold) {
+          txt = ''; ls.forEach(function (l, k) { if (k === 0) txt = l; else if (l === '' ) txt += '\n'; else if (ls[k - 1] === '' || /^\s/.test(l) || /^\s/.test(ls[k - 1])) txt += (ls[k - 1] === '' ? '' : '\n') + l; else txt += ' ' + l; });
+        } else txt = ls.join('\n');
+        if (chomp === 'clip') txt += ls.length ? '\n' : '';
+        else if (chomp === 'keep') txt += ls.length ? '\n'.repeat(1 + trailing) : '';
+        while (pos < rows.length && rows[pos].idx < i2) pos++;
+        return txt;
       };
       var parseBlock, parseMap;
       parseBlock = function () {
@@ -575,7 +632,8 @@
             } else if (splitKV(rest)) {
               rows[pos] = { indent: indent + 2, text: rest, line: rows[pos].line };
               arr.push(parseMap(indent + 2));
-            } else { arr.push(scalar(rest)); pos++; }
+            } else if (isBlockHdr(rest)) { var bidx = rows[pos].idx; pos++; arr.push(blockScalar(rest, indent, bidx)); }
+            else { arr.push(scalar(rest)); pos++; }
           }
           return arr;
         }
@@ -586,8 +644,10 @@
         while (pos < rows.length && rows[pos].indent === indent && !isItem(rows[pos].text)) {
           var kv = splitKV(rows[pos].text);
           if (!kv) throw new Error('line ' + rows[pos].line + ': expected "key: value"');
+          var kidx = rows[pos].idx;
           pos++;
-          if (kv.value !== undefined && kv.value !== '') obj[kv.key] = scalar(kv.value);
+          if (kv.value !== undefined && isBlockHdr(kv.value)) obj[kv.key] = blockScalar(kv.value, indent, kidx);
+          else if (kv.value !== undefined && kv.value !== '') obj[kv.key] = scalar(kv.value);
           else if (pos < rows.length && rows[pos].indent > indent) obj[kv.key] = parseBlock();
           else obj[kv.key] = null;
         }
@@ -1683,6 +1743,171 @@
     return MERMAID_PROMISE;
   }
 
+  /* ---- OpenAPI / Swagger validator and endpoint list (own implementation, offline) ---- */
+  function openapiValidate(text) {
+    var doc, issues = [];
+    var src = String(text);
+    if (!src.trim()) return { ok: false, err: 'Paste an OpenAPI or Swagger document (JSON or YAML)' };
+    try { doc = JSON.parse(src); }
+    catch (e) { var y = yamlToJSON(src); if (!y.ok) return { ok: false, err: 'Not valid JSON or YAML: ' + y.err }; doc = y.json; }
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return { ok: false, err: 'The document must be an object at the top level' };
+    function err(path, msg) { issues.push({ level: 'error', path: path, msg: msg }); }
+    function warn(path, msg) { issues.push({ level: 'warning', path: path, msg: msg }); }
+    function enc(seg) { return String(seg).replace(/~/g, '~0').replace(/\//g, '~1'); }
+    function P() { return '/' + Array.prototype.map.call(arguments, enc).join('/'); }
+    function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+    function resolve(ref) {
+      if (typeof ref !== 'string' || ref.charAt(0) !== '#') return undefined;
+      var parts = ref.slice(1).split('/').slice(1), cur = doc;
+      for (var i = 0; i < parts.length; i++) {
+        var k = decodeURIComponent(parts[i]).replace(/~1/g, '/').replace(/~0/g, '~');
+        if (cur === null || typeof cur !== 'object' || !Object.prototype.hasOwnProperty.call(cur, k)) return undefined;
+        cur = cur[k];
+      }
+      return cur;
+    }
+    function deref(x) { var n = 0; while (isObj(x) && typeof x.$ref === 'string' && n++ < 20) { var r = resolve(x.$ref); if (r === undefined) return x; x = r; } return x; }
+    var v2 = typeof doc.swagger === 'string', v3 = typeof doc.openapi === 'string', ver = '';
+    if (v2) { ver = doc.swagger; if (ver !== '2.0') err(P('swagger'), 'Swagger version must be "2.0"'); }
+    else if (v3) { ver = doc.openapi; if (!/^3\.[01]\.\d+(-.+)?$/.test(ver)) err(P('openapi'), 'Unsupported openapi version "' + ver + '" (expected 3.0.x or 3.1.x)'); }
+    else err('/', 'Missing "openapi" (3.x) or "swagger" ("2.0") version field');
+    var is31 = /^3\.1/.test(ver);
+    if (!isObj(doc.info)) err(P('info'), 'Missing "info" object');
+    else {
+      if (typeof doc.info.title !== 'string' || !doc.info.title) err(P('info', 'title'), 'info.title is required');
+      if (typeof doc.info.version !== 'string' || !doc.info.version) err(P('info', 'version'), 'info.version is required and must be a string (quote it in YAML)');
+    }
+    if (v3 && doc.servers !== undefined) {
+      if (!Array.isArray(doc.servers)) err(P('servers'), 'servers must be an array');
+      else doc.servers.forEach(function (s, i) { if (!isObj(s) || typeof s.url !== 'string') err(P('servers', i, 'url'), 'Server url is required'); });
+    }
+    if (v2 && doc.host !== undefined && typeof doc.host === 'string' && /^https?:\/\//.test(doc.host)) err(P('host'), 'host must not include the scheme');
+    if (v2 && doc.basePath !== undefined && String(doc.basePath).charAt(0) !== '/') err(P('basePath'), 'basePath must start with /');
+    var schemeDefs = v2 ? doc.securityDefinitions : (isObj(doc.components) ? doc.components.securitySchemes : undefined);
+    function checkSecurity(sec, path) {
+      if (!Array.isArray(sec)) { err(path, 'security must be an array'); return; }
+      sec.forEach(function (req, i) { if (!isObj(req)) { err(path + '/' + i, 'security requirement must be an object'); return; } Object.keys(req).forEach(function (n) { if (!isObj(schemeDefs) || !schemeDefs[n]) err(path + '/' + i + '/' + enc(n), 'Security scheme "' + n + '" is not defined'); }); });
+    }
+    if (doc.security !== undefined) checkSecurity(doc.security, P('security'));
+
+    var tagsDeclared = {}; (Array.isArray(doc.tags) ? doc.tags : []).forEach(function (t) { if (isObj(t) && t.name) tagsDeclared[t.name] = 1; });
+    var opIds = {}, endpoints = [], normPaths = {};
+    var METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
+    var paths = doc.paths;
+    if (paths === undefined) { if (!(is31 && (doc.components || doc.webhooks))) err(P('paths'), 'Missing "paths"'); }
+    else if (!isObj(paths)) err(P('paths'), 'paths must be an object');
+    else Object.keys(paths).forEach(function (pk) {
+      var pp = P('paths', pk), item = paths[pk];
+      if (pk.charAt(0) !== '/' && pk.indexOf('x-') !== 0) { err(pp, 'Path must start with "/"'); return; }
+      if (pk.indexOf('x-') === 0) return;
+      var norm = pk.replace(/\{[^}]*\}/g, '{}');
+      if (normPaths[norm] && normPaths[norm] !== pk) err(pp, 'Path is equivalent to "' + normPaths[norm] + '" (same template, different parameter names)'); else normPaths[norm] = pk;
+      if (!isObj(item)) { err(pp, 'Path item must be an object'); return; }
+      if (typeof item.$ref === 'string') { item = deref(item); if (!isObj(item)) return; }
+      var tmpl = []; pk.replace(/\{([^}]*)\}/g, function (_, n) { tmpl.push(n); });
+      var dupT = tmpl.filter(function (n, i) { return tmpl.indexOf(n) !== i; }); dupT.forEach(function (n) { err(pp, 'Path parameter {' + n + '} appears twice in the template'); });
+      Object.keys(item).forEach(function (k) { if (METHODS.indexOf(k) < 0 && ['summary', 'description', 'servers', 'parameters', '$ref'].indexOf(k) < 0 && k.indexOf('x-') !== 0) warn(pp + '/' + enc(k), 'Unknown field "' + k + '" in path item'); });
+      var shared = Array.isArray(item.parameters) ? item.parameters : [];
+      METHODS.forEach(function (m) {
+        var op = item[m]; if (op === undefined) return;
+        var op_p = pp + '/' + m;
+        if (!isObj(op)) { err(op_p, 'Operation must be an object'); return; }
+        var params = [], seen = {};
+        function addParams(list, base) {
+          if (!Array.isArray(list)) { err(base, 'parameters must be an array'); return; }
+          list.forEach(function (pr, i) {
+            var raw = pr, d = deref(pr);
+            if (isObj(raw) && typeof raw.$ref === 'string' && !isObj(d)) return;
+            if (isObj(raw) && typeof raw.$ref === 'string' && d === raw) return; // unresolved, reported by the $ref walk
+            if (!isObj(d)) { err(base + '/' + i, 'Parameter must be an object'); return; }
+            if (typeof d.name !== 'string' || !d.name) err(base + '/' + i, 'Parameter name is required');
+            var okIn = v2 ? ['query', 'header', 'path', 'formData', 'body'] : ['query', 'header', 'path', 'cookie'];
+            if (okIn.indexOf(d.in) < 0) err(base + '/' + i, 'Parameter "in" must be one of ' + okIn.join(', '));
+            if (d.in === 'path' && d.required !== true) err(base + '/' + i, 'Path parameter "' + d.name + '" must have required: true');
+            if (v3 && d.schema === undefined && d.content === undefined) err(base + '/' + i, 'Parameter "' + d.name + '" needs a schema or content');
+            if (v2 && d.in !== 'body' && d.type === undefined) err(base + '/' + i, 'Parameter "' + d.name + '" needs a type');
+            if (v2 && d.in === 'body' && d.schema === undefined) err(base + '/' + i, 'Body parameter "' + d.name + '" needs a schema');
+            var key = d.in + ':' + d.name;
+            if (seen[key] === base) err(base + '/' + i, 'Duplicate parameter "' + d.name + '" in ' + d.in); seen[key] = base;
+            params = params.filter(function (x) { return !(x.name === d.name && x.in === d.in); });
+            params.push({ name: d.name, in: d.in, required: d.required === true, type: isObj(d.schema) ? (d.schema.type || (d.schema.$ref ? String(d.schema.$ref).split('/').pop() : '')) : (d.type || '') });
+          });
+        }
+        addParams(shared, pp + '/parameters'); seen = {}; if (op.parameters !== undefined) addParams(op.parameters, op_p + '/parameters');
+        var declared = params.filter(function (x) { return x.in === 'path'; }).map(function (x) { return x.name; });
+        tmpl.forEach(function (n) { if (declared.indexOf(n) < 0) err(op_p, 'Path parameter {' + n + '} is in the path but not declared as a parameter'); });
+        declared.forEach(function (n) { if (tmpl.indexOf(n) < 0) err(op_p, 'Parameter "' + n + '" is declared in: path but "{' + n + '}" is not in the path'); });
+        if (op.operationId !== undefined) {
+          if (typeof op.operationId !== 'string') err(op_p + '/operationId', 'operationId must be a string');
+          else if (opIds[op.operationId]) err(op_p + '/operationId', 'Duplicate operationId "' + op.operationId + '" (also at ' + opIds[op.operationId] + ')'); else opIds[op.operationId] = op_p;
+        }
+        if (op.tags !== undefined) { if (!Array.isArray(op.tags)) err(op_p + '/tags', 'tags must be an array'); else op.tags.forEach(function (tg) { if (doc.tags && !tagsDeclared[tg]) warn(op_p + '/tags', 'Tag "' + tg + '" is not declared in the top-level tags list'); }); }
+        if (op.security !== undefined) checkSecurity(op.security, op_p + '/security');
+        if (v3 && op.requestBody !== undefined) {
+          var rb = deref(op.requestBody);
+          if (isObj(rb) && !(typeof op.requestBody.$ref === 'string' && rb === op.requestBody)) { if (!isObj(rb.content)) err(op_p + '/requestBody', 'requestBody needs a content object'); }
+          if (['get', 'head', 'delete', 'trace'].indexOf(m) >= 0 && !is31) warn(op_p + '/requestBody', 'requestBody on ' + m.toUpperCase() + ' has no defined meaning in OpenAPI 3.0');
+        }
+        var resp = [];
+        if (!isObj(op.responses)) err(op_p + '/responses', 'responses is required');
+        else {
+          var rk = Object.keys(op.responses);
+          if (!rk.length) err(op_p + '/responses', 'responses must have at least one entry');
+          rk.forEach(function (code) {
+            var cp = op_p + '/responses/' + enc(code);
+            if (code.indexOf('x-') === 0) return;
+            if (!(code === 'default' || /^[1-5]\d\d$/.test(code) || (v3 && /^[1-5]XX$/.test(code)))) err(cp, 'Invalid response code "' + code + '"');
+            var r = deref(op.responses[code]);
+            if (isObj(r) && !(isObj(op.responses[code]) && typeof op.responses[code].$ref === 'string' && r === op.responses[code])) { if (typeof r.description !== 'string') err(cp, 'Response needs a description'); resp.push({ code: code, description: typeof r.description === 'string' ? r.description : '' }); }
+            else resp.push({ code: code, description: '' });
+          });
+          if (rk.length && !rk.some(function (c) { return /^2/.test(c) || c === 'default' || /^2XX$/.test(c); })) warn(op_p + '/responses', 'No success (2xx) or default response defined');
+        }
+        endpoints.push({ method: m.toUpperCase(), path: pk, summary: op.summary || '', operationId: op.operationId || '', tags: Array.isArray(op.tags) && op.tags.length ? op.tags : ['(no tag)'], params: params, responses: resp, deprecated: op.deprecated === true });
+      });
+    });
+    // schemas: structure hints
+    var schemas = v2 ? doc.definitions : (isObj(doc.components) ? doc.components.schemas : undefined), usedRefs = {}, refCount = 0;
+    var TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];
+    function checkSchema(s, path) {
+      if (!isObj(s)) return;
+      if (typeof s.type === 'string') { if (TYPES.indexOf(s.type) < 0 || (s.type === 'null' && !is31 && v3)) err(path + '/type', 'Invalid schema type "' + s.type + '"'); }
+      if (s.type === 'array' && s.items === undefined && typeof s.$ref !== 'string') err(path, 'Array schema needs "items"');
+      if (Array.isArray(s.required) && isObj(s.properties) && !s.allOf) s.required.forEach(function (n) { if (!(n in s.properties)) warn(path + '/required', 'Required property "' + n + '" is not in properties'); });
+      if (s.enum !== undefined && (!Array.isArray(s.enum) || !s.enum.length)) err(path + '/enum', 'enum must be a non-empty array');
+    }
+    // walk everything for $ref and schemas
+    (function walk(x, path, inSchemaCtx) {
+      if (Array.isArray(x)) { x.forEach(function (v, i) { walk(v, path + '/' + i, inSchemaCtx); }); return; }
+      if (!isObj(x)) return;
+      if (typeof x.$ref === 'string') {
+        refCount++;
+        if (x.$ref.charAt(0) !== '#') warn(path, 'External $ref "' + x.$ref + '" is not checked here (offline)');
+        else if (resolve(x.$ref) === undefined) err(path + '/$ref', '$ref "' + x.$ref + '" does not point to anything');
+        else usedRefs[x.$ref] = 1;
+      }
+      Object.keys(x).forEach(function (k) {
+        if ((k === 'schema' || k === 'items' || k === 'additionalProperties') && isObj(x[k])) checkSchema(x[k], path + '/' + enc(k));
+        if (k === 'properties' && isObj(x[k])) Object.keys(x[k]).forEach(function (pn) { checkSchema(x[k][pn], path + '/properties/' + enc(pn)); });
+        walk(x[k], path + '/' + enc(k), inSchemaCtx);
+      });
+    })(doc, '', false);
+    if (isObj(schemas)) {
+      Object.keys(schemas).forEach(function (n) {
+        var sp = (v2 ? '/definitions/' : '/components/schemas/') + enc(n);
+        if (!/^[A-Za-z0-9._-]+$/.test(n)) warn(sp, 'Schema name "' + n + '" has characters outside A-Z a-z 0-9 . _ -');
+        checkSchema(schemas[n], sp);
+        // direct $ref cycles (a -> b -> a) can never resolve
+        var seenC = {}, cur = schemas[n], guard = 0, here = (v2 ? '#/definitions/' : '#/components/schemas/') + n;
+        seenC[here] = 1;
+        while (isObj(cur) && typeof cur.$ref === 'string' && guard++ < 50) { if (seenC[cur.$ref]) { err(sp, 'Circular $ref chain that never resolves (' + cur.$ref + ')'); break; } seenC[cur.$ref] = 1; cur = resolve(cur.$ref); }
+        if (refCount && !usedRefs[here]) warn(sp, 'Schema "' + n + '" is never referenced');
+      });
+    }
+    var errors = issues.filter(function (i) { return i.level === 'error'; }).length, warnings = issues.length - errors;
+    return { ok: true, version: ver || '?', kind: v2 ? 'Swagger 2.0' : v3 ? 'OpenAPI ' + ver : 'unknown', title: isObj(doc.info) ? doc.info.title || '' : '', issues: issues, errors: errors, warnings: warnings, endpoints: endpoints, valid: errors === 0 };
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -1723,7 +1948,8 @@
     { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' },
     { search: 'dbml er diagram database schema entity relationship dbdiagram مخطط علاقات قاعدة بيانات جداول' },
     { search: 'json graph viewer tree visualize crack diagram nodes مخطط جيسون رسم شجرة عرض' },
-    { search: 'mermaid diagram editor flowchart sequence gantt er class state live preview مخطط ميرميد محرر رسم انسيابي' }
+    { search: 'mermaid diagram editor flowchart sequence gantt er class state live preview مخطط ميرميد محرر رسم انسيابي' },
+    { search: 'openapi swagger validator api spec yaml json endpoints docs preview تحقق واجهة برمجة مواصفات توثيق' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -1796,6 +2022,7 @@
       db: 'DBML to ER diagram', dbD: 'Write your schema in DBML: Table, Ref, Enum. Get an ER diagram you can download as SVG, plus PostgreSQL CREATE statements. Runs on your device.', dbBtn: 'Draw diagram', dbSqlBtn: 'Make SQL', dbDl: 'Download SVG', dbErr: 'DBML error: ',
       jg: 'JSON graph viewer', jgD: 'Draws JSON as linked boxes. Click a box title to fold or unfold it, click a row to see its path. Runs on your device.', jgBtn: 'Draw graph', jgFold: 'Fold all', jgUnfold: 'Unfold all', jgDl: 'Download SVG', jgSearch: 'Find key or value', jgErr: 'Invalid JSON: ', jgPathLbl: 'Path: ',
       mm: 'Mermaid editor', mmD: 'Write Mermaid text, see the diagram. Flowchart, sequence, ER, Gantt, state and class diagrams. Download as SVG. The engine (Mermaid, MIT) loads on first use, then works offline. Nothing is sent anywhere.', mmBtn: 'Render', mmDl: 'Download SVG', mmErr: 'Mermaid error: ', mmLoad: 'Loading engine...', mmSample: 'Sample',
+      oa: 'OpenAPI validator', oaD: 'Paste an OpenAPI 3.x or Swagger 2.0 spec (JSON or YAML). Checks structure, path parameters, responses, duplicate IDs, $ref links and security names, then lists the endpoints. Runs on your device.', oaBtn: 'Validate', oaErr: 'Cannot read spec: ', oaValid: 'Valid. ', oaInvalid: 'Not valid. ', oaCount: ' errors, ', oaWarn: ' warnings', oaEps: 'Endpoints', oaNoIssues: 'No problems found.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
@@ -1845,6 +2072,7 @@
       db: 'DBML إلى مخطط علاقات', dbD: 'اكتب مخطط قاعدة بياناتك بلغة DBML: Table وRef وEnum. تحصل على مخطط علاقات تنزّله بصيغة SVG، مع أوامر CREATE لـ PostgreSQL. يعمل على جهازك.', dbBtn: 'ارسم المخطط', dbSqlBtn: 'ولّد SQL', dbDl: 'تنزيل SVG', dbErr: 'خطأ في DBML: ',
       jg: 'عارض JSON كرسم', jgD: 'يرسم JSON كصناديق مترابطة. اضغط عنوان الصندوق لطيّه أو فتحه، واضغط أي صف لرؤية مساره. يعمل على جهازك.', jgBtn: 'ارسم', jgFold: 'اطوِ الكل', jgUnfold: 'افتح الكل', jgDl: 'تنزيل SVG', jgSearch: 'ابحث عن مفتاح أو قيمة', jgErr: 'JSON غير صالح: ', jgPathLbl: 'المسار: ',
       mm: 'محرر Mermaid', mmD: 'اكتب نص Mermaid وشاهد المخطط. مخططات انسيابية وتسلسلية وعلاقات وغانت وحالات وأصناف. نزّله بصيغة SVG. المحرّك (Mermaid بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال. لا يُرسل شيء لأي جهة.', mmBtn: 'ارسم', mmDl: 'تنزيل SVG', mmErr: 'خطأ في Mermaid: ', mmLoad: 'جارٍ تحميل المحرّك...', mmSample: 'مثال',
+      oa: 'مدقّق OpenAPI', oaD: 'الصق مواصفات OpenAPI 3.x أو Swagger 2.0 (بصيغة JSON أو YAML). يفحص البنية ومعاملات المسار والاستجابات والمعرّفات المكررة وروابط $ref وأسماء الأمان، ثم يعرض نقاط النهاية. يعمل على جهازك.', oaBtn: 'تحقّق', oaErr: 'تعذّرت قراءة المواصفات: ', oaValid: 'صالحة. ', oaInvalid: 'غير صالحة. ', oaCount: ' أخطاء، ', oaWarn: ' تحذيرات', oaEps: 'نقاط النهاية', oaNoIssues: 'لا مشاكل.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
@@ -2565,6 +2793,41 @@
     wrap.appendChild(mmView);
     wrap.appendChild(mmStatus);
 
+    var oaIn = el('textarea', { class: 'dt', 'aria-label': S.oa, dir: 'ltr', style: 'min-height:220px' });
+    oaIn.value = "openapi: 3.0.3\ninfo:\n  title: Pets API\n  version: \"1.0\"\npaths:\n  /pets/{id}:\n    get:\n      tags: [pets]\n      operationId: getPet\n      summary: Get one pet\n      parameters:\n        - name: id\n          in: path\n          required: true\n          schema: {type: string}\n      responses:\n        \"200\":\n          description: The pet\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Pet'\n        \"404\":\n          description: Not found\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      properties:\n        id: {type: string}\n        name: {type: string}";
+    var oaSum = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var oaList = el('div', { dir: 'ltr', style: 'max-height:30em;overflow:auto' });
+    wrap.appendChild(el('h2', { text: S.oa }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.oaD }));
+    wrap.appendChild(oaIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.oaBtn, onclick: function () {
+      var r = openapiValidate(oaIn.value); oaList.innerHTML = '';
+      oaSum.classList.toggle('err', !r.ok || !r.valid);
+      if (!r.ok) { oaSum.textContent = S.oaErr + r.err; return; }
+      oaSum.textContent = r.kind + (r.title ? ' - ' + r.title : '') + '\n' + (r.valid ? S.oaValid : S.oaInvalid) + r.errors + S.oaCount + r.warnings + S.oaWarn + (r.issues.length ? '' : '\n' + S.oaNoIssues);
+      if (r.issues.length) {
+        var ul = el('ul', { class: 'oal' });
+        r.issues.forEach(function (i) { ul.appendChild(el('li', { class: 'oa' + i.level }, [el('b', { text: i.level + ' ' }), el('code', { text: i.path }), document.createTextNode(' ' + i.msg)])); });
+        oaList.appendChild(ul);
+      }
+      if (r.endpoints.length) {
+        oaList.appendChild(el('h3', { text: S.oaEps + ' (' + r.endpoints.length + ')' }));
+        var groups = {}; r.endpoints.forEach(function (e) { e.tags.forEach(function (tg) { (groups[tg] = groups[tg] || []).push(e); }); });
+        Object.keys(groups).forEach(function (tg) {
+          oaList.appendChild(el('div', { class: 'muted', text: tg }));
+          groups[tg].forEach(function (e) {
+            var det = el('details', { class: 'oae' }, [el('summary', {}, [el('span', { class: 'oam oam-' + e.method.toLowerCase(), text: e.method }), el('code', { text: ' ' + e.path }), document.createTextNode(e.summary ? '  ' + e.summary : '' ), document.createTextNode(e.deprecated ? '  (deprecated)' : '')])]);
+            if (e.operationId) det.appendChild(el('div', { class: 'muted', text: 'operationId: ' + e.operationId }));
+            e.params.forEach(function (p) { det.appendChild(el('div', {}, [el('code', { text: p.in + ' ' + p.name + (p.required ? '*' : '') }), document.createTextNode(p.type ? ' : ' + p.type : '')])); });
+            e.responses.forEach(function (rs) { det.appendChild(el('div', {}, [el('b', { text: rs.code + ' ' }), document.createTextNode(rs.description)])); });
+            oaList.appendChild(det);
+          });
+        });
+      }
+    } })]));
+    wrap.appendChild(oaSum);
+    wrap.appendChild(oaList);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -2628,5 +2891,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

@@ -65,3 +65,8 @@ td.dfc .dfn { display: inline-block; min-width: 3em; opacity: .5; user-select: n
 td.dfadd { background: #0a7d2c22; } td.dfdel { background: #c0392b22; } td.dfempty { background: #8882; }
 td.dfadd mark { background: #0a7d2c66; color: inherit; } td.dfdel mark { background: #c0392b66; color: inherit; }
 pre.dfu { margin: 0; white-space: pre-wrap; }
+ul.oal { padding-inline-start: 1.2em; margin: .4em 0; }
+li.oaerror b { color: #c0392b; } li.oawarning b { color: #b45309; }
+.oam { display: inline-block; min-width: 4.5em; text-align: center; font-weight: bold; font-size: .8em; padding: .1em .4em; border-radius: 4px; color: #fff; background: #6b7280; }
+.oam-get { background: #0b7285; } .oam-post { background: #2b8a3e; } .oam-put { background: #e67700; } .oam-delete { background: #c92a2a; } .oam-patch { background: #7048e8; }
+details.oae { margin: .3em 0; padding-inline-start: .5em; }

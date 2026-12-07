@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 39, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 40, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 39);
+assert.strictEqual(D.TOOLS_META.length, 40);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 39);
+assert.strictEqual(D.TOOLS_META.length, 40);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -558,3 +558,39 @@ console.log('devtools json graph tests passed');
   Object.keys(D.MERMAID_SAMPLES).forEach(function (k) { assert.ok(D.MERMAID_SAMPLES[k].split('\n').length >= 4); });
 })();
 console.log('devtools mermaid tests passed');
+
+/* YAML flow + block scalars */
+(function () {
+  var y = function (s) { return D.yamlToJSON(s).json; };
+  assert.deepStrictEqual(y('a: {type: string, n: 1, l: [1, "x", true], e: {}}\nb: [a, b]\nc: []'), { a: { type: 'string', n: 1, l: [1, 'x', true], e: {} }, b: ['a', 'b'], c: [] });
+  assert.deepStrictEqual(y('y: ["a,b", c]\nz: {k: "v", "q w": 2} # note'), { y: ['a,b', 'c'], z: { k: 'v', 'q w': 2 } });
+  assert.deepStrictEqual(y('d: |\n  line1\n  line2\n\n  line4\ne: >\n  fold me\n  please\n\n  new para\nf: |-\n  strip\ng: 1\nh:\n  - |\n    x\n    y\n  - z'), { d: 'line1\nline2\n\nline4\n', e: 'fold me please\nnew para\n', f: 'strip', g: 1, h: ['x\ny\n', 'z'] });
+  assert.strictEqual(D.yamlToJSON('a: [1, 2').ok, false);
+  assert.deepStrictEqual(y('url: http://x.y/z\nt: "a: b"'), { url: 'http://x.y/z', t: 'a: b' });
+})();
+
+/* OpenAPI */
+(function () {
+  var good = "openapi: 3.0.3\ninfo:\n  title: Pets\n  version: \"1.0\"\ntags:\n  - name: pets\npaths:\n  /pets/{id}:\n    parameters:\n      - name: id\n        in: path\n        required: true\n        schema: {type: string}\n    get:\n      tags: [pets]\n      operationId: getPet\n      security:\n        - key: []\n      responses:\n        \"200\":\n          description: |\n            ok\n            fine\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Pet'\n        default:\n          description: error\ncomponents:\n  securitySchemes:\n    key: {type: apiKey, in: header, name: X-Key}\n  schemas:\n    Pet:\n      type: object\n      required: [id]\n      properties:\n        id: {type: string}\n        friends:\n          type: array\n          items:\n            $ref: '#/components/schemas/Pet'\n";
+  var r = D.openapiValidate(good);
+  assert.ok(r.ok && r.valid && r.issues.length === 0, JSON.stringify(r.issues));
+  assert.strictEqual(r.kind, 'OpenAPI 3.0.3'); assert.strictEqual(r.endpoints.length, 1);
+  assert.strictEqual(r.endpoints[0].method, 'GET'); assert.strictEqual(r.endpoints[0].params[0].name, 'id'); assert.strictEqual(r.endpoints[0].params[0].type, 'string');
+  var rj = D.openapiValidate(JSON.stringify(D.yamlToJSON(good).json)); assert.ok(rj.valid, 'JSON form of the same spec');
+  var bad = { openapi: '3.0.3', info: { title: 'x' }, paths: { '/a/{id}': { get: { operationId: 'o', responses: { '200': {} }, parameters: [{ name: 'q', in: 'query' }] }, post: { operationId: 'o', responses: { abc: { description: 'x' } }, security: [{ nope: [] }] } }, b: {}, '/c/{x}': { get: { responses: { '200': { description: 'd', content: { 'a/b': { schema: { $ref: '#/components/schemas/Missing' } } } } } } }, '/c/{y}': { get: { responses: { '200': { description: 'd' } } } } }, components: { schemas: { A: { $ref: '#/components/schemas/B' }, B: { $ref: '#/components/schemas/A' }, C: { type: 'array' } } } };
+  var rb = D.openapiValidate(JSON.stringify(bad));
+  var msgs = rb.issues.map(function (i) { return i.msg; }).join('\n');
+  assert.ok(!rb.valid);
+  ['info.version is required', 'needs a schema or content', 'is in the path but not declared', 'Response needs a description', 'Duplicate operationId "o"', 'Security scheme "nope" is not defined', 'Invalid response code "abc"', 'Path must start with "/"', 'same template', 'does not point to anything', 'Circular $ref chain', 'Array schema needs "items"'].forEach(function (m) { assert.ok(msgs.indexOf(m) >= 0, 'expected issue: ' + m); });
+  assert.ok(rb.issues.some(function (i) { return i.level === 'warning'; }));
+  var sw = { swagger: '2.0', info: { title: 't', version: '1' }, paths: { '/x/{id}': { get: { parameters: [{ name: 'id', in: 'path', required: true, type: 'string' }, { name: 'b', in: 'body', schema: { type: 'object' } }], responses: { '200': { description: 'ok' } } } } }, definitions: { D: { type: 'object' } } };
+  var rs = D.openapiValidate(JSON.stringify(sw)); assert.ok(rs.valid && rs.kind === 'Swagger 2.0', JSON.stringify(rs.issues));
+  sw.paths['/x/{id}'].get.parameters[0].required = false; assert.ok(!D.openapiValidate(JSON.stringify(sw)).valid);
+  assert.ok(!D.openapiValidate('{{{').ok); assert.ok(!D.openapiValidate('').ok); assert.ok(!D.openapiValidate('[1]').ok);
+  assert.ok(D.openapiValidate('foo: 1').issues.some(function (i) { return /Missing "openapi"/.test(i.msg); }));
+  assert.ok(D.openapiValidate(JSON.stringify({ openapi: '3.1.0', info: { title: 't', version: '1' }, components: {} })).valid, '3.1 may omit paths');
+  assert.ok(!D.openapiValidate(JSON.stringify({ openapi: '3.0.3', info: { title: 't', version: '1' } })).valid, '3.0 needs paths');
+  assert.ok(D.openapiValidate(JSON.stringify({ openapi: '4.0.0', info: { title: 't', version: '1' }, paths: {} })).issues.some(function (i) { return /Unsupported/.test(i.msg); }));
+  assert.ok(D.openapiValidate(JSON.stringify({ openapi: '3.0.0', info: { title: 't', version: '1' }, paths: { '/a': { get: { responses: { '200': { $ref: 'other.yaml#/r' } } } } } })).issues.some(function (i) { return /External \$ref/.test(i.msg); }));
+})();
+console.log('devtools yaml flow and openapi tests passed');
