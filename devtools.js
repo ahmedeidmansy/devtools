@@ -1781,6 +1781,229 @@
 
   /* ---- MCP tool lockfile: canonicalise a pasted tools/list, hash each tool, diff against a committed lockfile, flag risky text ---- */
   var MCL_FORMAT = 'mcp-tools-lock/1';
+  /* ---- Architecture graph (import level): own regex parsers, zip reader, resolution, analysis, compact summary ---- */
+  var AGR_LANGS = { js: 'JavaScript/TypeScript', jsx: 'JavaScript/TypeScript', ts: 'JavaScript/TypeScript', tsx: 'JavaScript/TypeScript', mjs: 'JavaScript/TypeScript', cjs: 'JavaScript/TypeScript', mts: 'JavaScript/TypeScript', cts: 'JavaScript/TypeScript',
+    py: 'Python', go: 'Go', rs: 'Rust', java: 'Java/Kotlin', kt: 'Java/Kotlin', c: 'C/C++', h: 'C/C++', cc: 'C/C++', cpp: 'C/C++', hpp: 'C/C++', hh: 'C/C++', cxx: 'C/C++', rb: 'Ruby', php: 'PHP', cs: 'C#' };
+  var AGR_SKIP = /(^|\/)(node_modules|\.git|dist|build|out|target|vendor|__pycache__|\.venv|venv|\.next|\.nuxt|coverage|\.idea|\.vscode|bower_components)(\/|$)/;
+  function agrExt(p) { var m = /\.([A-Za-z0-9]+)$/.exec(p); return m ? m[1].toLowerCase() : ''; }
+  function agrDir(p) { var i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); }
+  function agrJoin(dir, rel) {
+    var parts = (dir ? dir.split('/') : []).concat(rel.split('/')), out = [];
+    parts.forEach(function (x) { if (x === '' || x === '.') return; if (x === '..') { if (!out.length) out.push('..'); else out.pop(); } else out.push(x); });
+    return out.join('/');
+  }
+  function agrStripJs(s) {
+    var out = '', i = 0, n = s.length, c, q;
+    while (i < n) {
+      c = s[i];
+      if (c === '/' && s[i + 1] === '/') { while (i < n && s[i] !== '\n') i++; }
+      else if (c === '/' && s[i + 1] === '*') { i += 2; while (i < n && !(s[i] === '*' && s[i + 1] === '/')) { if (s[i] === '\n') out += '\n'; i++; } i += 2; }
+      else if (c === '"' || c === "'" || c === '`') { q = c; out += c; i++; while (i < n && s[i] !== q) { if (s[i] === '\\') { out += s[i++]; } if (i < n) out += s[i++]; } out += q; i++; }
+      else { out += c; i++; }
+    }
+    return out;
+  }
+  /* Returns raw import specifiers [{spec, kind}] for one file. kind: rel (relative/local), pkg (named package or module). */
+  function agrImports(path, text) {
+    var ext = agrExt(path), lang = AGR_LANGS[ext], out = [], m, re;
+    function add(spec, kind) { if (spec) out.push({ spec: spec, kind: kind || 'pkg' }); }
+    if (lang === 'JavaScript/TypeScript') {
+      var s = agrStripJs(text);
+      re = /(?:^|[;\s{}])(?:import|export)\s+(?:type\s+)?(?:[\w*${}\s,]+?\s+from\s+)?(['"])([^'"\n]+)\1/g; while ((m = re.exec(s))) add(m[2]);
+      re = /\b(?:require|import)\s*\(\s*(['"`])([^'"`\n]+)\1\s*\)/g; while ((m = re.exec(s))) add(m[2]);
+    } else if (lang === 'Python') {
+      text.split('\n').forEach(function (l) {
+        l = l.replace(/#.*$/, '');
+        if ((m = /^\s*from\s+(\.*)([\w.]*)\s+import\s+(.*)$/.exec(l))) {
+          if (m[1]) { var names = m[3].replace(/[()]/g, '').split(',').map(function (x) { return x.trim().split(/\s+as\s+/)[0]; }).filter(Boolean); if (m[2]) add(m[1] + m[2], 'rel'); names.forEach(function (nm) { if (nm !== '*') add(m[1] + (m[2] ? m[2] + '.' : '') + nm, 'rel'); }); }
+          else { add(m[2]); m[3].replace(/[()]/g, '').split(',').forEach(function (nm) { nm = nm.trim().split(/\s+as\s+/)[0]; if (nm && nm !== '*') add(m[2] + '.' + nm, 'try'); }); }
+        } else if ((m = /^\s*import\s+(.+)$/.exec(l))) m[1].split(',').forEach(function (x) { add(x.trim().split(/\s+as\s+/)[0]); });
+      });
+    } else if (lang === 'Go') {
+      var blocks = /import\s*\(([\s\S]*?)\)/g; while ((m = blocks.exec(text))) { var q = /"([^"\n]+)"/g, mm; while ((mm = q.exec(m[1]))) add(mm[1]); }
+      re = /^\s*import\s+(?:[\w.]+\s+)?"([^"\n]+)"/gm; while ((m = re.exec(text))) add(m[1]);
+    } else if (lang === 'Rust') {
+      re = /^\s*(?:pub\s+(?:\([^)]*\)\s*)?)?mod\s+(\w+)\s*;/gm; while ((m = re.exec(text))) add('mod:' + m[1], 'rel');
+      re = /^\s*(?:pub\s+(?:\([^)]*\)\s*)?)?use\s+((?:crate|super|self)(?:::\w+)*)/gm; while ((m = re.exec(text))) add('use:' + m[1], 'rel');
+      re = /^\s*(?:pub\s+)?use\s+(?!crate|super|self)(\w+)/gm; while ((m = re.exec(text))) add(m[1]);
+    } else if (lang === 'Java/Kotlin') {
+      re = /^\s*import\s+(?:static\s+)?([\w.]+?)(?:\.\*)?\s*;?\s*$/gm; while ((m = re.exec(text))) add(m[1]);
+    } else if (lang === 'C/C++') {
+      re = /^\s*#\s*include\s+"([^"\n]+)"/gm; while ((m = re.exec(text))) add(m[1], 'rel');
+      re = /^\s*#\s*include\s+<([^>\n]+)>/gm; while ((m = re.exec(text))) add(m[1]);
+    } else if (lang === 'Ruby') {
+      re = /^\s*require_relative\s+['"]([^'"\n]+)['"]/gm; while ((m = re.exec(text))) add(m[1], 'rel');
+      re = /^\s*require\s+['"]([^'"\n]+)['"]/gm; while ((m = re.exec(text))) add(m[1]);
+    } else if (lang === 'PHP') {
+      re = /\b(?:require|include)(?:_once)?\s*\(?\s*['"]([^'"\n]+)['"]/g; while ((m = re.exec(text))) add(m[1], 'rel');
+      re = /^\s*use\s+([\w\\]+)/gm; while ((m = re.exec(text))) add(m[1]);
+    } else if (lang === 'C#') {
+      re = /^\s*using\s+(?:static\s+)?([\w.]+)\s*;/gm; while ((m = re.exec(text))) add(m[1]);
+    }
+    return out;
+  }
+  /* Resolve a specifier to a file path in the repo, or null. idx = {set, byBase, dirs, goMod}. */
+  function agrResolve(from, imp, idx) {
+    var ext = agrExt(from), lang = AGR_LANGS[ext], dir = agrDir(from), spec = imp.spec, c, i, cands = [];
+    function pick(list) { for (var k = 0; k < list.length; k++) if (idx.set[list[k]]) return list[k]; return null; }
+    if (lang === 'JavaScript/TypeScript') {
+      if (spec[0] !== '.' && spec[0] !== '/' && !(idx.alias && spec.indexOf(idx.alias) === 0)) return null;
+      var base = spec[0] === '.' ? agrJoin(dir, spec) : agrJoin('', spec.replace(/^\/+/, '').replace(idx.alias || '\u0000', 'src/'));
+      var noExt = base.replace(/\.(?:js|jsx|mjs|cjs)$/, '');
+      cands = [base]; ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'mts', 'cts', 'json'].forEach(function (e) { cands.push(base + '.' + e); cands.push(noExt + '.' + e); });
+      ['ts', 'tsx', 'js', 'jsx', 'mjs'].forEach(function (e) { cands.push(base + '/index.' + e); });
+      return pick(cands);
+    }
+    if (lang === 'Python') {
+      var rel = /^(\.*)(.*)$/.exec(spec), dots = rel[1].length, mod = rel[2].replace(/\./g, '/'), roots;
+      if (dots) { var d = dir; for (i = 1; i < dots; i++) d = agrDir(d); roots = [d]; } else roots = [''].concat(idx.pyRoots);
+      for (i = 0; i < roots.length; i++) { c = pick([agrJoin(roots[i], mod + '.py'), agrJoin(roots[i], mod + '/__init__.py')]); if (c && mod) return c; if (!mod && dots) { c = pick([agrJoin(roots[i], '__init__.py')]); if (c) return c; } }
+      return null;
+    }
+    if (lang === 'Go') {
+      if (!idx.goMod || spec.indexOf(idx.goMod) !== 0) return null;
+      var gd = spec.slice(idx.goMod.length).replace(/^\//, ''); var list = idx.dirs[gd]; return list && list.length ? list.filter(function (f) { return !/_test\.go$/.test(f); })[0] || list[0] : null;
+    }
+    if (lang === 'Rust') {
+      if (spec.indexOf('mod:') === 0) { var mn = spec.slice(4), md = /(^|\/)(mod|lib|main)\.rs$/.test(from) ? dir : agrJoin(dir, from.split('/').pop().replace(/\.rs$/, '')); return pick([agrJoin(md, mn + '.rs'), agrJoin(md, mn + '/mod.rs'), agrJoin(dir, mn + '.rs'), agrJoin(dir, mn + '/mod.rs')]); }
+      var segs = spec.slice(4).split('::'), rootDir = idx.rustRoot(from), cur;
+      if (segs[0] === 'crate') cur = rootDir; else if (segs[0] === 'super') cur = agrDir(dir); else cur = dir;
+      var best = null; for (i = 1; i < segs.length; i++) { var f = pick([agrJoin(cur, segs[i] + '.rs'), agrJoin(cur, segs[i] + '/mod.rs')]); if (!f) break; best = f; cur = agrJoin(cur, segs[i]); }
+      return best;
+    }
+    if (lang === 'Java/Kotlin') {
+      var jp = spec.replace(/\./g, '/'); while (jp) { for (var e2 = 0; e2 < 2; e2++) { var suffix = '/' + jp + (e2 ? '.kt' : '.java'); var hit = idx.paths.filter(function (p) { return ('/' + p).slice(-suffix.length) === suffix; }); if (hit.length) return hit[0]; } if (jp.indexOf('/') < 0) break; jp = jp.slice(0, jp.lastIndexOf('/')); }
+      return null;
+    }
+    if (lang === 'C/C++') { c = pick([agrJoin(dir, spec), spec]); if (c) return c; var bn = spec.split('/').pop(); return idx.byBase[bn] && idx.byBase[bn].length === 1 ? idx.byBase[bn][0] : null; }
+    if (lang === 'Ruby') return pick([agrJoin(dir, spec), agrJoin(dir, spec + '.rb')]);
+    if (lang === 'PHP') return imp.kind === 'rel' ? pick([agrJoin(dir, spec), spec]) : null;
+    return null;
+  }
+  /* Build the graph from [{path, text}]. Returns {nodes, edges, externals, langs, skipped}. */
+  function agrBuild(files, o) {
+    o = o || {}; var maxBytes = o.maxBytes || 1000000, nodes = [], idx = { set: {}, byBase: {}, dirs: {}, paths: [], pyRoots: [], goMod: null, alias: o.alias || '' }, skipped = 0, langs = {}, byPath = {};
+    files.forEach(function (f) {
+      var p = String(f.path).replace(/\\/g, '/').replace(/^\.\//, '');
+      if (AGR_SKIP.test(p) || !AGR_LANGS[agrExt(p)] || (f.text || '').length > maxBytes) { if (AGR_LANGS[agrExt(p)] && !AGR_SKIP.test(p)) skipped++; return; }
+      var n = { id: p, path: p, dir: agrDir(p), lang: AGR_LANGS[agrExt(p)], text: f.text || '', lines: (f.text || '').split('\n').length, out: [], inn: [], external: [] };
+      nodes.push(n); byPath[p] = n; idx.set[p] = true; idx.paths.push(p); langs[n.lang] = (langs[n.lang] || 0) + 1;
+      var bn = p.split('/').pop(); (idx.byBase[bn] = idx.byBase[bn] || []).push(p); (idx.dirs[n.dir] = idx.dirs[n.dir] || []).push(p);
+    });
+    nodes.sort(function (a, b) { return a.path < b.path ? -1 : 1; });
+    var gm = files.filter(function (f) { return /(^|\/)go\.mod$/.test(f.path); })[0]; if (gm) { var mm = /^\s*module\s+(\S+)/m.exec(gm.text || ''); if (mm) idx.goMod = mm[1]; }
+    var prs = {}; nodes.forEach(function (n) { if (n.lang !== 'Python') return; var parts = n.path.split('/'), top = parts.length - 1, j; for (j = parts.length - 2; j >= 0; j--) { if (idx.set[parts.slice(0, j + 1).join('/') + '/__init__.py']) top = j; else break; } if (top < parts.length - 1) prs[parts.slice(0, top).join('/')] = 1; });
+    idx.pyRoots = Object.keys(prs).concat(['src', 'lib', 'app'].filter(function (d) { return idx.paths.some(function (p) { return p.indexOf(d + '/') === 0 && /\.py$/.test(p); }); })).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    idx.rustRoot = function (from) { var parts = from.split('/'), i; for (i = parts.length - 1; i >= 0; i--) { var d = parts.slice(0, i).join('/'); if (idx.set[agrJoin(d, 'lib.rs')] || idx.set[agrJoin(d, 'main.rs')]) return d; } return 'src'; };
+    var edges = [], seen = {}, externals = {};
+    nodes.forEach(function (n) {
+      agrImports(n.path, n.text).forEach(function (imp) {
+        var t = agrResolve(n.path, imp, idx);
+        if (t && t !== n.path) { var k = n.path + '\u0000' + t; if (!seen[k]) { seen[k] = 1; edges.push({ from: n.path, to: t }); n.out.push(t); byPath[t].inn.push(n.path); } }
+        else if (!t && imp.kind === 'pkg') { var name = imp.spec; if (n.lang === 'JavaScript/TypeScript') name = name.replace(/^node:/, '').split('/').slice(0, name[0] === '@' ? 2 : 1).join('/'); else if (n.lang === 'Python') name = name.split('.')[0]; else if (n.lang === 'Java/Kotlin') name = name.split('.').slice(0, 2).join('.'); else if (n.lang === 'Go') name = name.split('/').slice(0, name.indexOf('.') > -1 && name.split('/')[0].indexOf('.') > -1 ? 3 : 1).join('/'); if (!name || name[0] === '.') return; externals[name] = (externals[name] || 0) + 1; if (n.external.indexOf(name) < 0) n.external.push(name); }
+      });
+    });
+    return { nodes: nodes, edges: edges, externals: externals, langs: langs, skipped: skipped };
+  }
+  /* Tarjan strongly connected components; returns groups with more than one file. */
+  function agrCycles(g) {
+    var index = 0, st = [], on = {}, idxm = {}, low = {}, out = [], adj = {}; g.nodes.forEach(function (n) { adj[n.path] = n.out; });
+    function sc(v) {
+      idxm[v] = low[v] = index++; st.push(v); on[v] = true;
+      adj[v].forEach(function (w) { if (idxm[w] === undefined) { sc(w); low[v] = Math.min(low[v], low[w]); } else if (on[w]) low[v] = Math.min(low[v], idxm[w]); });
+      if (low[v] === idxm[v]) { var comp = [], w; do { w = st.pop(); on[w] = false; comp.push(w); } while (w !== v); if (comp.length > 1) out.push(comp.sort()); }
+    }
+    g.nodes.forEach(function (n) { if (idxm[n.path] === undefined) sc(n.path); });
+    return out.sort(function (a, b) { return b.length - a.length || (a[0] < b[0] ? -1 : 1); });
+  }
+  /* Folder-level view: depth = how many path segments name a module. */
+  function agrFolders(g, depth) {
+    var f = function (p) { var d = agrDir(p).split('/').filter(Boolean).slice(0, depth).join('/'); return d || '.'; }, mods = {}, edges = {};
+    g.nodes.forEach(function (n) { var k = f(n.path); mods[k] = mods[k] || { name: k, files: 0, lines: 0 }; mods[k].files++; mods[k].lines += n.lines; });
+    g.edges.forEach(function (e) { var a = f(e.from), b = f(e.to); if (a === b) return; var k = a + '\u0000' + b; edges[k] = (edges[k] || 0) + 1; });
+    return { modules: Object.keys(mods).sort().map(function (k) { return mods[k]; }), edges: Object.keys(edges).sort().map(function (k) { var p = k.split('\u0000'); return { from: p[0], to: p[1], n: edges[k] }; }) };
+  }
+  var AGR_ENTRY = /(^|\/)(main|index|app|cli|server|__main__|manage|program|cmd)\.[a-z]+$/;
+  /* Compact, deterministic text for pasting into an AI coding tool. budgetTokens is approximate (4 characters per token). */
+  function agrSummary(g, o) {
+    o = o || {}; var depth = o.depth || 2, budget = (o.budgetTokens || 2000) * 4, name = o.name || 'repo';
+    var fo = agrFolders(g, depth), cyc = agrCycles(g), L = [];
+    var hubs = g.nodes.slice().sort(function (a, b) { return b.inn.length - a.inn.length || (a.path < b.path ? -1 : 1); }).filter(function (n) { return n.inn.length > 1; });
+    var entries = g.nodes.filter(function (n) { return AGR_ENTRY.test(n.path) && n.out.length > 0; });
+    var ext = Object.keys(g.externals).sort(function (a, b) { return g.externals[b] - g.externals[a] || (a < b ? -1 : 1); });
+    var totalLines = g.nodes.reduce(function (s, n) { return s + n.lines; }, 0);
+    L.push('# ' + name + ': architecture summary (import level)');
+    L.push(g.nodes.length + ' source files, ' + totalLines + ' lines, ' + g.edges.length + ' internal imports. Languages: ' + Object.keys(g.langs).sort().map(function (k) { return k + ' ' + g.langs[k]; }).join(', ') + '.');
+    L.push('Static analysis of import statements only. Dynamic imports, reflection and generated code are not seen.', '');
+    L.push('## Modules (folders at depth ' + depth + ')'); fo.modules.forEach(function (m) { L.push('- ' + m.name + ': ' + m.files + ' files, ' + m.lines + ' lines'); });
+    L.push('', '## Module dependencies (from -> to, number of file imports)'); var fe = fo.edges.slice().sort(function (a, b) { return b.n - a.n || (a.from + a.to < b.from + b.to ? -1 : 1); }); fe.forEach(function (e) { L.push('- ' + e.from + ' -> ' + e.to + ' (' + e.n + ')'); });
+    if (!fe.length) L.push('- none between folders');
+    L.push('', '## Entry points'); entries.slice(0, 15).forEach(function (n) { L.push('- ' + n.path); }); if (!entries.length) L.push('- none detected by name');
+    L.push('', '## Most imported files (hubs)'); hubs.slice(0, 12).forEach(function (n) { L.push('- ' + n.path + ' (imported by ' + n.inn.length + ', imports ' + n.out.length + ')'); }); if (!hubs.length) L.push('- none');
+    L.push('', '## Import cycles'); cyc.slice(0, 8).forEach(function (c) { L.push('- ' + c.length + ' files: ' + c.slice(0, 6).join(', ') + (c.length > 6 ? ', ...' : '')); }); if (!cyc.length) L.push('- none found');
+    L.push('', '## External dependencies, including standard library (by number of files importing them)'); L.push(ext.slice(0, 25).map(function (k) { return k + ' (' + g.externals[k] + ')'; }).join(', ') || 'none');
+    var text = L.join('\n') + '\n';
+    if (text.length > budget) {
+      var keep = []; var cut = text.split('\n'); var out = 0;
+      for (var i = 0; i < cut.length; i++) { out += cut[i].length + 1; if (out > budget - 80) { keep.push('... (cut to fit about ' + (o.budgetTokens || 2000) + ' tokens; raise the budget or the folder depth for more)'); break; } keep.push(cut[i]); }
+      text = keep.join('\n') + '\n';
+    }
+    return text;
+  }
+  /* Reads a zip (Uint8Array) into [{path, text}]. Handles stored and deflate entries; skips directories and files over maxBytes. */
+  function agrZip(bytes, o) {
+    o = o || {}; var maxBytes = o.maxBytes || 1000000, dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), i, eocd = -1;
+    for (i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return Promise.reject(new Error('Not a zip file'));
+    var count = dv.getUint16(eocd + 10, true), off = dv.getUint32(eocd + 16, true), entries = [], dec = new TextDecoder('utf-8');
+    for (i = 0; i < count; i++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) return Promise.reject(new Error('Corrupt zip directory'));
+      var method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true), usize = dv.getUint32(off + 24, true), nl = dv.getUint16(off + 28, true), el2 = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true), lh = dv.getUint32(off + 42, true);
+      var nm = dec.decode(bytes.subarray(off + 46, off + 46 + nl));
+      entries.push({ name: nm, method: method, csize: csize, usize: usize, lh: lh }); off += 46 + nl + el2 + cl;
+    }
+    var wanted = entries.filter(function (e) { return e.name[e.name.length - 1] !== '/' && !AGR_SKIP.test(e.name) && AGR_LANGS[agrExt(e.name)] || /(^|\/)go\.mod$/.test(e.name); });
+    var tops = {}; entries.forEach(function (e) { tops[e.name.split('/')[0]] = 1; }); var topNames = Object.keys(tops), strip = topNames.length === 1 && entries.some(function (e) { return e.name.indexOf('/') > 0; }) ? topNames[0] + '/' : '';
+    return Promise.all(wanted.map(function (e) {
+      if (e.usize > maxBytes) return null;
+      var lo = e.lh, nl2 = dv.getUint16(lo + 26, true), xl = dv.getUint16(lo + 28, true), data = bytes.subarray(lo + 30 + nl2 + xl, lo + 30 + nl2 + xl + e.csize), name = strip && e.name.indexOf(strip) === 0 ? e.name.slice(strip.length) : e.name;
+      if (e.method === 0) return { path: name, text: dec.decode(data) };
+      if (e.method !== 8) return null;
+      var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(data); w.close();
+      return new Response(ds.readable).arrayBuffer().then(function (ab) { return { path: name, text: dec.decode(new Uint8Array(ab)) }; });
+    })).then(function (r) { return r.filter(Boolean); });
+  }
+
+  /* Deterministic force layout (Fruchterman-Reingold). items [{id, w}], links [{from, to}]. Returns {id: {x, y}} inside 0..W, 0..H. */
+  function agrLayout(items, links, W, H, iters) {
+    var n = items.length, pos = {}, i, j, k, it, seed = 12345;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    if (!n) return pos;
+    var px = [], py = [], ix = {};
+    items.forEach(function (it2, a) { ix[it2.id] = a; var ang = 2 * Math.PI * a / n; px.push(W / 2 + Math.cos(ang) * W * 0.3 + (rnd() - 0.5) * 10); py.push(H / 2 + Math.sin(ang) * H * 0.3 + (rnd() - 0.5) * 10); });
+    var kk = Math.sqrt(W * H / n) * 0.9, temp = W / 8, steps = iters || 220;
+    var L = links.map(function (l) { return [ix[l.from], ix[l.to]]; }).filter(function (l) { return l[0] !== undefined && l[1] !== undefined && l[0] !== l[1]; });
+    for (it = 0; it < steps; it++) {
+      var dx = new Array(n).fill(0), dy = new Array(n).fill(0);
+      for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+        var ex = px[i] - px[j], ey = py[i] - py[j], d2 = ex * ex + ey * ey; if (d2 < 0.01) { ex = rnd() - 0.5; ey = rnd() - 0.5; d2 = ex * ex + ey * ey + 0.01; }
+        var d = Math.sqrt(d2), f = kk * kk / d; dx[i] += ex / d * f; dy[i] += ey / d * f; dx[j] -= ex / d * f; dy[j] -= ey / d * f;
+      }
+      for (k = 0; k < L.length; k++) {
+        var a2 = L[k][0], b2 = L[k][1], fx = px[a2] - px[b2], fy = py[a2] - py[b2], dd = Math.sqrt(fx * fx + fy * fy) || 0.01, ff = dd * dd / kk;
+        dx[a2] -= fx / dd * ff; dy[a2] -= fy / dd * ff; dx[b2] += fx / dd * ff; dy[b2] += fy / dd * ff;
+      }
+      for (i = 0; i < n; i++) {
+        dx[i] += (W / 2 - px[i]) * 0.02; dy[i] += (H / 2 - py[i]) * 0.02;
+        var m = Math.sqrt(dx[i] * dx[i] + dy[i] * dy[i]) || 0.01, lim = Math.min(m, temp);
+        px[i] = Math.min(W - 20, Math.max(20, px[i] + dx[i] / m * lim)); py[i] = Math.min(H - 20, Math.max(20, py[i] + dy[i] / m * lim));
+      }
+      temp *= 0.97;
+    }
+    items.forEach(function (it2, a) { pos[it2.id] = { x: Math.round(px[a] * 10) / 10, y: Math.round(py[a] * 10) / 10 }; });
+    return pos;
+  }
+
   function mclCanon(v) {
     if (Array.isArray(v)) return '[' + v.map(mclCanon).join(',') + ']';
     if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + mclCanon(v[k]); }).join(',') + '}';
@@ -3049,7 +3272,8 @@
     { search: 'redact secrets before pasting into ai chatgpt claude api keys tokens emails ip hostnames placeholders restore sanitize mask privacy إخفاء الأسرار قبل اللصق الذكاء الاصطناعي مفاتيح' },
     { search: 'agent cost simulator llm tokens turns tool output prompt cache break ttl idle gap price table claude codex coding agent bill محاكي تكلفة الوكيل رموز كاش' },
     { search: 'llm routing savings calculator cheap model strong model router easy hard requests blended cost escalate cascade حاسبة توفير توجيه النماذج' },
-    { search: 'mcp tool lockfile hash tools/list pin rug pull tool poisoning diff hidden unicode description model context protocol أداة قفل ملف أدوات mcp' }
+    { search: 'mcp tool lockfile hash tools/list pin rug pull tool poisoning diff hidden unicode description model context protocol أداة قفل ملف أدوات mcp' },
+    { search: 'architecture graph dependency imports modules cycles codebase map context summary ai coding repo zip folder مخطط معمارية اعتماديات استيراد وحدات مستودع شيفرة' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -3130,7 +3354,7 @@
       rd: 'Safe to paste into AI?', rdD: 'Paste text with logs, configs or code. Secrets are replaced with stable placeholders such as [KEY_1] or [HOST_2]. Paste the AI reply into the second box and the real values go back in. Everything runs in this page, offline. The same value always gets the same placeholder.', rdWarn: 'Detection is regex plus an entropy check, so it can miss things (names, plain passwords in prose, hostnames without an internal suffix) and can flag harmless strings. Read the result before you paste it anywhere.', rdIn: 'Text to clean', rdPh: 'Paste logs, config or code here', rdEnt: 'Also flag random-looking strings (entropy check)', rdDom: 'Extra internal domains, one per line (hosts under them become HOST_n)', rdGo: 'Redact', rdCopy: 'Copy', rdClear: 'Forget mapping', rdOut: 'Cleaned text', rdFound: 'Replaced ', rdCheck: 'Check the text, then copy it.', rdNone: 'Nothing sensitive found. Still read it before you paste.', rdChars: 'chars', rdSave: 'Save mapping (JSON)', rdLoad: 'Load mapping', rdLoaded: 'Mapping loaded, entries: ', rdBadMap: 'That file is not a mapping saved by this tool.', rdCleared: 'Mapping cleared.', rdMapNote: 'The mapping holds the real secrets. It lives only in this page until you save it; a saved file is plain text, so keep it private. Never paste it to an AI.', rdReplyH: 'AI reply', rdReply: 'AI reply', rdReplyPh: 'Paste the AI reply here', rdRestoreGo: 'Restore real values', rdBack: 'Restored reply', rdRestored: 'Placeholders restored: ', rdUnknown: 'Unknown placeholders left as they are: ', rdNoMap: 'There is no mapping yet, so run Redact first',
       ac: 'Agent cost simulator', acD: 'Math only, no AI. Each turn the agent re-sends the whole conversation, so the bill grows faster than the turn count. Set the shape of a run, pick a model and a cache mode, and add events to see where one cache break, one idle gap or one huge tool output can double a turn or the whole bill.', acDate: 'Prices as of', acAdd: 'Add model row', acPriceNote: 'USD per million tokens, standard short-context rates copied from the vendor pricing pages on the date shown (Anthropic: platform.claude.com/docs/en/about-claude/pricing; OpenAI: developers.openai.com/api/docs/pricing). Edit any value. Prices change and long-context or batch tiers differ, so check your own contract.', acModel: 'Model', acMode: 'Cache', acModeShort: 'cache, short TTL', acModeLong: 'cache, long TTL', acModeNone: 'no cache', acEv: 'Events', acEvH: 'Events, one per line: "break 20" (cache prefix changes at turn 20), "gap 8 15" (15 idle minutes before turn 8), "log 12 60000" (a 60000-token tool output arrives at turn 12). Lines starting with # are ignored.', acEvBad: 'Cannot read these event lines: ', acBad: 'Check the numbers: turns 1 to 2000, everything else zero or more.', acTurns: 'turns', acNoEv: 'without events ', acFinal: 'Context at the end: ', acTok: 'tokens', acBigCtx: 'That is past 200k tokens, where many models charge higher long-context rates not modelled here', acTurn: 'Turn ', acPrev: 'the turn before', acThat: 'on that turn', acRun: 'over the whole run', acNoSpike: 'No turn costs double the turn before it.', acHonest: 'Model: each turn pays input for the whole prefix plus the new tool output, plus the output tokens. With a cache, the old prefix is a cache read and only new tokens are cache writes. A cache break or an idle gap longer than the cache lifetime rewrites the whole prefix at the cache-write price. A big log is paid once as new input and then sits in every later prefix. The numbers are estimates from your inputs, not a bill; tokenisers, thinking tokens and tool-call overhead differ.', acGo: 'Simulate', acTurnsL: 'Turns', acSysL: 'System + tools tokens', acUserL: 'First message tokens', acToolL: 'Tokens per tool output', acOutL: 'Output tokens per turn', acGapL: 'Normal pause between turns (min)',
       ar: 'Routing savings calculator', arD: 'Send easy requests to a cheap model and hard ones to a strong model. This compares the blended cost with using the strong model for everything. It uses the price table above. No proxy is involved; it only does the arithmetic.', arStrong: 'Strong model', arCheap: 'Cheap model', arReq: 'Requests', arIn: 'Input tokens each', arOutT: 'Output tokens each', arEasy: 'Easy share %', arEsc: 'Easy requests that fail and rerun on strong %', arRt: 'Router cost, USD per 1000 requests', arGo: 'Calculate', arBad: 'Check the numbers: shares between 0 and 100, everything else zero or more.', arSingle: 'Strong model only ', arRouted: 'Routed ', arSaved: 'Saved ', arBreak: 'Savings reach zero if this share of easy requests escalate: ', arLoss: 'At these settings routing costs more than using the strong model alone.', arHonest: 'Uses plain input and output prices, no caching or batch discounts. Quality is not modelled: the savings only hold if the cheap model answers the easy requests well enough.',
-      mcl: 'MCP tool lockfile', mclD: 'Paste the result of an MCP tools/list. Each tool (name, description, input schema) is canonicalised and hashed with SHA-256, and you get a lockfile to commit. Later, paste a new tools/list and the old lockfile to see what changed, as a diff you can drop into a pull request. Descriptions and schemas are also scanned for hidden Unicode, instruction-like phrasing and URLs.', mclLimit: 'This page cannot connect to MCP servers, so it cannot reach local stdio servers. Get the tools/list output yourself and paste it here. The flags are heuristics: a clean result is not proof that a server is safe, and a flag is not proof that it is malicious. Nothing is uploaded.', mclIn: 'tools/list JSON', mclSrv: 'Server label (optional)', mclFull: 'Store full descriptions and schemas in the lockfile (readable pull request diffs; the hashes are always stored)', mclMake: 'Make lockfile', mclDl: 'Download', mclLockOut: 'Lockfile', mclCheckH: 'Check against a lockfile', mclLockIn: 'Lockfile JSON', mclLockPh: 'Paste the committed mcp-tools.lock.json here', mclCheck: 'Compare', mclBadLock: 'The lockfile is not valid JSON.', mclTools: 'tools', mclFlagsN: 'flags', mclHeur: 'Flags are heuristics and are not complete. Hash changes are exact.',
+      mcl: 'MCP tool lockfile', mclD: 'Paste the result of an MCP tools/list. Each tool (name, description, input schema) is canonicalised and hashed with SHA-256, and you get a lockfile to commit. Later, paste a new tools/list and the old lockfile to see what changed, as a diff you can drop into a pull request. Descriptions and schemas are also scanned for hidden Unicode, instruction-like phrasing and URLs.', mclLimit: 'This page cannot connect to MCP servers, so it cannot reach local stdio servers. Get the tools/list output yourself and paste it here. The flags are heuristics: a clean result is not proof that a server is safe, and a flag is not proof that it is malicious. Nothing is uploaded.', mclIn: 'tools/list JSON', mclSrv: 'Server label (optional)', mclFull: 'Store full descriptions and schemas in the lockfile (readable pull request diffs; the hashes are always stored)', mclMake: 'Make lockfile', mclDl: 'Download', mclLockOut: 'Lockfile', mclCheckH: 'Check against a lockfile', mclLockIn: 'Lockfile JSON', mclLockPh: 'Paste the committed mcp-tools.lock.json here', mclCheck: 'Compare', mclBadLock: 'The lockfile is not valid JSON.', mclTools: 'tools', mclFlagsN: 'flags', mclHeur: 'Flags are heuristics and are not complete. Hash changes are exact.', agf: 'Architecture graph', agfD: 'Drop a code folder or a zip. The page reads import statements, builds a module dependency graph, finds circular dependencies, and writes a short, fixed-size summary (modules, links, most-depended-on files, cycles, outside packages) that you can paste into an AI coding tool. Files are read in this page and never uploaded.', agfLimit: 'Limits: imports are found with regex parsers, not a full syntax parser, so dynamic imports, generated code and some path aliases are missed. Languages: JavaScript/TypeScript, Python, Go, Rust, Java/Kotlin, C/C++, Ruby, PHP (all with local resolution) and C# (imports listed only, no links between files). A full code-intelligence server with a graph database and per-commit updates needs a long-running server, so it cannot run in a static page.', agfFolder: 'Code folder', agfZip: 'Or a .zip file', agfDepth: 'Folder depth', agfView: 'View', agfMod: 'Folders', agfFile: 'Files', agfBud: 'Summary size (tokens, approximate)', agfSum: 'Summary to paste', agfTooMany: 'Too many files for the file view, showing folders.', agfLines: 'lines', agfImports: 'Imports', agfImportedBy: 'Imported by', agfExt: 'Outside packages', agfFiles: 'files', agfEdges: 'links', agfCycles: 'cycles', agfExtN: 'outside packages', agfSkipped: 'Skipped (too large): ', agfNone: 'No supported source files found.', agfReading: 'Reading files...', agfZipErr: 'Could not read the zip: ', agfHonest: 'Click a circle to show what it imports (red) and what imports it (blue). Scroll to zoom and drag to pan. The token count is an estimate.',
       fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
@@ -3189,7 +3413,7 @@
       rd: 'هل هو آمن للصق في الذكاء الاصطناعي؟', rdD: 'الصق نصاً فيه سجلات أو إعدادات أو شيفرة. تُستبدل الأسرار بعناصر نائبة ثابتة مثل [KEY_1] أو [HOST_2]. الصق رد الذكاء الاصطناعي في الصندوق الثاني لتعود القيم الحقيقية. كل شيء يعمل داخل هذه الصفحة دون اتصال، والقيمة نفسها تأخذ دائماً العنصر النائب نفسه.', rdWarn: 'الكشف يعتمد على أنماط نصية وفحص عشوائية، فقد يفوته أشياء (أسماء، كلمات مرور عادية داخل جمل، أسماء مضيفين بلا لاحقة داخلية) وقد ينبّه على نصوص بريئة. اقرأ الناتج قبل لصقه في أي مكان.', rdIn: 'النص المراد تنظيفه', rdPh: 'الصق السجلات أو الإعدادات أو الشيفرة هنا', rdEnt: 'نبّه أيضاً على النصوص التي تبدو عشوائية (فحص العشوائية)', rdDom: 'نطاقات داخلية إضافية، واحد في كل سطر (المضيفون تحتها يصبحون HOST_n)', rdGo: 'أخفِ', rdCopy: 'انسخ', rdClear: 'انسَ الجدول', rdOut: 'النص بعد التنظيف', rdFound: 'تم استبدال ', rdCheck: 'راجع النص ثم انسخه.', rdNone: 'لم يُعثر على شيء حساس. اقرأه قبل اللصق مع ذلك.', rdChars: 'حرفاً', rdSave: 'احفظ الجدول (JSON)', rdLoad: 'حمّل جدولاً', rdLoaded: 'تم تحميل الجدول، عدد المدخلات: ', rdBadMap: 'هذا الملف ليس جدولاً محفوظاً من هذه الأداة.', rdCleared: 'تم مسح الجدول.', rdMapNote: 'الجدول يحمل الأسرار الحقيقية. يبقى في هذه الصفحة فقط حتى تحفظه، والملف المحفوظ نص عادي فأبقِه خاصاً. لا تلصقه أبداً في ذكاء اصطناعي.', rdReplyH: 'رد الذكاء الاصطناعي', rdReply: 'رد الذكاء الاصطناعي', rdReplyPh: 'الصق رد الذكاء الاصطناعي هنا', rdRestoreGo: 'أعد القيم الحقيقية', rdBack: 'الرد بعد الاستعادة', rdRestored: 'العناصر النائبة المستعادة: ', rdUnknown: 'عناصر نائبة غير معروفة تُركت كما هي: ', rdNoMap: 'لا يوجد جدول بعد، شغّل «أخفِ» أولاً',
       ac: 'محاكي تكلفة الوكيل', acD: 'حساب فقط دون ذكاء اصطناعي. في كل جولة يعيد الوكيل إرسال المحادثة كلها، فتنمو الفاتورة أسرع من عدد الجولات. حدّد شكل الجلسة واختر نموذجاً ونمط كاش وأضف أحداثاً لترى أين يضاعف كسر كاش واحد أو توقف واحد أو مخرجات أداة ضخمة تكلفة جولة أو الفاتورة كلها.', acDate: 'الأسعار بتاريخ', acAdd: 'أضف صف نموذج', acPriceNote: 'بالدولار لكل مليون رمز، وهي الأسعار القياسية للسياق القصير منقولة من صفحات أسعار المزودين في التاريخ الظاهر (Anthropic: platform.claude.com/docs/en/about-claude/pricing؛ OpenAI: developers.openai.com/api/docs/pricing). عدّل أي قيمة. الأسعار تتغير وشرائح السياق الطويل والدفعات تختلف، فراجع عقدك.', acModel: 'النموذج', acMode: 'الكاش', acModeShort: 'كاش، مدة قصيرة', acModeLong: 'كاش، مدة طويلة', acModeNone: 'دون كاش', acEv: 'الأحداث', acEvH: 'الأحداث، واحد في كل سطر: "break 20" (تتغير بادئة الكاش عند الجولة 20)، "gap 8 15" (15 دقيقة توقف قبل الجولة 8)، "log 12 60000" (تصل مخرجات أداة من 60000 رمز عند الجولة 12). الأسطر التي تبدأ بـ # تُتجاهل.', acEvBad: 'تعذّرت قراءة أسطر الأحداث هذه: ', acBad: 'تحقق من الأرقام: الجولات من 1 إلى 2000 وبقية القيم صفر أو أكثر.', acTurns: 'جولة', acNoEv: 'دون أحداث ', acFinal: 'حجم السياق في النهاية: ', acTok: 'رمز', acBigCtx: 'وهذا يتجاوز 200 ألف رمز حيث تفرض نماذج كثيرة أسعار سياق طويل غير محسوبة هنا', acTurn: 'الجولة ', acPrev: 'الجولة التي قبلها', acThat: 'في تلك الجولة', acRun: 'على مدى الجلسة كلها', acNoSpike: 'لا توجد جولة تكلّف ضعف التي قبلها.', acHonest: 'النموذج: كل جولة تدفع مدخلات للبادئة كلها مع مخرجات الأداة الجديدة ثم رموز المخرجات. مع الكاش تُقرأ البادئة القديمة من الكاش وتُكتب الرموز الجديدة فقط. كسر الكاش أو توقف أطول من عمر الكاش يعيد كتابة البادئة كلها بسعر كتابة الكاش. السجل الكبير يُدفع مرة كمدخل جديد ثم يبقى في كل بادئة لاحقة. الأرقام تقديرات من مدخلاتك وليست فاتورة؛ المقسّمات ورموز التفكير وكلفة استدعاء الأدوات تختلف.', acGo: 'حاكِ', acTurnsL: 'الجولات', acSysL: 'رموز النظام والأدوات', acUserL: 'رموز الرسالة الأولى', acToolL: 'رموز كل مخرجات أداة', acOutL: 'رموز المخرجات لكل جولة', acGapL: 'التوقف المعتاد بين الجولات (دقيقة)',
       ar: 'حاسبة توفير التوجيه بين النماذج', arD: 'أرسل الطلبات السهلة إلى نموذج رخيص والصعبة إلى نموذج قوي. تقارن هذه الحاسبة التكلفة المجمعة بتكلفة استخدام النموذج القوي لكل شيء. تستخدم جدول الأسعار أعلاه. لا يوجد وسيط، فهي تحسب فقط.', arStrong: 'النموذج القوي', arCheap: 'النموذج الرخيص', arReq: 'عدد الطلبات', arIn: 'رموز المدخلات لكل طلب', arOutT: 'رموز المخرجات لكل طلب', arEasy: 'نسبة السهل %', arEsc: 'نسبة السهل الذي يفشل ويُعاد على القوي %', arRt: 'كلفة الموجّه، دولار لكل 1000 طلب', arGo: 'احسب', arBad: 'تحقق من الأرقام: النسب بين 0 و100 وبقية القيم صفر أو أكثر.', arSingle: 'النموذج القوي فقط ', arRouted: 'مع التوجيه ', arSaved: 'الوفر ', arBreak: 'يصل الوفر إلى الصفر إذا صُعّدت هذه النسبة من الطلبات السهلة: ', arLoss: 'بهذه الإعدادات يكلّف التوجيه أكثر من استخدام النموذج القوي وحده.', arHonest: 'يستخدم أسعار المدخلات والمخرجات العادية دون كاش أو خصم دفعات. الجودة غير محسوبة: لا يتحقق الوفر إلا إذا أجاب النموذج الرخيص عن الطلبات السهلة جيداً بما يكفي.',
-      mcl: 'ملف قفل أدوات MCP', mclD: 'الصق ناتج tools/list من MCP. تُحوَّل كل أداة (الاسم والوصف ومخطط الإدخال) إلى صيغة قياسية وتُجزَّأ بـ SHA-256، فتحصل على ملف قفل تضعه في المستودع. لاحقاً الصق tools/list جديداً مع ملف القفل القديم لترى ما تغيّر على هيئة فروق يمكن وضعها في طلب سحب. كما تُفحص الأوصاف والمخططات بحثاً عن محارف يونيكود مخفية وعبارات تشبه التعليمات وروابط.', mclLimit: 'لا تستطيع هذه الصفحة الاتصال بخوادم MCP، ولا الوصول إلى خوادم stdio المحلية. احصل أنت على ناتج tools/list والصقه هنا. التنبيهات اجتهادية: النتيجة النظيفة ليست دليلاً على أمان الخادم، والتنبيه ليس دليلاً على خبثه. لا يُرفع شيء.', mclIn: 'JSON ناتج tools/list', mclSrv: 'اسم الخادم (اختياري)', mclFull: 'احفظ الأوصاف والمخططات كاملة في ملف القفل (فروق مقروءة في طلبات السحب، والتجزئات تُحفظ دائماً)', mclMake: 'أنشئ ملف القفل', mclDl: 'تنزيل', mclLockOut: 'ملف القفل', mclCheckH: 'قارن بملف قفل', mclLockIn: 'JSON ملف القفل', mclLockPh: 'الصق ملف mcp-tools.lock.json المحفوظ في المستودع هنا', mclCheck: 'قارن', mclBadLock: 'ملف القفل ليس JSON صالحاً.', mclTools: 'أداة', mclFlagsN: 'تنبيه', mclHeur: 'التنبيهات اجتهادية وغير كاملة. أما تغيّر التجزئة فدقيق.',
+      mcl: 'ملف قفل أدوات MCP', mclD: 'الصق ناتج tools/list من MCP. تُحوَّل كل أداة (الاسم والوصف ومخطط الإدخال) إلى صيغة قياسية وتُجزَّأ بـ SHA-256، فتحصل على ملف قفل تضعه في المستودع. لاحقاً الصق tools/list جديداً مع ملف القفل القديم لترى ما تغيّر على هيئة فروق يمكن وضعها في طلب سحب. كما تُفحص الأوصاف والمخططات بحثاً عن محارف يونيكود مخفية وعبارات تشبه التعليمات وروابط.', mclLimit: 'لا تستطيع هذه الصفحة الاتصال بخوادم MCP، ولا الوصول إلى خوادم stdio المحلية. احصل أنت على ناتج tools/list والصقه هنا. التنبيهات اجتهادية: النتيجة النظيفة ليست دليلاً على أمان الخادم، والتنبيه ليس دليلاً على خبثه. لا يُرفع شيء.', mclIn: 'JSON ناتج tools/list', mclSrv: 'اسم الخادم (اختياري)', mclFull: 'احفظ الأوصاف والمخططات كاملة في ملف القفل (فروق مقروءة في طلبات السحب، والتجزئات تُحفظ دائماً)', mclMake: 'أنشئ ملف القفل', mclDl: 'تنزيل', mclLockOut: 'ملف القفل', mclCheckH: 'قارن بملف قفل', mclLockIn: 'JSON ملف القفل', mclLockPh: 'الصق ملف mcp-tools.lock.json المحفوظ في المستودع هنا', mclCheck: 'قارن', mclBadLock: 'ملف القفل ليس JSON صالحاً.', mclTools: 'أداة', mclFlagsN: 'تنبيه', mclHeur: 'التنبيهات اجتهادية وغير كاملة. أما تغيّر التجزئة فدقيق.', agf: 'مخطط بنية الشيفرة', agfD: 'اسحب مجلد شيفرة أو ملف zip. تقرأ الصفحة عبارات الاستيراد وتبني مخطط اعتماديات بين الوحدات وتكشف الاعتماديات الدائرية وتكتب ملخصاً قصيراً بحجم ثابت (الوحدات والروابط وأكثر الملفات اعتماداً عليها والدورات والحزم الخارجية) يمكنك لصقه في أداة برمجة بالذكاء الاصطناعي. تُقرأ الملفات داخل هذه الصفحة ولا تُرفع.', agfLimit: 'الحدود: تُستخرج عبارات الاستيراد بأنماط نصية لا بمحلل لغوي كامل، فتفوت الاستيرادات الديناميكية والشيفرة المولّدة وبعض اختصارات المسارات. اللغات: JavaScript/TypeScript وPython وGo وRust وJava/Kotlin وC/C++ وRuby وPHP (مع ربط محلي) وC# (قائمة الاستيراد فقط دون روابط بين الملفات). خادم فهم الشيفرة الكامل مع قاعدة بيانات رسومية وتحديث لكل إيداع يحتاج خادماً يعمل باستمرار، لذلك لا يمكن تشغيله في صفحة ثابتة.', agfFolder: 'مجلد الشيفرة', agfZip: 'أو ملف zip', agfDepth: 'عمق المجلدات', agfView: 'العرض', agfMod: 'المجلدات', agfFile: 'الملفات', agfBud: 'حجم الملخص (رموز، تقريبي)', agfSum: 'الملخص للصق', agfTooMany: 'عدد الملفات أكبر من أن يُعرض كملفات، يُعرض المجلدات.', agfLines: 'سطراً', agfImports: 'يستورد', agfImportedBy: 'يستورده', agfExt: 'حزم خارجية', agfFiles: 'ملفاً', agfEdges: 'رابطاً', agfCycles: 'دورة', agfExtN: 'حزمة خارجية', agfSkipped: 'تم تخطي (كبير جداً): ', agfNone: 'لم يُعثر على ملفات شيفرة مدعومة.', agfReading: 'جارٍ قراءة الملفات...', agfZipErr: 'تعذرت قراءة ملف zip: ', agfHonest: 'انقر دائرة لترى ما تستورده (أحمر) وما يستورده (أزرق). مرّر للتكبير واسحب للتحريك. عدد الرموز تقديري.',
       fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
@@ -4377,6 +4601,74 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.mclCheck, onclick: mcuCheck })]));
     wrap.appendChild(mcuErr); wrap.appendChild(mcuRep); wrap.appendChild(mcuFlags);
 
+    var agfDrop = el('input', { type: 'file', multiple: 'multiple', webkitdirectory: '', directory: '', 'aria-label': S.agfFolder }), agfZip = el('input', { type: 'file', accept: '.zip,application/zip', 'aria-label': S.agfZip });
+    var agfDepth = el('select', { 'aria-label': S.agfDepth }, [1, 2, 3, 4].map(function (d) { return el('option', { value: String(d), text: S.agfDepth + ' ' + d }); })), agfView = el('select', { 'aria-label': S.agfView }, [el('option', { value: 'mod', text: S.agfMod }), el('option', { value: 'file', text: S.agfFile })]);
+    var agfBud = el('input', { type: 'number', value: '2000', min: '300', max: '20000', style: 'width:80px', dir: 'ltr', 'aria-label': S.agfBud }), agfStat = el('p', { class: 'muted' }), agfSvg = el('div', { dir: 'ltr', style: 'border:1px solid #ccc;background:#fff;max-width:760px;display:none' }), agfInfo = el('pre', { class: 'dtout', dir: 'ltr', style: 'display:none' }), agfSum = el('textarea', { rows: '12', dir: 'ltr', readonly: 'readonly', style: 'display:none', 'aria-label': S.agfSum });
+    var agfG = null, agfName = 'repo', agfSel = null, agfVB = null;
+    function agfRender() {
+      if (!agfG) return; var depth = +agfDepth.value, fileView = agfView.value === 'file', items, links, label, size;
+      if (fileView && agfG.nodes.length > 300) { agfView.value = 'mod'; fileView = false; agfStat.textContent = S.agfTooMany; }
+      var fo = agrFolders(agfG, depth);
+      if (fileView) { items = agfG.nodes.map(function (n) { return { id: n.path, w: n.lines, grp: n.dir.split('/')[0] || '.' }; }); links = agfG.edges; }
+      else { items = fo.modules.map(function (m) { return { id: m.name, w: m.lines, grp: m.name.split('/')[0] }; }); links = fo.edges.map(function (e) { return { from: e.from, to: e.to, n: e.n }; }); }
+      var W = 740, H = 520, pos = agrLayout(items, links, W, H, 220), groups = {}, cols = ['#1f6feb', '#c0392b', '#27ae60', '#8e44ad', '#d35400', '#16a085', '#7f8c8d', '#b7950b'], gi = 0;
+      var sel = agfSel, nb = {}; if (sel) { links.forEach(function (l) { if (l.from === sel) nb[l.to] = 'o'; if (l.to === sel) nb[l.from] = 'i'; }); }
+      function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+      var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="touch-action:none;cursor:grab"><defs><marker id="agfarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs><g id="agfg">';
+      links.forEach(function (l) {
+        var a = pos[l.from], b = pos[l.to]; if (!a || !b) return; var hi = sel && (l.from === sel || l.to === sel);
+        s += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (hi ? (l.from === sel ? '#c0392b' : '#1f6feb') : '#bbb') + '" stroke-width="' + (hi ? 2 : Math.min(4, 0.6 + (l.n || 1) * 0.3)) + '" marker-end="url(#agfarr)" opacity="' + (sel && !hi ? 0.15 : 0.9) + '"/>';
+      });
+      items.forEach(function (it) {
+        if (groups[it.grp] === undefined) groups[it.grp] = cols[gi++ % cols.length]; var p = pos[it.id], r = Math.max(5, Math.min(26, 3 + Math.sqrt(it.w) * 0.6)), dim = sel && it.id !== sel && !nb[it.id];
+        s += '<g data-id="' + esc(it.id).replace(/"/g, '&quot;') + '" style="cursor:pointer" opacity="' + (dim ? 0.25 : 1) + '"><circle cx="' + p.x + '" cy="' + p.y + '" r="' + r + '" fill="' + groups[it.grp] + '" stroke="' + (it.id === sel ? '#000' : '#fff') + '" stroke-width="2"/><text x="' + p.x + '" y="' + (p.y - r - 3) + '" font-size="10" text-anchor="middle" fill="#222">' + esc(it.id.split('/').slice(-2).join('/')) + '</text></g>';
+      });
+      s += '</g></svg>'; agfSvg.style.display = ''; agfSvg.innerHTML = s;
+      var svg = agfSvg.firstChild, vb = { x: 0, y: 0, w: W, h: H }; agfVB = vb;
+      function setVB() { svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h); }
+      svg.addEventListener('wheel', function (e) { e.preventDefault(); var f = e.deltaY > 0 ? 1.15 : 0.87, r = svg.getBoundingClientRect(), mx = vb.x + (e.clientX - r.left) / r.width * vb.w, my = vb.y + (e.clientY - r.top) / r.height * vb.h; vb.x = mx - (mx - vb.x) * f; vb.y = my - (my - vb.y) * f; vb.w *= f; vb.h *= f; setVB(); }, { passive: false });
+      var drag = null, moved = false;
+      svg.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y }; moved = false; });
+      svg.addEventListener('pointermove', function (e) { if (!drag) return; var r = svg.getBoundingClientRect(), dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; vb.x = drag.vx - dx / r.width * vb.w; vb.y = drag.vy - dy / r.height * vb.h; setVB(); });
+      svg.addEventListener('pointerup', function (e) { drag = null; if (moved) return; var g = e.target.closest ? e.target.closest('g[data-id]') : null; agfSel = g ? g.getAttribute('data-id') : null; agfRender(); agfDetail(fileView, fo); });
+      agfDetail(fileView, fo);
+    }
+    function agfDetail(fileView, fo) {
+      if (!agfSel) { agfInfo.style.display = 'none'; return; }
+      var lines = [agfSel];
+      if (fileView) { var n = agfG.nodes.filter(function (x) { return x.path === agfSel; })[0]; if (n) { lines.push(n.lang + ', ' + n.lines + ' ' + S.agfLines, '', S.agfImports + ':'); n.out.forEach(function (x) { lines.push('  -> ' + x); }); lines.push('', S.agfImportedBy + ':'); n.inn.forEach(function (x) { lines.push('  <- ' + x); }); if (n.external.length) lines.push('', S.agfExt + ': ' + n.external.join(', ')); } }
+      else { fo.edges.forEach(function (e) { if (e.from === agfSel) lines.push('  -> ' + e.to + ' (' + e.n + ')'); }); fo.edges.forEach(function (e) { if (e.to === agfSel) lines.push('  <- ' + e.from + ' (' + e.n + ')'); }); lines.push('', agfG.nodes.filter(function (x) { return (x.dir.split('/').filter(Boolean).slice(0, +agfDepth.value).join('/') || '.') === agfSel; }).map(function (x) { return x.path; }).slice(0, 40).join('\n')); }
+      agfInfo.style.display = ''; agfInfo.textContent = lines.join('\n');
+    }
+    function agfSummary() { if (!agfG) return; agfSum.style.display = ''; agfSum.value = agrSummary(agfG, { name: agfName, depth: +agfDepth.value, budgetTokens: +agfBud.value || 2000 }); }
+    function agfLoad(files, name) {
+      agfSel = null; agfName = name || 'repo'; agfG = agrBuild(files);
+      var cyc = agrCycles(agfG); agfStat.textContent = agfG.nodes.length + ' ' + S.agfFiles + ', ' + agfG.edges.length + ' ' + S.agfEdges + ', ' + cyc.length + ' ' + S.agfCycles + ', ' + Object.keys(agfG.externals).length + ' ' + S.agfExtN + '. ' + Object.keys(agfG.langs).sort().map(function (k) { return k + ' ' + agfG.langs[k]; }).join(', ') + (agfG.skipped ? '. ' + S.agfSkipped + agfG.skipped : '');
+      if (!agfG.nodes.length) { agfStat.textContent = S.agfNone; return; }
+      agfRender(); agfSummary();
+    }
+    agfDrop.addEventListener('change', function () {
+      var fl = Array.prototype.slice.call(agfDrop.files); if (!fl.length) return; agfStat.textContent = S.agfReading;
+      var root = (fl[0].webkitRelativePath || '').split('/')[0] || 'repo';
+      var keep = fl.filter(function (f) { var p = f.webkitRelativePath || f.name; return !AGR_SKIP.test(p) && (AGR_LANGS[agrExt(p)] || /(^|\/)go\.mod$/.test(p)) && f.size <= 1000000; });
+      Promise.all(keep.map(function (f) { return f.text().then(function (t) { return { path: (f.webkitRelativePath || f.name).replace(/^[^/]*\//, ''), text: t }; }); })).then(function (r) { agfLoad(r, root); });
+    });
+    agfZip.addEventListener('change', function () {
+      var f = agfZip.files[0]; if (!f) return; agfStat.textContent = S.agfReading;
+      f.arrayBuffer().then(function (ab) { return agrZip(new Uint8Array(ab)); }).then(function (r) { agfLoad(r, f.name.replace(/\.zip$/i, '')); }).catch(function (e) { agfStat.textContent = S.agfZipErr + e.message; });
+    });
+    [agfDepth, agfView].forEach(function (x) { x.addEventListener('change', function () { agfSel = null; agfRender(); agfSummary(); }); }); agfBud.addEventListener('change', agfSummary);
+    wrap.appendChild(el('h2', { text: S.agf }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.agfD }));
+    wrap.appendChild(el('p', { class: 'err', text: S.agfLimit }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.agfFolder + ' ' }, [agfDrop]), el('label', { class: 'muted', text: S.agfZip + ' ' }, [agfZip])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [agfView, agfDepth, el('label', { class: 'muted', text: S.agfBud + ' ' }, [agfBud])]));
+    wrap.appendChild(agfStat); wrap.appendChild(agfSvg); wrap.appendChild(agfInfo);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.rdCopy, onclick: function () { rdCopy(agfSum); } })]));
+    wrap.appendChild(agfSum);
+    wrap.appendChild(el('p', { class: 'muted', text: S.agfHonest }));
+
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -4440,5 +4732,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

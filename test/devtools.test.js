@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 48, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 49, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 48);
+assert.strictEqual(D.TOOLS_META.length, 49);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 48);
+assert.strictEqual(D.TOOLS_META.length, 49);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -871,4 +871,43 @@ console.log('devtools ddl and connection string tests passed');
   assert.ok(D.mclFlags({ name: 'ok', description: 'Adds two numbers and returns the sum.', inputSchema: { type: 'object', properties: { a: { type: 'number', description: 'First number' } } } }).length === 0, 'plain tool has no flags');
   var rep = D.mclReport(df, { b: D.mclFlags(mod[0]) }); assert.ok(/Added:\*\* `new`/.test(rep) && /```diff/.test(rep) && /Heuristic flags/.test(rep));
   console.log('mcp lockfile ok');
+})().catch(function (e) { console.error(e); process.exit(1); });
+
+(function () {
+  var zlib = require('zlib');
+const files=[
+ {path:'src/app.ts',text:"import { a } from './lib/a';\nimport b from './lib/b.js'\nimport React from 'react';\nimport {x} from '@scope/pkg/deep';\n// import nope from './nope'\nconst c = require('./lib');\nexport * from './lib/a';\nconst d = await import('./lazy');"},
+ {path:'src/lib/a.ts',text:"import {b} from './b';\nexport const a=1;"},
+ {path:'src/lib/b.ts',text:"import {a} from './a';\nimport fs from 'node:fs';"},
+ {path:'src/lib/index.ts',text:"export {a} from './a'"},
+ {path:'src/lazy.ts',text:'export default 1'},
+ {path:'py/pkg/__init__.py',text:''},
+ {path:'py/pkg/m.py',text:"from . import util\nfrom .util import f\nimport os, sys\nfrom pkg.util import g\nimport requests as r\n"},
+ {path:'py/pkg/util.py',text:'def f(): pass'},
+ {path:'go.mod',text:'module example.com/app\n\ngo 1.21'},
+ {path:'main.go',text:'package main\nimport (\n  "fmt"\n  "example.com/app/internal/x"\n  "github.com/foo/bar/baz"\n)\n'},
+ {path:'internal/x/x.go',text:'package x'},
+ {path:'src/main.rs',text:'mod util;\nuse crate::util::helper;\nuse serde::Serialize;\n'},
+ {path:'src/util.rs',text:'pub fn helper(){}'},
+ {path:'c/a.c',text:'#include "a.h"\n#include <stdio.h>\n'},{path:'c/a.h',text:''},
+ {path:'java/com/acme/Main.java',text:'package com.acme;\nimport com.acme.util.Tool;\nimport java.util.List;\n'},{path:'java/com/acme/util/Tool.java',text:'package com.acme.util;'},
+ {path:'node_modules/x/i.js',text:"require('./y')"}
+];
+  var g = D.agrBuild(files), E = g.edges.map(function (e) { return e.from + '>' + e.to; });
+  ['src/app.ts>src/lib/a.ts','src/lib/a.ts>src/lib/b.ts','src/lib/b.ts>src/lib/a.ts','py/pkg/m.py>py/pkg/util.py','main.go>internal/x/x.go','c/a.c>c/a.h','java/com/acme/Main.java>java/com/acme/util/Tool.java'].forEach(function (e) { assert.ok(E.indexOf(e) >= 0, 'edge ' + e); });
+  assert.ok(!g.nodes.some(function (n) { return /node_modules/.test(n.path); }));
+  assert.ok(g.externals['react'] && g.externals['@scope/pkg'] && !g.externals['pkg']);
+  var cy = D.agrCycles(g); assert.ok(cy.some(function (c) { return c.indexOf('src/lib/a.ts') >= 0 && c.indexOf('src/lib/b.ts') >= 0; }));
+  var s1 = D.agrSummary(g, { name: 'demo', depth: 2, budgetTokens: 2000 }), s2 = D.agrSummary(g, { name: 'demo', depth: 2, budgetTokens: 2000 });
+  assert.strictEqual(s1, s2); assert.ok(/demo/.test(s1) && /react/.test(s1));
+  var L1 = D.agrLayout([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'd' }], 600, 400);
+  var L2 = D.agrLayout([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'd' }], 600, 400);
+  assert.deepStrictEqual(L1, L2);
+function crc(b){let c,t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}let r=0xffffffff;for(const x of b)r=t[(r^x)&255]^(r>>>8);return (r^0xffffffff)>>>0}
+function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] of list){const nb=Buffer.from(name);const raw=Buffer.from(data);const comp=method===8?zlib.deflateRawSync(raw):raw;const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);h.writeUInt16LE(method,8);h.writeUInt32LE(crc(raw),14);h.writeUInt32LE(comp.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(nb.length,26);parts.push(h,nb,comp);const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(method,10);c.writeUInt32LE(crc(raw),16);c.writeUInt32LE(comp.length,20);c.writeUInt32LE(raw.length,24);c.writeUInt16LE(nb.length,28);c.writeUInt32LE(off,42);cd.push(c,nb);off+=30+nb.length+comp.length}const cdb=Buffer.concat(cd);const e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(list.length,8);e.writeUInt16LE(list.length,10);e.writeUInt32LE(cdb.length,12);e.writeUInt32LE(off,16);return Buffer.concat([...parts,cdb,e])}
+  var z = zip([['proj/src/a.js', "import './b'", 8], ['proj/src/b.js', 'export {}', 0], ['proj/README.md', 'hi', 8], ['proj/node_modules/q.js', 'x', 8]]);
+  return D.agrZip(new Uint8Array(z)).then(function (r) {
+    var gg = D.agrBuild(r); assert.strictEqual(gg.nodes.length, 2); assert.strictEqual(gg.edges.length, 1);
+    console.log('architecture graph ok');
+  });
 })().catch(function (e) { console.error(e); process.exit(1); });
