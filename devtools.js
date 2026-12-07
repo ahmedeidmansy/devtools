@@ -2093,6 +2093,73 @@
   }
   function shq(v) { v = String(v); return /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(v) ? v : "'" + v.replace(/'/g, "'\\''") + "'"; }
 
+  /* ---- Folder compare: file lists are abstract {path,size,mtime,read(start,end)} so the engine runs anywhere ---- */
+  function fcIgnored(path, ignore) {
+    var parts = path.split('/');
+    for (var i = 0; i < parts.length; i++) if (ignore.indexOf(parts[i]) >= 0) return true;
+    return false;
+  }
+  function fcFirstDiff(a, b, chunk) {
+    chunk = chunk || 1048576;
+    var n = Math.min(a.size, b.size);
+    var pos = 0;
+    function step() {
+      if (pos >= n) return Promise.resolve(a.size === b.size ? -1 : n);
+      var end = Math.min(pos + chunk, n);
+      return Promise.all([a.read(pos, end), b.read(pos, end)]).then(function (r) {
+        var x = r[0], y = r[1];
+        for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return pos + i;
+        if (x.length !== y.length) return pos + Math.min(x.length, y.length);
+        pos = end; return step();
+      });
+    }
+    return step();
+  }
+  function fcCompare(aFiles, bFiles, opts) {
+    opts = opts || {};
+    var ignore = opts.ignore || [];
+    var mapA = {}, mapB = {}, paths = {};
+    aFiles.forEach(function (f) { if (!fcIgnored(f.path, ignore)) { mapA[f.path] = f; paths[f.path] = 1; } });
+    bFiles.forEach(function (f) { if (!fcIgnored(f.path, ignore)) { mapB[f.path] = f; paths[f.path] = 1; } });
+    var list = Object.keys(paths).sort(function (x, y) { return x < y ? -1 : x > y ? 1 : 0; });
+    var rows = [], i = 0;
+    function next() {
+      if (i >= list.length) {
+        var c = { same: 0, diff: 0, onlyA: 0, onlyB: 0 };
+        rows.forEach(function (r) { c[r.status]++; });
+        return Promise.resolve({ rows: rows, counts: c, total: list.length });
+      }
+      var p = list[i++], fa = mapA[p], fb = mapB[p];
+      if (opts.onProgress) opts.onProgress(i, list.length);
+      if (!fb) { rows.push({ path: p, status: 'onlyA', sizeA: fa.size, sizeB: null, mtimeA: fa.mtime, mtimeB: null }); return next(); }
+      if (!fa) { rows.push({ path: p, status: 'onlyB', sizeA: null, sizeB: fb.size, mtimeA: null, mtimeB: fb.mtime }); return next(); }
+      var base = { path: p, sizeA: fa.size, sizeB: fb.size, mtimeA: fa.mtime, mtimeB: fb.mtime };
+      if (fa.size !== fb.size) { base.status = 'diff'; base.diffAt = null; rows.push(base); return next(); }
+      return fcFirstDiff(fa, fb, opts.chunk).then(function (at) {
+        base.status = at < 0 ? 'same' : 'diff'; base.diffAt = at < 0 ? null : at; rows.push(base); return next();
+      });
+    }
+    return next();
+  }
+  function fcHexDump(bytes, base) {
+    var lines = [];
+    for (var o = 0; o < bytes.length; o += 16) {
+      var hex = [], asc = '';
+      for (var j = 0; j < 16; j++) {
+        if (o + j < bytes.length) { var b = bytes[o + j]; hex.push((b < 16 ? '0' : '') + b.toString(16)); asc += b >= 32 && b < 127 ? String.fromCharCode(b) : '.'; }
+        else hex.push('  ');
+      }
+      var off = (base + o).toString(16); while (off.length < 8) off = '0' + off;
+      lines.push(off + '  ' + hex.slice(0, 8).join(' ') + '  ' + hex.slice(8).join(' ') + '  |' + asc + '|');
+    }
+    return lines.join('\n');
+  }
+  function fcIsText(bytes) {
+    var n = Math.min(bytes.length, 8000);
+    for (var i = 0; i < n; i++) if (bytes[i] === 0) return false;
+    try { new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, bytes.length)); return true; } catch (e) { return false; }
+  }
+
   /* ---- JSON graph viewer: containers become boxes, nested containers become linked boxes ---- */
   function jgPath(parts) {
     return '$' + parts.map(function (p) { return typeof p === 'number' ? '[' + p + ']' : (/^[A-Za-z_$][\w$]*$/.test(p) ? '.' + p : '["' + String(p).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'); }).join('');
@@ -2398,7 +2465,8 @@
     { search: 'json graph viewer tree visualize crack diagram nodes مخطط جيسون رسم شجرة عرض' },
     { search: 'mermaid diagram editor flowchart sequence gantt er class state live preview مخطط ميرميد محرر رسم انسيابي' },
     { search: 'openapi swagger validator api spec yaml json endpoints docs preview تحقق واجهة برمجة مواصفات توثيق' },
-    { search: 'database connection string parser builder mysql postgres postgresql jdbc url libpq dsn uri سلسلة اتصال قاعدة بيانات' }
+    { search: 'database connection string parser builder mysql postgres postgresql jdbc url libpq dsn uri سلسلة اتصال قاعدة بيانات' },
+    { search: 'folder compare directory diff sync beyond compare ultracompare winmerge مقارنة مجلدات اختلاف ملفات' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -2474,6 +2542,7 @@
       oa: 'OpenAPI validator', oaD: 'Paste an OpenAPI 3.x or Swagger 2.0 spec (JSON or YAML). Checks structure, path parameters, responses, duplicate IDs, $ref links and security names, then lists the endpoints. Runs on your device.', oaBtn: 'Validate', oaErr: 'Cannot read spec: ', oaValid: 'Valid. ', oaInvalid: 'Not valid. ', oaCount: ' errors, ', oaWarn: ' warnings', oaEps: 'Endpoints', oaNoIssues: 'No problems found.',
       dlD: 'Or paste SQL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM; PostgreSQL, MySQL or SQLite) and convert it to DBML. Other statements are ignored.', dlBtn: 'Convert SQL to DBML', dlErr: 'SQL import error: ', dlOk: ' tables, ', dlRefs: ' relationships.',
       cs: 'Connection string parser', csD: 'Paste a MySQL, MariaDB or PostgreSQL connection string (URL, JDBC, libpq keywords or key=value;) to split it into fields, or fill the fields to build every format. Nothing leaves your device.', csIn: 'Connection string', csParse: 'Parse', csEngine: 'Database', csHost: 'Host (comma-separate several)', csPort: 'Port (one per host, comma-separated)', csUser: 'User', csPass: 'Password', csDb: 'Database name', csParams: 'Options, one key=value per line', csMask: 'Hide password in the output', csErr: 'Cannot read the string: ', csFmt: 'Detected format: ',
+      fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
@@ -2526,6 +2595,7 @@
       oa: 'مدقّق OpenAPI', oaD: 'الصق مواصفات OpenAPI 3.x أو Swagger 2.0 (بصيغة JSON أو YAML). يفحص البنية ومعاملات المسار والاستجابات والمعرّفات المكررة وروابط $ref وأسماء الأمان، ثم يعرض نقاط النهاية. يعمل على جهازك.', oaBtn: 'تحقّق', oaErr: 'تعذّرت قراءة المواصفات: ', oaValid: 'صالحة. ', oaInvalid: 'غير صالحة. ', oaCount: ' أخطاء، ', oaWarn: ' تحذيرات', oaEps: 'نقاط النهاية', oaNoIssues: 'لا مشاكل.',
       dlD: 'أو الصق SQL (‏CREATE TABLE وALTER TABLE ... FOREIGN KEY وCREATE TYPE ... ENUM، بصيغة PostgreSQL أو MySQL أو SQLite) لتحويله إلى DBML. تُتجاهل بقية الأوامر.', dlBtn: 'حوّل SQL إلى DBML', dlErr: 'خطأ في استيراد SQL: ', dlOk: ' جداول، ', dlRefs: ' علاقات.',
       cs: 'محلّل سلسلة الاتصال', csD: 'الصق سلسلة اتصال MySQL أو MariaDB أو PostgreSQL (رابط أو JDBC أو كلمات libpq أو مفتاح=قيمة;) لتفكيكها إلى حقول، أو املأ الحقول لتوليد كل الصيغ. لا يغادر شيء جهازك.', csIn: 'سلسلة الاتصال', csParse: 'حلّل', csEngine: 'قاعدة البيانات', csHost: 'المضيف (افصل بفواصل إن تعدد)', csPort: 'المنفذ (واحد لكل مضيف، بفواصل)', csUser: 'المستخدم', csPass: 'كلمة المرور', csDb: 'اسم قاعدة البيانات', csParams: 'خيارات، مفتاح=قيمة في كل سطر', csMask: 'أخفِ كلمة المرور في الناتج', csErr: 'تعذّرت قراءة السلسلة: ', csFmt: 'الصيغة المكتشفة: ',
+      fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
@@ -3352,6 +3422,113 @@
     ['url', 'jdbc', 'libpq', 'ado', 'cli', 'env'].forEach(function (k) { wrap.appendChild(csOuts[k].lab); wrap.appendChild(csOuts[k].o); });
     csParse();
 
+    var fcmA = null, fcmB = null, fcmRes = null;
+    var fcmNameA = el('span', { class: 'muted', dir: 'ltr' }), fcmNameB = el('span', { class: 'muted', dir: 'ltr' });
+    var fcmIgn = el('input', { type: 'checkbox', checked: 'checked', id: 'fcmign' });
+    var fcmFilter = el('select', { 'aria-label': S.fcmFilter }, [['all', S.fcmAll], ['diff', S.fcmDiff], ['onlyA', S.fcmOnlyA], ['onlyB', S.fcmOnlyB], ['same', S.fcmSame]].map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
+    fcmFilter.value = 'diff';
+    var fcmStat = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr', style: 'display:none' });
+    var fcmTable = el('div', { dir: 'ltr', style: 'max-height:24em;overflow:auto' });
+    var fcmDetail = el('div', { class: 'dtout', dir: 'ltr', style: 'display:none;white-space:pre;overflow:auto;max-height:26em;font-family:monospace' });
+    var fcmIgnoreList = ['.git', 'node_modules', '.DS_Store'];
+    function fcmWalk(dir, prefix, out) {
+      var it = dir.entries(), chain = Promise.resolve();
+      function pump() {
+        return it.next().then(function (r) {
+          if (r.done) return;
+          var name = r.value[0], h = r.value[1];
+          if (fcmIgn.checked && fcmIgnoreList.indexOf(name) >= 0) return pump();
+          if (out.length > 20000) throw new Error(S.fcmTooMany);
+          if (h.kind === 'file') return h.getFile().then(function (f) { out.push(fcmEntry(prefix + name, f)); return pump(); });
+          return fcmWalk(h, prefix + name + '/', out).then(pump);
+        });
+      }
+      return pump();
+    }
+    function fcmEntry(path, f) { return { path: path, size: f.size, mtime: f.lastModified, file: f, read: function (s, e) { return f.slice(s, e).arrayBuffer().then(function (b) { return new Uint8Array(b); }); } }; }
+    function fcmPick(which) {
+      var setIt = function (name, files) { if (which === 'A') { fcmA = files; fcmNameA.textContent = ' ' + name + ' (' + files.length + ')'; } else { fcmB = files; fcmNameB.textContent = ' ' + name + ' (' + files.length + ')'; } fcmStat.style.display = 'none'; };
+      if (window.showDirectoryPicker) {
+        window.showDirectoryPicker().then(function (dir) { var out = []; return fcmWalk(dir, '', out).then(function () { setIt(dir.name, out); }); }).catch(function (e) { if (e && e.name !== 'AbortError') { fcmStat.style.display = ''; fcmStat.classList.add('err'); fcmStat.textContent = S.fcmErr + e.message; } });
+      } else {
+        var inp = document.createElement('input'); inp.type = 'file'; inp.setAttribute('webkitdirectory', ''); inp.setAttribute('directory', '');
+        inp.addEventListener('change', function () {
+          var out = [], root = '';
+          Array.prototype.slice.call(inp.files).forEach(function (f) {
+            var rel = f.webkitRelativePath || f.name, i = rel.indexOf('/'); root = i > 0 ? rel.slice(0, i) : root; var p = i > 0 ? rel.slice(i + 1) : rel;
+            if (fcmIgn.checked && fcmIgnored(p, fcmIgnoreList)) return;
+            out.push(fcmEntry(p, f));
+          });
+          setIt(root || '?', out);
+        });
+        inp.click();
+      }
+    }
+    function fcmShowRows() {
+      fcmTable.innerHTML = ''; if (!fcmRes) return;
+      var want = fcmFilter.value, rows = fcmRes.rows.filter(function (r) { return want === 'all' || r.status === want; });
+      var tb = el('table', { class: 'fcmt' }), shown = rows.slice(0, 2000);
+      tb.appendChild(el('tr', {}, [S.fcmPath, S.fcmStatus, 'A', 'B'].map(function (h) { return el('th', { text: h }); })));
+      var lab = { same: S.fcmSame, diff: S.fcmDiff, onlyA: S.fcmOnlyA, onlyB: S.fcmOnlyB };
+      shown.forEach(function (r) {
+        var tr = el('tr', { class: 'fcm-' + r.status, tabindex: '0' }, [el('td', { text: r.path }), el('td', { text: lab[r.status] }), el('td', { text: r.sizeA === null ? '-' : r.sizeA + ' B' }), el('td', { text: r.sizeB === null ? '-' : r.sizeB + ' B' })]);
+        var go = function () { fcmOpen(r); };
+        tr.addEventListener('click', go); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+        tb.appendChild(tr);
+      });
+      fcmTable.appendChild(tb);
+      if (rows.length > shown.length) fcmTable.appendChild(el('p', { class: 'muted', text: S.fcmCap + shown.length + ' / ' + rows.length }));
+    }
+    function fcmOpen(r) {
+      fcmDetail.style.display = ''; fcmDetail.classList.remove('err');
+      if (r.status !== 'diff') { fcmDetail.textContent = r.path + '\n' + (r.sizeA === null ? '' : 'A: ' + r.sizeA + ' B  ' + new Date(r.mtimeA).toISOString() + '\n') + (r.sizeB === null ? '' : 'B: ' + r.sizeB + ' B  ' + new Date(r.mtimeB).toISOString()); return; }
+      var fa = fcmA.filter(function (f) { return f.path === r.path; })[0], fb = fcmB.filter(function (f) { return f.path === r.path; })[0];
+      if (!fa || !fb) return;
+      fcmDetail.textContent = '...';
+      var small = fa.size <= 2097152 && fb.size <= 2097152;
+      (small ? Promise.all([fa.read(0, fa.size), fb.read(0, fb.size)]) : Promise.resolve(null)).then(function (bytes) {
+        if (bytes && fcIsText(bytes[0]) && fcIsText(bytes[1])) {
+          var d = diffRows(new TextDecoder().decode(bytes[0]), new TextDecoder().decode(bytes[1]), {});
+          if (!d.ok) { fcmDetail.classList.add('err'); fcmDetail.textContent = d.err; return; }
+          var keep = {}, rows = d.rows;
+          rows.forEach(function (x, i) { if (x.t !== 'same') for (var k = Math.max(0, i - 2); k <= Math.min(rows.length - 1, i + 2); k++) keep[k] = 1; });
+          var out = [r.path + '  (+' + d.adds + ' -' + d.dels + ')'], last = -2;
+          rows.forEach(function (x, i) {
+            if (!keep[i]) return; if (i !== last + 1) out.push('@@');
+            last = i;
+            if (x.t === 'same') out.push('  ' + x.l.text); else { if (x.l) out.push('- ' + x.l.text); if (x.r) out.push('+ ' + x.r.text); }
+          });
+          fcmDetail.textContent = out.join('\n'); return;
+        }
+        return fcFirstDiff(fa, fb).then(function (at) {
+          var from = Math.max(0, at - (at % 16) - 32), len = 96;
+          return Promise.all([fa.read(from, Math.min(fa.size, from + len)), fb.read(from, Math.min(fb.size, from + len))]).then(function (b) {
+            fcmDetail.textContent = r.path + '\n' + S.fcmFirst + at + ' (0x' + at.toString(16) + ')\nA:\n' + fcHexDump(b[0], from) + '\nB:\n' + fcHexDump(b[1], from);
+          });
+        });
+      }).catch(function (e) { fcmDetail.classList.add('err'); fcmDetail.textContent = S.fcmErr + e.message; });
+    }
+    function fcmRun() {
+      if (!fcmA || !fcmB) { fcmStat.style.display = ''; fcmStat.classList.add('err'); fcmStat.textContent = S.fcmNeed; return; }
+      fcmStat.style.display = ''; fcmStat.classList.remove('err'); fcmDetail.style.display = 'none';
+      fcCompare(fcmA, fcmB, { ignore: fcmIgn.checked ? fcmIgnoreList : [], onProgress: function (i, n) { if (i % 20 === 0 || i === n) fcmStat.textContent = S.fcmBusy + i + ' / ' + n; } }).then(function (res) {
+        fcmRes = res; var c = res.counts;
+        fcmStat.textContent = res.total + S.fcmFiles + c.diff + ' ' + S.fcmDiff + ', ' + c.onlyA + ' ' + S.fcmOnlyA + ', ' + c.onlyB + ' ' + S.fcmOnlyB + ', ' + c.same + ' ' + S.fcmSame;
+        fcmShowRows();
+      }).catch(function (e) { fcmStat.classList.add('err'); fcmStat.textContent = S.fcmErr + e.message; });
+    }
+    fcmFilter.addEventListener('change', fcmShowRows);
+    wrap.appendChild(el('h2', { text: S.fcm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fcmD }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fcmNote }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.fcmPickA, onclick: function () { fcmPick('A'); } }), fcmNameA]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.fcmPickB, onclick: function () { fcmPick('B'); } }), fcmNameB]));
+    wrap.appendChild(el('label', { class: 'muted' }, [fcmIgn, document.createTextNode(' ' + S.fcmIgn)]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.fcmGo, onclick: fcmRun }), fcmFilter]));
+    wrap.appendChild(fcmStat);
+    wrap.appendChild(fcmTable);
+    wrap.appendChild(fcmDetail);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -3415,5 +3592,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

@@ -51,6 +51,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Mermaid editor: flowchart, sequence, ER, Gantt, state and class diagrams, live preview, SVG download; engine loads on first use, then works offline
 - OpenAPI validator: Swagger 2.0 and OpenAPI 3.0/3.1 (JSON or YAML); checks structure, path parameters, responses, duplicate operationIds, $ref links and cycles, security names; endpoint list grouped by tag
 - Connection string parser/builder: MySQL, MariaDB and PostgreSQL; reads URL, JDBC, libpq keywords and ADO.NET style; builds URL, JDBC, libpq, ADO.NET, CLI and .env forms; optional password masking
+- Folder compare: pick two folders, see different / only-in-A / only-in-B / identical files, text diff or first differing bytes (hex); File System Access picker in Chromium browsers, folder-upload fallback elsewhere; nothing leaves the device
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

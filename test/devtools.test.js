@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 41, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 42, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 41);
+assert.strictEqual(D.TOOLS_META.length, 42);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 41);
+assert.strictEqual(D.TOOLS_META.length, 42);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -681,3 +681,28 @@ console.log('devtools ddl and connection string tests passed');
     assert.ok(Object.keys(seen).length > 200, b[0] + ' key scan covers the table');
   });
 })();
+
+/* Folder compare engine (abstract in-memory files) */
+(async function () {
+  function mk(path, str, mtime) { var b = typeof str === 'string' ? Buffer.from(str) : Buffer.from(str); return { path: path, size: b.length, mtime: mtime || 0, read: function (s, e) { return Promise.resolve(new Uint8Array(b.subarray(s, e))); } }; }
+  var A = [mk('a.txt', 'same'), mk('b.txt', 'hello world'), mk('only/a.txt', 'x'), mk('node_modules/p/i.js', 'zz'), mk('sub/c.bin', [1, 2, 3, 4, 5, 6]), mk('d.txt', 'short')];
+  var B = [mk('a.txt', 'same'), mk('b.txt', 'hello w0rld'), mk('onlyb.txt', 'y'), mk('node_modules/p/i.js', 'different'), mk('sub/c.bin', [1, 2, 3, 9, 5, 6]), mk('d.txt', 'longer text')];
+  var res = await D.fcCompare(A, B, { ignore: ['.git', 'node_modules'], chunk: 4 });
+  var st = {}; res.rows.forEach(function (r) { st[r.path] = r; });
+  assert.strictEqual(st['a.txt'].status, 'same'); assert.strictEqual(st['b.txt'].status, 'diff'); assert.strictEqual(st['b.txt'].diffAt, 7);
+  assert.strictEqual(st['only/a.txt'].status, 'onlyA'); assert.strictEqual(st['onlyb.txt'].status, 'onlyB');
+  assert.strictEqual(st['sub/c.bin'].diffAt, 3, 'difference found in a later chunk');
+  assert.strictEqual(st['d.txt'].status, 'diff'); assert.strictEqual(st['d.txt'].diffAt, null, 'size change needs no read');
+  assert.ok(!st['node_modules/p/i.js'], 'ignored folders are skipped'); assert.deepStrictEqual(res.counts, { same: 1, diff: 3, onlyA: 1, onlyB: 1 });
+  assert.deepStrictEqual(res.rows.map(function (r) { return r.path; }), ['a.txt', 'b.txt', 'd.txt', 'only/a.txt', 'onlyb.txt', 'sub/c.bin'], 'sorted by path');
+  var all = await D.fcCompare(A, B, { ignore: [] }); assert.ok(all.rows.some(function (r) { return r.path === 'node_modules/p/i.js'; }));
+  assert.strictEqual(await D.fcFirstDiff(mk('x', 'abc'), mk('y', 'abc')), -1);
+  assert.strictEqual(await D.fcFirstDiff(mk('x', 'abc'), mk('y', 'abcd')), 3, 'prefix: first diff at shorter length');
+  assert.strictEqual(await D.fcFirstDiff(mk('x', ''), mk('y', '')), -1);
+  var hs = D.fcHexDump(new Uint8Array([72, 105, 0, 255]), 16); assert.ok(hs.indexOf('00000010  48 69 00 ff ') === 0 && hs.slice(-6) === '|Hi..|', hs);
+  var hx = D.fcHexDump(new Uint8Array(20).map(function (_, i) { return 65 + i; }), 255);
+  assert.strictEqual(hx.split('\n').length, 2); assert.ok(hx.indexOf('000000ff  41 42 43 44 45 46 47 48  49 4a 4b 4c 4d 4e 4f 50  |ABCDEFGHIJKLMNOP|') === 0, hx);
+  assert.ok(D.fcIsText(new Uint8Array(Buffer.from('héllo'))) && !D.fcIsText(new Uint8Array([104, 0, 105])) && !D.fcIsText(new Uint8Array([0xff, 0xfe, 0xfa])));
+  assert.ok(D.fcIgnored('a/.git/x', ['.git']) && !D.fcIgnored('a/gitx/x', ['.git']) && D.fcIgnored('node_modules', ['node_modules']));
+  console.log('devtools folder compare tests passed');
+})().catch(function (e) { console.error(e); process.exit(1); });
