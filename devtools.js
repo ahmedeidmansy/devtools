@@ -1411,6 +1411,184 @@
     return { ok: false, err: 'Not an ELF or PE file' };
   }
 
+  /* ---- Vector search benchmark: flat scan vs a small HNSW (pure JS, runs in a Web Worker) ---- */
+  function vbEngine() {
+    function rng(seed) { var s = seed >>> 0 || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+    function gen(n, d, seed) {
+      var r = rng(seed), a = new Float32Array(n * d), i, j, s, g;
+      for (i = 0; i < n; i++) {
+        s = 0;
+        for (j = 0; j < d; j++) { g = (r() + r() + r() + r() - 2) * 1.7320508; a[i * d + j] = g; s += g * g; }
+        s = 1 / Math.sqrt(s || 1); for (j = 0; j < d; j++) a[i * d + j] *= s;
+      }
+      return a;
+    }
+    function dot(a, ao, b, bo, d) { var s = 0; for (var i = 0; i < d; i++) s += a[ao + i] * b[bo + i]; return s; }
+    /* top-k by inner product (vectors are unit length, so this is cosine). Returns ids, best first. */
+    function flat(data, n, d, q, qo, k) {
+      var ids = [], sc = [], i, s, p;
+      for (i = 0; i < n; i++) {
+        s = dot(data, i * d, q, qo, d);
+        if (ids.length < k || s > sc[sc.length - 1]) {
+          p = ids.length < k ? ids.length : k - 1; if (ids.length < k) { ids.push(i); sc.push(s); } else { ids[p] = i; sc[p] = s; }
+          while (p > 0 && sc[p] > sc[p - 1]) { var ts = sc[p]; sc[p] = sc[p - 1]; sc[p - 1] = ts; var ti = ids[p]; ids[p] = ids[p - 1]; ids[p - 1] = ti; p--; }
+        }
+      }
+      return ids;
+    }
+    /* binary heap on parallel arrays; sign -1 gives a max-heap on score */
+    function Heap(maxHeap) { this.k = []; this.v = []; this.m = maxHeap ? -1 : 1; }
+    Heap.prototype.size = function () { return this.k.length; };
+    Heap.prototype.top = function () { return this.k[0] * this.m; };
+    Heap.prototype.topId = function () { return this.v[0]; };
+    Heap.prototype.push = function (key, id) {
+      var k = this.k, v = this.v, i = k.length, p; key *= this.m; k.push(key); v.push(id);
+      while (i > 0) { p = (i - 1) >> 1; if (k[p] <= key) break; k[i] = k[p]; v[i] = v[p]; i = p; }
+      k[i] = key; v[i] = id;
+    };
+    Heap.prototype.pop = function () {
+      var k = this.k, v = this.v, n = k.length - 1, key = k[n], id = v[n], i = 0, c; k.pop(); v.pop();
+      if (n === 0) return;
+      while ((c = 2 * i + 1) < n) { if (c + 1 < n && k[c + 1] < k[c]) c++; if (k[c] >= key) break; k[i] = k[c]; v[i] = v[c]; i = c; }
+      k[i] = key; v[i] = id;
+    };
+    /* HNSW with cosine distance = 1 - dot. Neighbour lists are plain arrays per node per layer. */
+    function Hnsw(data, n, d, M, efC, seed) {
+      this.data = data; this.n = n; this.d = d; this.M = M; this.M0 = M * 2; this.efC = efC; this.links = new Array(n); this.level = new Uint8Array(n);
+      this.entry = -1; this.maxL = -1; this.r = rng(seed || 7); this.mL = 1 / Math.log(Math.max(2, M)); this.mark = new Int32Array(n); this.stamp = 0;
+    }
+    Hnsw.prototype.dist = function (a, q, qo) { return 1 - dot(this.data, a * this.d, q, qo, this.d); };
+    Hnsw.prototype.searchLayer = function (q, qo, eps, ef, layer) {
+      var cand = new Heap(false), res = new Heap(true), st = ++this.stamp, i, e, dd, c, nb, x, L;
+      for (i = 0; i < eps.length; i++) { e = eps[i]; this.mark[e] = st; dd = this.dist(e, q, qo); cand.push(dd, e); res.push(dd, e); }
+      while (cand.size()) {
+        c = cand.topId(); dd = cand.top();
+        if (dd > res.top() && res.size() >= ef) break;
+        cand.pop(); L = this.links[c][layer]; if (!L) continue;
+        for (i = 0; i < L.length; i++) {
+          nb = L[i]; if (this.mark[nb] === st) continue; this.mark[nb] = st;
+          x = this.dist(nb, q, qo);
+          if (res.size() < ef || x < res.top()) { cand.push(x, nb); res.push(x, nb); if (res.size() > ef) res.pop(); }
+        }
+      }
+      var out = []; while (res.size()) { out.push([res.top(), res.topId()]); res.pop(); }
+      return out.reverse(); /* nearest first */
+    };
+    /* heuristic neighbour selection (keeps diverse links) */
+    Hnsw.prototype.select = function (cands, m) {
+      if (cands.length <= m) return cands.map(function (c) { return c[1]; });
+      var sel = [], i, j, ok, d = this.d, data = this.data;
+      for (i = 0; i < cands.length && sel.length < m; i++) {
+        ok = true;
+        for (j = 0; j < sel.length; j++) if (1 - dot(data, cands[i][1] * d, data, sel[j] * d, d) < cands[i][0]) { ok = false; break; }
+        if (ok) sel.push(cands[i][1]);
+      }
+      for (i = 0; i < cands.length && sel.length < m; i++) if (sel.indexOf(cands[i][1]) < 0) sel.push(cands[i][1]);
+      return sel;
+    };
+    Hnsw.prototype.add = function (id) {
+      var d = this.d, lv = Math.min(15, Math.floor(-Math.log(this.r() + 1e-12) * this.mL)), l, ep, cur, i, nbrs, sel, j, o, L;
+      this.level[id] = lv; this.links[id] = []; for (l = 0; l <= lv; l++) this.links[id].push([]);
+      if (this.entry < 0) { this.entry = id; this.maxL = lv; return; }
+      ep = [this.entry];
+      for (l = this.maxL; l > lv; l--) ep = [this.searchLayer(this.data, id * d, ep, 1, l)[0][1]];
+      for (l = Math.min(lv, this.maxL); l >= 0; l--) {
+        cur = this.searchLayer(this.data, id * d, ep, this.efC, l);
+        sel = this.select(cur, this.M); this.links[id][l] = sel.slice();
+        for (i = 0; i < sel.length; i++) {
+          o = sel[i]; L = this.links[o][l]; L.push(id);
+          if (L.length > (l === 0 ? this.M0 : this.M)) {
+            nbrs = L.map(function (x) { return [1 - dot(this.data, o * d, this.data, x * d, d), x]; }, this).sort(function (a, b) { return a[0] - b[0]; });
+            this.links[o][l] = this.select(nbrs, l === 0 ? this.M0 : this.M);
+          }
+        }
+        ep = cur.map(function (c) { return c[1]; });
+      }
+      if (lv > this.maxL) { this.maxL = lv; this.entry = id; }
+    };
+    Hnsw.prototype.search = function (q, qo, k, ef) {
+      var ep = [this.entry], l;
+      for (l = this.maxL; l > 0; l--) ep = [this.searchLayer(q, qo, ep, 1, l)[0][1]];
+      return this.searchLayer(q, qo, ep, Math.max(ef, k), 0).slice(0, k).map(function (c) { return c[1]; });
+    };
+    function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }); return s.length ? s[s.length >> 1] : 0; }
+    /* One measurement at size n. now() is injected so Node tests and the worker both work. */
+    function measure(n, d, o, now) {
+      var data = gen(n, d, 1), nq = o.queries || 30, qs = gen(nq, d, 99), k = o.k || 10, i, t, fl = [], hn = [], rec = 0, truth = [], h, t0 = now();
+      for (i = 0; i < nq; i++) { t = now(); truth.push(flat(data, n, d, qs, i * d, k)); fl.push(now() - t); }
+      t = now(); h = new Hnsw(data, n, d, o.M || 16, o.efC || 100, 3); for (i = 0; i < n; i++) h.add(i); var build = now() - t;
+      for (i = 0; i < nq; i++) {
+        t = now(); var r = h.search(qs, i * d, k, o.ef || 100); hn.push(now() - t);
+        var set = {}; truth[i].forEach(function (x) { set[x] = 1; }); r.forEach(function (x) { if (set[x]) rec++; });
+      }
+      return { n: n, flatMs: median(fl), hnswMs: median(hn), buildMs: build, recall: rec / (nq * k) };
+    }
+    return { gen: gen, flat: flat, Hnsw: Hnsw, measure: measure, rng: rng };
+  }
+  /* Memory is computed, not measured: float32 vectors plus HNSW links (M0 = 2M at layer 0, about 1/(M-1) extra for upper layers) plus ~10% allocator slack. */
+  function vbMemory(n, d, M) {
+    var vec = n * d * 4, links = n * (2 * M * 4 + 4 * M / Math.max(1, M - 1) * 1) * 1.1;
+    return { vectors: vec, graph: Math.round(links), total: Math.round(vec + links) };
+  }
+  /* Fit flat = a*n and hnsw = b*log2(n)+c from measured points, then extrapolate. */
+  function vbModel(pts) {
+    var a = 0, i, num = 0, den = 0;
+    for (i = 0; i < pts.length; i++) { num += pts[i].flatMs * pts[i].n; den += pts[i].n * pts[i].n; }
+    a = den ? num / den : 0;
+    var m = pts.length, sx = 0, sy = 0, sxx = 0, sxy = 0, b, c;
+    for (i = 0; i < m; i++) { var x = Math.log2(pts[i].n), y = pts[i].hnswMs; sx += x; sy += y; sxx += x * x; sxy += x * y; }
+    var dd = m * sxx - sx * sx; b = m > 1 && dd ? (m * sxy - sx * sy) / dd : (m ? pts[0].hnswMs / Math.log2(pts[0].n) : 0); c = m > 1 && dd ? (sy - b * sx) / m : 0;
+    if (b < 0) { b = 0; c = sy / (m || 1); }
+    return { flatAt: function (n) { return a * n; }, hnswAt: function (n) { return Math.max(0, b * Math.log2(n) + c); }, a: a, b: b, c: c };
+  }
+  /* Smallest n where the HNSW query is faster than the flat scan: measured if seen, else extrapolated, else null. */
+  function vbCrossover(pts, model) {
+    for (var i = 0; i < pts.length; i++) if (pts[i].hnswMs < pts[i].flatMs) return { n: pts[i].n, measured: true };
+    if (model.a <= 0) return null;
+    var lo = pts.length ? pts[pts.length - 1].n : 1000, hi = 1e10, mid, it;
+    if (model.hnswAt(hi) >= model.flatAt(hi)) return null;
+    for (it = 0; it < 80; it++) { mid = Math.sqrt(lo * hi); if (model.hnswAt(mid) < model.flatAt(mid)) hi = mid; else lo = mid; }
+    return { n: Math.round(hi), measured: false };
+  }
+  /* Recommendation rules. budgetMs is the user's latency target per query on THEIR server; browser numbers are a relative guide only. */
+  function vbAdvise(o) {
+    var n = o.n, flatMs = o.model.flatAt(n), mem = vbMemory(n, o.d, 16), r = { flatMs: flatMs, hnswMs: o.model.hnswAt(n), mem: mem };
+    if (flatMs <= o.budgetMs) r.pick = n <= 1e6 ? 'flat' : 'flat-ok';
+    else r.pick = 'ann';
+    r.sqliteVec = r.pick !== 'ann'; /* sqlite-vec is brute-force only (its ANN index is an open issue) */
+    r.pgvector = r.pick === 'ann' ? 'hnsw' : 'exact';
+    return r;
+  }
+
+  var VB_WORKER = '(function(){var E=(' + vbEngine.toString() + ')();var stop=false;' +
+    'onmessage=function(e){var m=e.data;var t0=performance.now(),last=0,n=1000,now=function(){return performance.now();};' +
+    'while(true){if(n>m.maxN)n=m.maxN;var s=now();var r=E.measure(n,m.d,{queries:m.queries||30},now);var took=now()-s;r.took=took;postMessage({type:"pt",pt:r});' +
+    'if(n>=m.maxN)break;var next=Math.min(m.maxN,n*2);var pred=took*Math.pow(next/n,1.4);if((now()-t0)+pred>m.budgetMs){postMessage({type:"cut",at:n});break;}n=next;}postMessage({type:"done"});};})();';
+  function vbFmtBytes(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB'; }
+  function vbFmtMs(x) { return x >= 100 ? x.toFixed(0) + ' ms' : x >= 1 ? x.toFixed(2) + ' ms' : (x * 1000).toFixed(0) + ' \u00b5s'; }
+  /* Log-log chart: solid = measured, dashed = extrapolated to the target count. */
+  function vbChartSvg(pts, model, target) {
+    var W = 560, H = 260, L = 56, B = 30, T = 10, R = 12, i, xs = [], ys = [];
+    var nmax = Math.max(target, pts.length ? pts[pts.length - 1].n : 1000), nmin = pts.length ? pts[0].n : 1000;
+    var all = []; for (i = 0; i < pts.length; i++) all.push(pts[i].flatMs, pts[i].hnswMs); all.push(model.flatAt(nmax), model.hnswAt(nmax), model.flatAt(nmin), model.hnswAt(nmin));
+    var ymin = Math.max(1e-3, Math.min.apply(null, all.filter(function (v) { return v > 0; })) / 1.5), ymax = Math.max.apply(null, all) * 1.5;
+    function X(n) { return L + (Math.log(n) - Math.log(nmin)) / (Math.log(nmax) - Math.log(nmin) || 1) * (W - L - R); }
+    function Y(v) { return T + (1 - (Math.log(Math.max(v, ymin)) - Math.log(ymin)) / (Math.log(ymax) - Math.log(ymin) || 1)) * (H - T - B); }
+    function line(f, from, to, col, dash) {
+      var p = [], k, n; for (k = 0; k <= 24; k++) { n = Math.exp(Math.log(from) + (Math.log(to) - Math.log(from)) * k / 24); p.push(X(n).toFixed(1) + ',' + Y(f(n)).toFixed(1)); }
+      return '<polyline fill="none" stroke="' + col + '" stroke-width="2"' + (dash ? ' stroke-dasharray="5 4"' : '') + ' points="' + p.join(' ') + '"/>';
+    }
+    var lastN = pts.length ? pts[pts.length - 1].n : nmin, s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" style="max-width:600px;background:#fff">';
+    s += '<rect width="' + W + '" height="' + H + '" fill="#fff"/><line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - R) + '" y2="' + (H - B) + '" stroke="#888"/><line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (H - B) + '" stroke="#888"/>';
+    var tick = nmin; while (tick <= nmax * 1.001) { s += '<text x="' + X(tick).toFixed(1) + '" y="' + (H - 12) + '" font-size="10" text-anchor="middle" fill="#444">' + (tick >= 1e6 ? (tick / 1e6) + 'M' : tick >= 1000 ? (tick / 1000) + 'k' : tick) + '</text>'; tick *= 10; }
+    [ymin * 1.5, Math.sqrt(ymin * ymax), ymax / 1.5].forEach(function (v) { s += '<text x="' + (L - 4) + '" y="' + (Y(v) + 3).toFixed(1) + '" font-size="10" text-anchor="end" fill="#444">' + vbFmtMs(v) + '</text><line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#eee"/>'; });
+    s += line(model.flatAt, nmin, lastN, '#c0392b', false) + line(model.hnswAt, nmin, lastN, '#1f6feb', false);
+    if (nmax > lastN) s += line(model.flatAt, lastN, nmax, '#c0392b', true) + line(model.hnswAt, lastN, nmax, '#1f6feb', true);
+    for (i = 0; i < pts.length; i++) s += '<circle cx="' + X(pts[i].n).toFixed(1) + '" cy="' + Y(pts[i].flatMs).toFixed(1) + '" r="3" fill="#c0392b"/><circle cx="' + X(pts[i].n).toFixed(1) + '" cy="' + Y(pts[i].hnswMs).toFixed(1) + '" r="3" fill="#1f6feb"/>';
+    s += '<text x="' + (L + 8) + '" y="' + (T + 12) + '" font-size="11" fill="#c0392b">flat scan</text><text x="' + (L + 70) + '" y="' + (T + 12) + '" font-size="11" fill="#1f6feb">HNSW</text></svg>';
+    return s;
+  }
+
   /* ---- Diff v2: Myers line diff, ignore options, word-level highlights, side-by-side rows ---- */
   function diffNorm(s, o) {
     if (o.ignoreCase) s = s.toLowerCase();
@@ -2564,6 +2742,7 @@
     { search: 'database connection string parser builder mysql postgres postgresql jdbc url libpq dsn uri سلسلة اتصال قاعدة بيانات' },
     { search: 'folder compare directory diff sync beyond compare ultracompare winmerge مقارنة مجلدات اختلاف ملفات' },
     { search: 'disassembler disassemble capstone elf pe header viewer x86 arm arm64 thumb mips riscv assembly machine code hex objdump ida binary مفكك تجميع ثنائي رأس ملف' },
+    { search: 'vector search benchmark hnsw flat scan pgvector sqlite-vec embeddings ann nearest neighbor latency crossover rag اختبار بحث المتجهات تضمين أقرب جار' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -2640,6 +2819,7 @@
       dlD: 'Or paste SQL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM; PostgreSQL, MySQL or SQLite) and convert it to DBML. Other statements are ignored.', dlBtn: 'Convert SQL to DBML', dlErr: 'SQL import error: ', dlOk: ' tables, ', dlRefs: ' relationships.',
       cs: 'Connection string parser', csD: 'Paste a MySQL, MariaDB or PostgreSQL connection string (URL, JDBC, libpq keywords or key=value;) to split it into fields, or fill the fields to build every format. Nothing leaves your device.', csIn: 'Connection string', csParse: 'Parse', csEngine: 'Database', csHost: 'Host (comma-separate several)', csPort: 'Port (one per host, comma-separated)', csUser: 'User', csPass: 'Password', csDb: 'Database name', csParams: 'Options, one key=value per line', csMask: 'Hide password in the output', csErr: 'Cannot read the string: ', csFmt: 'Detected format: ',
       dsm: 'Disassembler and ELF/PE viewer', dsmD: 'Paste machine code as hex, or open an ELF or PE file. Shows the headers, then disassembles with Capstone (compiled to WebAssembly, runs offline). Raw hex needs the right architecture selected; a file sets it for you.', dsmHex: 'Hex bytes', dsmFile: 'ELF or PE file', dsmArch: 'Architecture', dsmSyn: 'Syntax', dsmBase: 'Base address (hex)', dsmFrom: 'Disassemble from', dsmRaw: 'Start of file / pasted bytes', dsmEntry: 'Entry point', dsmGo: 'Disassemble', dsmNeed: 'Paste hex bytes or open a file first.', dsmBadHex: 'Hex problem: ', dsmNone: 'Nothing decoded. Check the architecture and the start offset.', dsmErr: 'Could not load the engine: ', dsmLoading: 'Loading the engine...', dsmCount: ' instructions (stops at 5000; file input reads 4096 bytes at most).', dsmNoArch: 'This machine type is not supported by the disassembler. Headers are shown only.',
+      vb: 'Vector search benchmark', vbDesc: 'Enter your embedding size and how many vectors you will store. A real benchmark runs here in a Web Worker: an exact flat scan against a small HNSW index, both in plain JavaScript. It reports query latency, an estimated memory use, where HNSW starts to win, and whether to use a flat scan (sqlite-vec, or pgvector without an index) or an ANN index (pgvector HNSW).', vbWarn: 'These numbers describe this browser and this device, not a server. Use them to compare the two methods and to see the shape of the curves, not as latency promises for production.', vbD1: 'Dimensions', vbN: 'Vector count (target)', vbBud: 'Latency budget per query (ms, on your server)', vbTime: 'Max benchmark time (seconds)', vbGo: 'Run benchmark', vbStop: 'Stop', vbAt: 'At ', vbVec: ' vectors, ', vbDim: 'dimensions', vbFlat: 'flat scan', vbExtra: 'extrapolated', vbMem: 'Memory: ', vbMemV: 'vectors', vbMemG: 'HNSW graph', vbMemNote: 'computed for float32 and M=16, not measured', vbCross: 'Crossover (HNSW faster than flat): about ', vbVecs: 'vectors', vbMeasured: 'measured', vbNoCross: 'not reached in the tested range', vbRecall: 'HNSW recall@10: ', vbRecallAt: 'at n=', vbRecallNote: ' (ef=100, M=16, random data, which is harder for HNSW than real embeddings)', vbPickFlat: 'A flat (exact) scan is estimated to fit your %b ms budget at this size. sqlite-vec (brute force only, it has no ANN index yet) or pgvector without an index is enough, with exact results.', vbPickAnn: 'A flat scan is estimated to be over your %b ms budget at this size. Use an ANN index: pgvector with HNSW. sqlite-vec has no ANN index yet, so it would stay a full scan.', vbBuild: 'HNSW build', vbHonest: 'Method: synthetic random unit vectors, cosine similarity, 30 queries per size (median), top-10. Sizes double until the time limit; larger sizes are extrapolated (flat: linear in n, HNSW: logarithmic). A server with SIMD, parallel scans or quantisation will be faster; the shape of the comparison is what carries over. sqlite-vec is brute-force only and pgvector is exact by default with optional HNSW and IVFFlat indexes, per their own documentation.', vbBad: 'Check the inputs: dimensions 2 to 4096, count at least 1000, positive budget, time at least 5 seconds.', vbNoWorker: 'This browser has no Web Worker support.', vbRunning: 'Running...', vbFew: 'Too little time for two sizes. Raise the time limit or lower the dimensions.', vbCutMsg: 'Done. Stopped doubling at the time limit; the rest is extrapolated.', vbDone: 'Done.', vbStopped: 'Stopped.', vbErr: 'Benchmark error: ',
       fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
@@ -2694,6 +2874,7 @@
       dlD: 'أو الصق SQL (‏CREATE TABLE وALTER TABLE ... FOREIGN KEY وCREATE TYPE ... ENUM، بصيغة PostgreSQL أو MySQL أو SQLite) لتحويله إلى DBML. تُتجاهل بقية الأوامر.', dlBtn: 'حوّل SQL إلى DBML', dlErr: 'خطأ في استيراد SQL: ', dlOk: ' جداول، ', dlRefs: ' علاقات.',
       cs: 'محلّل سلسلة الاتصال', csD: 'الصق سلسلة اتصال MySQL أو MariaDB أو PostgreSQL (رابط أو JDBC أو كلمات libpq أو مفتاح=قيمة;) لتفكيكها إلى حقول، أو املأ الحقول لتوليد كل الصيغ. لا يغادر شيء جهازك.', csIn: 'سلسلة الاتصال', csParse: 'حلّل', csEngine: 'قاعدة البيانات', csHost: 'المضيف (افصل بفواصل إن تعدد)', csPort: 'المنفذ (واحد لكل مضيف، بفواصل)', csUser: 'المستخدم', csPass: 'كلمة المرور', csDb: 'اسم قاعدة البيانات', csParams: 'خيارات، مفتاح=قيمة في كل سطر', csMask: 'أخفِ كلمة المرور في الناتج', csErr: 'تعذّرت قراءة السلسلة: ', csFmt: 'الصيغة المكتشفة: ',
       dsm: 'مفكّك الشيفرة وعارض ترويسة ELF/PE', dsmD: 'الصق شيفرة الآلة بصيغة هيكس أو افتح ملف ELF أو PE. يعرض الترويسات ثم يفككها بمكتبة Capstone (مترجمة إلى WebAssembly وتعمل دون اتصال). للهيكس الخام اختر المعمارية الصحيحة، أما الملف فيضبطها تلقائياً.', dsmHex: 'بايتات هيكس', dsmFile: 'ملف ELF أو PE', dsmArch: 'المعمارية', dsmSyn: 'الصيغة', dsmBase: 'العنوان الأساسي (هيكس)', dsmFrom: 'فكّك من', dsmRaw: 'بداية الملف أو البايتات الملصقة', dsmEntry: 'نقطة الدخول', dsmGo: 'فكّك', dsmNeed: 'الصق بايتات هيكس أو افتح ملفاً أولاً.', dsmBadHex: 'مشكلة في الهيكس: ', dsmNone: 'لم يُفكّ شيء. تحقق من المعمارية ومن موضع البداية.', dsmErr: 'تعذّر تحميل المحرك: ', dsmLoading: 'جارٍ تحميل المحرك...', dsmCount: ' تعليمة (يتوقف عند 5000، والملف يُقرأ منه 4096 بايت كحد أقصى).', dsmNoArch: 'نوع الجهاز هذا غير مدعوم في المفكك. تُعرض الترويسات فقط.',
+      vb: 'اختبار أداء البحث بالمتجهات', vbDesc: 'أدخل حجم التضمين وعدد المتجهات التي ستخزنها. يجري هنا اختبار حقيقي داخل Web Worker: مسح كامل دقيق مقابل فهرس HNSW صغير، وكلاهما بجافاسكربت صرفة. يعرض زمن الاستعلام وتقدير الذاكرة ونقطة التقاطع التي يبدأ عندها HNSW بالتفوق، وهل تناسبك المقارنة الكاملة (sqlite-vec أو pgvector بلا فهرس) أم فهرس تقريبي (pgvector مع HNSW).', vbWarn: 'هذه الأرقام تخص هذا المتصفح وهذا الجهاز، لا الخادم. استخدمها للمقارنة بين الطريقتين ولرؤية شكل المنحنيات، وليس كوعود بزمن الاستجابة في الإنتاج.', vbD1: 'الأبعاد', vbN: 'عدد المتجهات (الهدف)', vbBud: 'الحد الأقصى لزمن الاستعلام (مللي ثانية، على خادمك)', vbTime: 'أقصى مدة للاختبار (ثوانٍ)', vbGo: 'شغّل الاختبار', vbStop: 'إيقاف', vbAt: 'عند ', vbVec: ' متجه، ', vbDim: 'بُعد', vbFlat: 'المسح الكامل', vbExtra: 'تقدير بالاستقراء', vbMem: 'الذاكرة: ', vbMemV: 'متجهات', vbMemG: 'رسم HNSW', vbMemNote: 'محسوبة لـ float32 وM=16 وليست مقيسة', vbCross: 'نقطة التقاطع (HNSW أسرع من المسح الكامل): نحو ', vbVecs: 'متجه', vbMeasured: 'مقيسة', vbNoCross: 'لم تُبلغ ضمن النطاق المختبر', vbRecall: 'استرجاع HNSW@10: ', vbRecallAt: 'عند n=', vbRecallNote: ' (ef=100، M=16، بيانات عشوائية وهي أصعب على HNSW من التضمينات الحقيقية)', vbPickFlat: 'يُقدَّر أن المسح الكامل (الدقيق) يناسب حدّك البالغ %b مللي ثانية عند هذا الحجم. يكفي sqlite-vec (مسح كامل فقط، ولا يملك فهرساً تقريبياً بعد) أو pgvector بلا فهرس، بنتائج دقيقة.', vbPickAnn: 'يُقدَّر أن المسح الكامل يتجاوز حدّك البالغ %b مللي ثانية عند هذا الحجم. استخدم فهرساً تقريبياً: pgvector مع HNSW. لا يملك sqlite-vec فهرساً تقريبياً بعد، فيبقى مسحاً كاملاً.', vbBuild: 'بناء HNSW', vbHonest: 'الطريقة: متجهات وحدة عشوائية اصطناعية، تشابه جيب التمام، 30 استعلاماً لكل حجم (الوسيط)، أفضل 10. تتضاعف الأحجام حتى حد الوقت، وما فوق ذلك يُستقرأ (المسح الكامل خطي في n، وHNSW لوغاريتمي). الخادم الذي يستخدم SIMD أو مسحاً متوازياً أو ضغطاً سيكون أسرع، والذي ينتقل هو شكل المقارنة. وفق توثيقهما: sqlite-vec مسح كامل فقط، وpgvector دقيق افتراضياً مع فهرسي HNSW وIVFFlat اختيارياً.', vbBad: 'تحقق من المدخلات: الأبعاد من 2 إلى 4096، العدد 1000 على الأقل، حد زمن موجب، ومدة 5 ثوانٍ على الأقل.', vbNoWorker: 'هذا المتصفح لا يدعم Web Worker.', vbRunning: 'جارٍ التشغيل...', vbFew: 'الوقت لا يكفي لحجمين. ارفع حد الوقت أو قلّل الأبعاد.', vbCutMsg: 'انتهى. توقفت المضاعفة عند حد الوقت والباقي مستقرأ.', vbDone: 'انتهى.', vbStopped: 'أُوقف.', vbErr: 'خطأ في الاختبار: ',
       fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
@@ -3687,6 +3868,56 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.dsmGo, onclick: dsmGo })]));
     wrap.appendChild(dsmErr); wrap.appendChild(dsmInfo); wrap.appendChild(dsmOut);
 
+    var vbD = el('input', { type: 'number', value: '768', min: '2', max: '4096', 'aria-label': S.vbD1 }), vbN = el('input', { type: 'number', value: '1000000', min: '1000', 'aria-label': S.vbN }),
+      vbBud = el('input', { type: 'number', value: '50', min: '1', 'aria-label': S.vbBud }), vbTime = el('input', { type: 'number', value: '40', min: '5', max: '300', 'aria-label': S.vbTime });
+    var vbStat = el('p', { class: 'muted', style: 'display:none' }), vbRes = el('div', { style: 'display:none' }), vbWorker = null, vbPts = [], vbCut = false;
+    var vbGoBtn = el('button', { type: 'button', text: S.vbGo }), vbStopBtn = el('button', { type: 'button', text: S.vbStop, disabled: 'disabled' });
+    function vbRender(final) {
+      if (!vbPts.length) return;
+      var d = +vbD.value, n = +vbN.value, model = vbModel(vbPts), last = vbPts[vbPts.length - 1], adv = vbAdvise({ n: n, d: d, model: model, budgetMs: +vbBud.value }), cx = vbCrossover(vbPts, model);
+      var lines = [];
+      lines.push(S.vbAt + n.toLocaleString() + S.vbVec + d + ' ' + S.vbDim + ': ' + S.vbFlat + ' ' + vbFmtMs(adv.flatMs) + (n > last.n ? ' (' + S.vbExtra + ')' : '') + ', HNSW ' + vbFmtMs(adv.hnswMs) + (n > last.n ? ' (' + S.vbExtra + ')' : '') + '.');
+      lines.push(S.vbMem + vbFmtBytes(adv.mem.vectors) + ' ' + S.vbMemV + ' + ' + vbFmtBytes(adv.mem.graph) + ' ' + S.vbMemG + ' = ' + vbFmtBytes(adv.mem.total) + ' (' + S.vbMemNote + ')');
+      lines.push(S.vbCross + (cx ? cx.n.toLocaleString() + ' ' + S.vbVecs + (cx.measured ? ' (' + S.vbMeasured + ')' : ' (' + S.vbExtra + ')') : S.vbNoCross));
+      lines.push(S.vbRecall + (last.recall * 100).toFixed(0) + '% ' + S.vbRecallAt + last.n.toLocaleString() + S.vbRecallNote);
+      var pick = adv.pick === 'ann' ? S.vbPickAnn.replace('%b', vbBud.value) : S.vbPickFlat.replace('%b', vbBud.value);
+      vbRes.style.display = ''; vbRes.innerHTML = '';
+      vbRes.appendChild(el('p', { text: pick, style: 'font-weight:600' }));
+      lines.forEach(function (l) { vbRes.appendChild(el('p', { class: 'muted', text: l })); });
+      var tb = el('table', { class: 'dttable', dir: 'ltr' }, [el('tr', {}, ['n', 'flat', 'HNSW', S.vbBuild, 'recall@10'].map(function (h) { return el('th', { text: h }); }))]);
+      vbPts.forEach(function (p) { tb.appendChild(el('tr', {}, [String(p.n), vbFmtMs(p.flatMs), vbFmtMs(p.hnswMs), (p.buildMs / 1000).toFixed(1) + ' s', (p.recall * 100).toFixed(0) + '%'].map(function (t) { return el('td', { text: t }); }))); });
+      vbRes.appendChild(tb);
+      var ch = el('div', { dir: 'ltr' }); ch.innerHTML = vbChartSvg(vbPts, model, n); vbRes.appendChild(ch);
+      vbRes.appendChild(el('p', { class: 'muted', text: S.vbHonest }));
+    }
+    function vbStopRun() { if (vbWorker) { vbWorker.terminate(); vbWorker = null; } vbGoBtn.disabled = false; vbStopBtn.disabled = true; }
+    vbGoBtn.addEventListener('click', function () {
+      var d = +vbD.value, n = +vbN.value, bud = +vbBud.value, tm = +vbTime.value;
+      if (!(d >= 2 && d <= 4096) || !(n >= 1000) || !(bud > 0) || !(tm >= 5)) { vbStat.style.display = ''; vbStat.className = 'err'; vbStat.textContent = S.vbBad; return; }
+      if (typeof Worker === 'undefined' || typeof Blob === 'undefined') { vbStat.style.display = ''; vbStat.className = 'err'; vbStat.textContent = S.vbNoWorker; return; }
+      vbStopRun(); vbPts = []; vbCut = false; vbRes.style.display = 'none'; vbStat.style.display = ''; vbStat.className = 'muted'; vbStat.textContent = S.vbRunning;
+      /* keep each test set under about 200 MB of float32 */
+      var cap = Math.max(1000, Math.floor(50e6 / d)), maxN = Math.min(n, cap);
+      var url = URL.createObjectURL(new Blob([VB_WORKER], { type: 'text/javascript' }));
+      vbWorker = new Worker(url); vbGoBtn.disabled = true; vbStopBtn.disabled = false;
+      vbWorker.onmessage = function (e) {
+        var m = e.data;
+        if (m.type === 'pt') { vbPts.push(m.pt); vbStat.textContent = S.vbRunning + ' n=' + m.pt.n.toLocaleString(); if (vbPts.length >= 2) vbRender(false); }
+        else if (m.type === 'cut') vbCut = true;
+        else if (m.type === 'done') { vbStat.textContent = vbPts.length < 2 ? S.vbFew : (vbCut ? S.vbCutMsg : S.vbDone); URL.revokeObjectURL(url); vbStopRun(); if (vbPts.length >= 2) vbRender(true); }
+      };
+      vbWorker.onerror = function (e) { vbStat.className = 'err'; vbStat.textContent = S.vbErr + (e.message || ''); vbStopRun(); };
+      vbWorker.postMessage({ d: d, maxN: maxN, budgetMs: tm * 1000, queries: 30 });
+    });
+    vbStopBtn.addEventListener('click', function () { vbStopRun(); vbStat.textContent = S.vbStopped; if (vbPts.length >= 2) vbRender(true); });
+    wrap.appendChild(el('h2', { text: S.vb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.vbDesc }));
+    wrap.appendChild(el('p', { class: 'err', text: S.vbWarn }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.vbD1 + ' ' }, [vbD]), el('label', { class: 'muted', text: S.vbN + ' ' }, [vbN])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.vbBud + ' ' }, [vbBud]), el('label', { class: 'muted', text: S.vbTime + ' ' }, [vbTime])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [vbGoBtn, vbStopBtn]));
+    wrap.appendChild(vbStat); wrap.appendChild(vbRes);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -3750,5 +3981,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

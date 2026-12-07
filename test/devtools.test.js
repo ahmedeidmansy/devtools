@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 43, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 44, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 43);
+assert.strictEqual(D.TOOLS_META.length, 44);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 43);
+assert.strictEqual(D.TOOLS_META.length, 44);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -759,3 +759,29 @@ console.log('devtools ddl and connection string tests passed');
     console.log('disassembler ok');
   });
 })().catch(function (e) { console.error(e); process.exit(1); });
+
+/* Vector search benchmark: engine correctness, model, advice */
+(function () {
+  var E = D.vbEngine(), now = function () { return Number(process.hrtime.bigint()) / 1e6; };
+  var d = 32, n = 800, data = E.gen(n, d, 5), i, bad = 0;
+  for (i = 0; i < 20; i++) if (E.flat(data, n, d, data, i * 37 * d % (n * d) , 1)[0] !== (i * 37) % n) bad++;
+  assert.strictEqual(bad, 0, 'flat scan returns the query vector itself as nearest');
+  var h = new E.Hnsw(data, n, d, 16, 100, 3); for (i = 0; i < n; i++) h.add(i);
+  var hit = 0; for (i = 0; i < n; i += 10) if (h.search(data, i * d, 1, 50)[0] === i) hit++;
+  assert.ok(hit >= 78, 'HNSW finds itself for nearly every sampled vector: ' + hit + '/80');
+  var q = E.gen(10, d, 77), rc = 0; for (i = 0; i < 10; i++) { var t = E.flat(data, n, d, q, i * d, 10), r = h.search(q, i * d, 10, 100); r.forEach(function (x) { if (t.indexOf(x) >= 0) rc++; }); }
+  assert.ok(rc / 100 >= 0.85, 'recall@10 at n=800 is high: ' + rc);
+  var m = E.measure(1000, 16, { queries: 5 }, now); assert.ok(m.flatMs > 0 && m.hnswMs > 0 && m.recall > 0.8 && m.n === 1000);
+  var pts = [{ n: 1000, flatMs: 1, hnswMs: 2 }, { n: 2000, flatMs: 2, hnswMs: 2.2 }, { n: 4000, flatMs: 4, hnswMs: 2.4 }];
+  var model = D.vbModel(pts); assert.ok(Math.abs(model.flatAt(10000) - 10) < 1e-6);
+  var cx = D.vbCrossover(pts, model); assert.deepStrictEqual(cx, { n: 4000, measured: true });
+  var cx2 = D.vbCrossover([{ n: 1000, flatMs: 1, hnswMs: 3 }, { n: 2000, flatMs: 2, hnswMs: 3.2 }], D.vbModel([{ n: 1000, flatMs: 1, hnswMs: 3 }, { n: 2000, flatMs: 2, hnswMs: 3.2 }]));
+  assert.ok(cx2 && !cx2.measured && cx2.n > 2000 && cx2.n < 10000, 'extrapolated crossover ' + JSON.stringify(cx2));
+  assert.strictEqual(D.vbCrossover([{ n: 1000, flatMs: 1, hnswMs: 5 }], { a: 0, flatAt: function () { return 0; }, hnswAt: function () { return 5; } }), null);
+  var mem = D.vbMemory(1e6, 768, 16); assert.strictEqual(mem.vectors, 3072000000); assert.ok(mem.graph > 1e8 && mem.graph < 2e8);
+  assert.strictEqual(D.vbAdvise({ n: 5000, d: 8, model: model, budgetMs: 50 }).pick, 'flat');
+  assert.strictEqual(D.vbAdvise({ n: 1e6, d: 8, model: model, budgetMs: 50 }).pick, 'ann');
+  var svg = D.vbChartSvg(pts, model, 100000); assert.ok(svg.indexOf('<svg') === 0 && svg.indexOf('stroke-dasharray') > 0 && svg.indexOf('NaN') < 0);
+  assert.strictEqual(D.vbFmtMs(0.25), '250 \u00b5s'); assert.strictEqual(D.vbFmtBytes(3072000000), '2.86 GB');
+  console.log('vector benchmark ok');
+})();
