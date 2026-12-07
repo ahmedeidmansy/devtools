@@ -834,3 +834,15 @@ console.log('devtools ddl and connection string tests passed');
   near(D.acRouting({ requests: 1000, inTok: 1000, outTok: 100, easyShare: 0.5, escalate: 0, routerPer1k: 0 }, strong, cheap).breakEvenEscalation, (0.006 - 0.00015) / 0.006);
   console.log('cost simulator ok');
 })();
+
+/* page() scope: no variable or function name declared twice at the section level (a clash silently breaks another tool) */
+(function () {
+  var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'devtools.js'), 'utf8'), start = src.indexOf('  function page(langCode) {'), end = src.indexOf('    return wrap;', start), body = src.slice(start, end), seen = {}, dups = [];
+  body.split('\n').forEach(function (line) {
+    var names = [], m;
+    if (/^    var /.test(line)) { var re = /(?:^    var |, )([A-Za-z_$][\w$]*) = /g; while ((m = re.exec(line))) names.push(m[1]); }
+    if ((m = /^    function ([A-Za-z_$][\w$]*)\(/.exec(line))) names.push(m[1]);
+    names.forEach(function (n) { if (seen[n]) dups.push(n); seen[n] = 1; });
+  });
+  assert.deepStrictEqual(dups, [], 'duplicate page-scope names: ' + dups.join(', '));
+})();

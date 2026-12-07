@@ -3134,13 +3134,13 @@
     ]));
     wrap.appendChild(uOut);
 
-    var idOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    var idOutA = el('div', { class: 'dtout', 'aria-live': 'polite' });
     wrap.appendChild(el('h2', { text: S.uuid }));
     wrap.appendChild(el('p', { class: 'muted', text: S.uuidD }));
     wrap.appendChild(el('div', { class: 'dtrow' }, [
-      el('button', { onclick: function () { idOut.classList.remove('err'); idOut.textContent = uuid4(); }, text: S.gen })
+      el('button', { onclick: function () { idOutA.classList.remove('err'); idOutA.textContent = uuid4(); }, text: S.gen })
     ]));
-    wrap.appendChild(idOut);
+    wrap.appendChild(idOutA);
 
     var tIn = el('input', { class: 'dt', type: 'text', inputmode: 'numeric', placeholder: S.phTs, 'aria-label': S.unix });
     var tOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
@@ -3390,17 +3390,17 @@
     ]));
     wrap.appendChild(loOut);
 
-    var tsIn = el('textarea', { class: 'dt', placeholder: S.tstatPh, 'aria-label': S.tstat });
-    var tsOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    var tsInA = el('textarea', { class: 'dt', placeholder: S.tstatPh, 'aria-label': S.tstat });
+    var tsOutA = el('div', { class: 'dtout', 'aria-live': 'polite' });
     wrap.appendChild(el('h2', { text: S.tstat }));
     wrap.appendChild(el('p', { class: 'muted', text: S.tstatD }));
-    wrap.appendChild(tsIn);
-    tsIn.addEventListener('input', function () {
-      var r = textStats(tsIn.value);
-      tsOut.classList.remove('err');
-      tsOut.textContent = 'chars ' + r.chars + '  |  no-spaces ' + r.charsNoSpaces + '  |  words ' + r.words + '  |  lines ' + r.lines + '  |  sentences ' + r.sentences + '  |  UTF-8 bytes ' + r.bytes;
+    wrap.appendChild(tsInA);
+    tsInA.addEventListener('input', function () {
+      var r = textStats(tsInA.value);
+      tsOutA.classList.remove('err');
+      tsOutA.textContent = 'chars ' + r.chars + '  |  no-spaces ' + r.charsNoSpaces + '  |  words ' + r.words + '  |  lines ' + r.lines + '  |  sentences ' + r.sentences + '  |  UTF-8 bytes ' + r.bytes;
     });
-    wrap.appendChild(tsOut);
+    wrap.appendChild(tsOutA);
 
     var jeIn = el('textarea', { class: 'dt', placeholder: S.jescPh, 'aria-label': S.jesc, dir: 'ltr' });
     var jeOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
@@ -4157,63 +4157,63 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.rdRestoreGo, onclick: rdRestoreRun }), el('button', { type: 'button', text: S.rdCopy, onclick: function () { rdCopy(rdBack); } })]));
     wrap.appendChild(rdBackStat); wrap.appendChild(rdBack);
 
-    var acTable = AC_PRICES.map(function (x) { return Object.assign({}, x); }), acDate = el('input', { type: 'text', value: AC_PRICES_DATE, size: '12', dir: 'ltr', 'aria-label': S.acDate });
-    var acTbl = el('table', { class: 'dttable', dir: 'ltr' }), acSel = el('select', { 'aria-label': S.acModel }), acMode = el('select', { 'aria-label': S.acMode }, [el('option', { value: 'short', text: S.acModeShort }), el('option', { value: 'long', text: S.acModeLong }), el('option', { value: 'none', text: S.acModeNone })]);
-    var acCols = [['name', 'model', 'text'], ['inp', 'input', 'number'], ['read', 'cache read', 'number'], ['wShort', 'write (short)', 'number'], ['wLong', 'write (long)', 'number'], ['out', 'output', 'number'], ['ttlShort', 'short TTL min', 'number'], ['ttlLong', 'long TTL min', 'number']];
-    function acNum(id, v, w) { return el('input', { type: 'number', id: id, value: String(v), min: '0', step: 'any', style: 'width:' + (w || 90) + 'px', dir: 'ltr' }); }
-    var acF = { turns: acNum('acT', 40), sys: acNum('acS', 8000), user: acNum('acU', 1000), toolOut: acNum('acO', 1500), outTok: acNum('acP', 400), gap: acNum('acG', 0.5) };
-    var acEv = el('textarea', { rows: '3', dir: 'ltr', spellcheck: 'false', placeholder: 'break 20\ngap 8 15\nlog 12 60000', 'aria-label': S.acEv });
-    var acOut = el('div'), acErr = el('p', { class: 'err', style: 'display:none' });
-    function acTableRender() {
-      var cur = acSel.value; acTbl.innerHTML = '';
-      acTbl.appendChild(el('tr', {}, acCols.map(function (c) { return el('th', { text: c[1] }); }).concat([el('th', { text: '' })])));
-      acTable.forEach(function (row, i) {
-        acTbl.appendChild(el('tr', {}, acCols.map(function (c) {
+    var agTable = AC_PRICES.map(function (x) { return Object.assign({}, x); }), agDate = el('input', { type: 'text', value: AC_PRICES_DATE, size: '12', dir: 'ltr', 'aria-label': S.acDate });
+    var agTbl = el('table', { class: 'dttable', dir: 'ltr' }), agSel = el('select', { 'aria-label': S.acModel }), agMode = el('select', { 'aria-label': S.acMode }, [el('option', { value: 'short', text: S.acModeShort }), el('option', { value: 'long', text: S.acModeLong }), el('option', { value: 'none', text: S.acModeNone })]);
+    var agCols = [['name', 'model', 'text'], ['inp', 'input', 'number'], ['read', 'cache read', 'number'], ['wShort', 'write (short)', 'number'], ['wLong', 'write (long)', 'number'], ['out', 'output', 'number'], ['ttlShort', 'short TTL min', 'number'], ['ttlLong', 'long TTL min', 'number']];
+    function agNum(id, v, w) { return el('input', { type: 'number', id: id, value: String(v), min: '0', step: 'any', style: 'width:' + (w || 90) + 'px', dir: 'ltr' }); }
+    var agF = { turns: agNum('agT', 40), sys: agNum('agS', 8000), user: agNum('agU', 1000), toolOut: agNum('agO', 1500), outTok: agNum('agP', 400), gap: agNum('agG', 0.5) };
+    var agEv = el('textarea', { rows: '3', dir: 'ltr', spellcheck: 'false', placeholder: 'break 20\ngap 8 15\nlog 12 60000', 'aria-label': S.acEv });
+    var agOut = el('div'), agErr = el('p', { class: 'err', style: 'display:none' });
+    function agTableRender() {
+      var cur = agSel.value; agTbl.innerHTML = '';
+      agTbl.appendChild(el('tr', {}, agCols.map(function (c) { return el('th', { text: c[1] }); }).concat([el('th', { text: '' })])));
+      agTable.forEach(function (row, i) {
+        agTbl.appendChild(el('tr', {}, agCols.map(function (c) {
           var inp = el('input', { type: c[2], value: String(row[c[0]]), 'aria-label': c[1] + ' ' + row.name, dir: 'ltr', style: 'width:' + (c[0] === 'name' ? 190 : 62) + 'px', step: 'any', min: '0' });
-          inp.addEventListener('input', function () { row[c[0]] = c[2] === 'number' ? +inp.value : inp.value; if (c[0] === 'name') acSelRefresh(); });
+          inp.addEventListener('input', function () { row[c[0]] = c[2] === 'number' ? +inp.value : inp.value; if (c[0] === 'name') agSelRefresh(); });
           return el('td', {}, [inp]);
-        }).concat([el('td', {}, [el('button', { type: 'button', text: '\u00d7', 'aria-label': 'remove', onclick: function () { if (acTable.length > 1) { acTable.splice(i, 1); acTableRender(); acSelRefresh(); } } })])])));
+        }).concat([el('td', {}, [el('button', { type: 'button', text: '\u00d7', 'aria-label': 'remove', onclick: function () { if (agTable.length > 1) { agTable.splice(i, 1); agTableRender(); agSelRefresh(); } } })])])));
       });
-      acSelRefresh(cur);
+      agSelRefresh(cur);
     }
-    function acSelRefresh(keep) { var cur = keep !== undefined ? keep : acSel.value; acSel.innerHTML = ''; acTable.forEach(function (r, i) { acSel.appendChild(el('option', { value: String(i), text: r.name })); }); if (cur && +cur < acTable.length) acSel.value = cur; acRSel1.innerHTML = acSel.innerHTML; acRSel2.innerHTML = acSel.innerHTML; acRSel1.value = acRKeep1; acRSel2.value = acRKeep2; }
-    var acRSel1 = el('select', { 'aria-label': S.arStrong }), acRSel2 = el('select', { 'aria-label': S.arCheap }), acRKeep1 = '0', acRKeep2 = '2';
-    function acRun() {
-      acErr.style.display = 'none';
-      var o = { turns: Math.floor(+acF.turns.value), sys: +acF.sys.value, user: +acF.user.value, toolOut: +acF.toolOut.value, outTok: +acF.outTok.value, gapMin: +acF.gap.value };
-      if (!(o.turns >= 1 && o.turns <= 2000) || [o.sys, o.user, o.toolOut, o.outTok, o.gapMin].some(function (x) { return !(x >= 0); })) { acErr.style.display = ''; acErr.textContent = S.acBad; return; }
-      var pe = acParseEvents(acEv.value); if (pe.errors.length) { acErr.style.display = ''; acErr.textContent = S.acEvBad + pe.errors.join(' | '); return; }
-      var price = acTable[+acSel.value], mode = acMode.value, sim = acSim(o, price, mode, pe.events), base = acSim(o, price, mode, []);
+    function agSelRefresh(keep) { var cur = keep !== undefined ? keep : agSel.value; agSel.innerHTML = ''; agTable.forEach(function (r, i) { agSel.appendChild(el('option', { value: String(i), text: r.name })); }); if (cur && +cur < agTable.length) agSel.value = cur; agRSel1.innerHTML = agSel.innerHTML; agRSel2.innerHTML = agSel.innerHTML; agRSel1.value = agRKeep1; agRSel2.value = agRKeep2; }
+    var agRSel1 = el('select', { 'aria-label': S.arStrong }), agRSel2 = el('select', { 'aria-label': S.arCheap }), agRKeep1 = '0', agRKeep2 = '2';
+    function agRun() {
+      agErr.style.display = 'none';
+      var o = { turns: Math.floor(+agF.turns.value), sys: +agF.sys.value, user: +agF.user.value, toolOut: +agF.toolOut.value, outTok: +agF.outTok.value, gapMin: +agF.gap.value };
+      if (!(o.turns >= 1 && o.turns <= 2000) || [o.sys, o.user, o.toolOut, o.outTok, o.gapMin].some(function (x) { return !(x >= 0); })) { agErr.style.display = ''; agErr.textContent = S.acBad; return; }
+      var pe = acParseEvents(agEv.value); if (pe.errors.length) { agErr.style.display = ''; agErr.textContent = S.acEvBad + pe.errors.join(' | '); return; }
+      var price = agTable[+agSel.value], mode = agMode.value, sim = acSim(o, price, mode, pe.events), base = acSim(o, price, mode, []);
       var sims = [{ sim: acSim(o, price, 'none', pe.events), label: S.acModeNone, color: '#7f8c8d' }, { sim: acSim(o, price, 'short', pe.events), label: S.acModeShort, color: '#1f6feb' }, { sim: acSim(o, price, 'long', pe.events), label: S.acModeLong, color: '#8e44ad' }];
-      acOut.innerHTML = '';
-      acOut.appendChild(el('p', { style: 'font-weight:600', text: price.name + ': ' + acMoney(sim.total) + ' / ' + o.turns + ' ' + S.acTurns + (pe.events.length ? ' (' + S.acNoEv + acMoney(base.total) + ')' : '') }));
-      acOut.appendChild(el('p', { class: 'muted', text: S.acFinal + sim.context.toLocaleString() + ' ' + S.acTok + (sim.context > 200000 ? '. ' + S.acBigCtx : '') }));
-      acOut.appendChild(el('p', { class: 'muted', text: sims.map(function (x) { return x.label + ' ' + acMoney(x.sim.total); }).join('   |   ') }));
+      agOut.innerHTML = '';
+      agOut.appendChild(el('p', { style: 'font-weight:600', text: price.name + ': ' + acMoney(sim.total) + ' / ' + o.turns + ' ' + S.acTurns + (pe.events.length ? ' (' + S.acNoEv + acMoney(base.total) + ')' : '') }));
+      agOut.appendChild(el('p', { class: 'muted', text: S.acFinal + sim.context.toLocaleString() + ' ' + S.acTok + (sim.context > 200000 ? '. ' + S.acBigCtx : '') }));
+      agOut.appendChild(el('p', { class: 'muted', text: sims.map(function (x) { return x.label + ' ' + acMoney(x.sim.total); }).join('   |   ') }));
       var sp = acSpikes(o, price, mode, pe.events);
-      if (sp.length) sp.forEach(function (x) { acOut.appendChild(el('p', { text: S.acTurn + x.t + ': ' + x.why.join(' + ') + ' \u2192 ' + acMoney(x.cost) + ' (' + x.factor.toFixed(1) + '\u00d7 ' + S.acPrev + '), +' + acMoney(x.extra) + ' ' + S.acThat + ', +' + acMoney(x.runExtra) + ' ' + S.acRun })); });
-      else acOut.appendChild(el('p', { class: 'muted', text: S.acNoSpike }));
-      var ch = el('div', { dir: 'ltr' }); ch.innerHTML = acChartSvg(sim, sims); acOut.appendChild(ch);
-      acOut.appendChild(el('p', { class: 'muted', text: S.acHonest }));
+      if (sp.length) sp.forEach(function (x) { agOut.appendChild(el('p', { text: S.acTurn + x.t + ': ' + x.why.join(' + ') + ' \u2192 ' + acMoney(x.cost) + ' (' + x.factor.toFixed(1) + '\u00d7 ' + S.acPrev + '), +' + acMoney(x.extra) + ' ' + S.acThat + ', +' + acMoney(x.runExtra) + ' ' + S.acRun })); });
+      else agOut.appendChild(el('p', { class: 'muted', text: S.acNoSpike }));
+      var ch = el('div', { dir: 'ltr' }); ch.innerHTML = acChartSvg(sim, sims); agOut.appendChild(ch);
+      agOut.appendChild(el('p', { class: 'muted', text: S.acHonest }));
     }
-    function acAddRow() { acTable.push({ name: 'My model', inp: 1, out: 5, read: 0.1, wShort: 1.25, wLong: 2, ttlShort: 5, ttlLong: 60 }); acTableRender(); }
+    function agAddRow() { agTable.push({ name: 'My model', inp: 1, out: 5, read: 0.1, wShort: 1.25, wLong: 2, ttlShort: 5, ttlLong: 60 }); agTableRender(); }
     wrap.appendChild(el('h2', { text: S.ac }));
     wrap.appendChild(el('p', { class: 'muted', text: S.acD }));
-    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.acDate + ' ' }, [acDate]), el('button', { type: 'button', text: S.acAdd, onclick: acAddRow })]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.acDate + ' ' }, [agDate]), el('button', { type: 'button', text: S.acAdd, onclick: agAddRow })]));
     wrap.appendChild(el('p', { class: 'muted', text: S.acPriceNote }));
-    wrap.appendChild(acTbl);
-    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.acModel + ' ' }, [acSel]), el('label', { class: 'muted', text: S.acMode + ' ' }, [acMode])]));
-    wrap.appendChild(el('div', { class: 'dtrow' }, [['acTurnsL', 'turns'], ['acSysL', 'sys'], ['acUserL', 'user'], ['acToolL', 'toolOut'], ['acOutL', 'outTok'], ['acGapL', 'gap']].map(function (k) { return el('label', { class: 'muted', text: S[k[0]] + ' ' }, [acF[k[1]]]); })));
-    wrap.appendChild(el('p', { class: 'muted', text: S.acEvH })); wrap.appendChild(acEv);
-    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.acGo, onclick: acRun })]));
-    wrap.appendChild(acErr); wrap.appendChild(acOut);
-    acTableRender(); acRun();
+    wrap.appendChild(agTbl);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.acModel + ' ' }, [agSel]), el('label', { class: 'muted', text: S.acMode + ' ' }, [agMode])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [['agTurnsL', 'turns'], ['agSysL', 'sys'], ['agUserL', 'user'], ['agToolL', 'toolOut'], ['agOutL', 'outTok'], ['agGapL', 'gap']].map(function (k) { return el('label', { class: 'muted', text: S[k[0]] + ' ' }, [agF[k[1]]]); })));
+    wrap.appendChild(el('p', { class: 'muted', text: S.acEvH })); wrap.appendChild(agEv);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.acGo, onclick: agRun })]));
+    wrap.appendChild(agErr); wrap.appendChild(agOut);
+    agTableRender(); agRun();
 
-    var arF = { req: acNum('arR', 100000, 100), inT: acNum('arI', 3000), outT: acNum('arO', 500), easy: acNum('arE', 60, 60), esc: acNum('arX', 10, 60), rt: acNum('arK', 0, 70) }, arOut = el('div'), arErr = el('p', { class: 'err', style: 'display:none' });
+    var arF = { req: agNum('arR', 100000, 100), inT: agNum('arI', 3000), outT: agNum('arO', 500), easy: agNum('arE', 60, 60), esc: agNum('arX', 10, 60), rt: agNum('arK', 0, 70) }, arOut = el('div'), arErr = el('p', { class: 'err', style: 'display:none' });
     function arRun() {
-      arErr.style.display = 'none'; acRKeep1 = acRSel1.value; acRKeep2 = acRSel2.value;
+      arErr.style.display = 'none'; agRKeep1 = agRSel1.value; agRKeep2 = agRSel2.value;
       var o = { requests: +arF.req.value, inTok: +arF.inT.value, outTok: +arF.outT.value, easyShare: +arF.easy.value / 100, escalate: +arF.esc.value / 100, routerPer1k: +arF.rt.value };
       if (!(o.requests >= 0 && o.inTok >= 0 && o.outTok >= 0 && o.easyShare >= 0 && o.easyShare <= 1 && o.escalate >= 0 && o.escalate <= 1 && o.routerPer1k >= 0)) { arErr.style.display = ''; arErr.textContent = S.arBad; return; }
-      var st = acTable[+acRSel1.value], ch = acTable[+acRSel2.value], r = acRouting(o, st, ch);
+      var st = agTable[+agRSel1.value], ch = agTable[+agRSel2.value], r = acRouting(o, st, ch);
       arOut.innerHTML = '';
       arOut.appendChild(el('p', { style: 'font-weight:600', text: S.arSingle + acMoney(r.single) + '  |  ' + S.arRouted + acMoney(r.routed) + '  |  ' + S.arSaved + acMoney(r.saved) + ' (' + r.pct.toFixed(1) + '%)' }));
       arOut.appendChild(el('p', { class: 'muted', text: S.arBreak + (r.breakEvenEscalation * 100).toFixed(0) + '%' }));
@@ -4222,11 +4222,11 @@
     }
     wrap.appendChild(el('h2', { text: S.ar }));
     wrap.appendChild(el('p', { class: 'muted', text: S.arD }));
-    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.arStrong + ' ' }, [acRSel1]), el('label', { class: 'muted', text: S.arCheap + ' ' }, [acRSel2])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.arStrong + ' ' }, [agRSel1]), el('label', { class: 'muted', text: S.arCheap + ' ' }, [agRSel2])]));
     wrap.appendChild(el('div', { class: 'dtrow' }, [['arReq', 'req'], ['arIn', 'inT'], ['arOutT', 'outT'], ['arEasy', 'easy'], ['arEsc', 'esc'], ['arRt', 'rt']].map(function (k) { return el('label', { class: 'muted', text: S[k[0]] + ' ' }, [arF[k[1]]]); })));
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.arGo, onclick: arRun })]));
     wrap.appendChild(arErr); wrap.appendChild(arOut);
-    acRSel1.value = '0'; acRSel2.value = '2'; arRun();
+    agRSel1.value = '0'; agRSel2.value = '2'; arRun();
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
