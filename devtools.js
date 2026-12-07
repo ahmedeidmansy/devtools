@@ -211,6 +211,230 @@
       lower: low.join(' ') };
   }
 
+  /* Cron: 5-field expressions (min hour day-of-month month day-of-week), standard dom/dow OR rule. */
+  var CRON_MONTHS = { jan:1, feb:2, mar:3, apr:4, may:5, jun:6, jul:7, aug:8, sep:9, oct:10, nov:11, dec:12 };
+  var CRON_DOW = { sun:0, mon:1, tue:2, wed:3, thu:4, fri:5, sat:6 };
+  function cronField(str, lo, hi, names) {
+    var set = new Array(hi - lo + 1).fill(false);
+    var parts = String(str).toLowerCase().split(',');
+    for (var p = 0; p < parts.length; p++) {
+      var mm = parts[p].match(/^([^\-\/]+)(?:-([^\/]+))?(?:\/(\d+))?$/);
+      if (!mm) return { ok: false, err: 'bad field part: ' + parts[p] };
+      function val(x) {
+        if (names && names[x] != null) return names[x];
+        if (!/^\d+$/.test(x)) return null;
+        return parseInt(x, 10);
+      }
+      var a, b, step = mm[3] != null ? parseInt(mm[3], 10) : 1;
+      if (mm[1] === '*') { a = lo; b = hi; }
+      else {
+        a = val(mm[1]);
+        if (a == null) return { ok: false, err: 'bad value: ' + mm[1] };
+        b = mm[2] != null ? val(mm[2]) : (mm[3] != null ? hi : a);
+        if (b == null) return { ok: false, err: 'bad value: ' + mm[2] };
+      }
+      if (step < 1) return { ok: false, err: 'step must be at least 1' };
+      if (a < lo || a > hi || b < lo || b > hi || a > b) return { ok: false, err: 'value out of range: ' + parts[p] };
+      for (var i = a; i <= b; i += step) set[i - lo] = true;
+    }
+    return { ok: true, set: set };
+  }
+  function cronNext(expr, from, count) {
+    var f = String(expr).trim().split(/\s+/);
+    if (f.length !== 5) return { ok: false, err: 'expected 5 fields (minute hour day-of-month month day-of-week)' };
+    var mn = cronField(f[0], 0, 59), hr = cronField(f[1], 0, 23),
+        dom = cronField(f[2], 1, 31), mo = cronField(f[3], 1, 12, CRON_MONTHS),
+        dow = cronField(f[4], 0, 7, CRON_DOW);
+    for (var k in { mn:1, hr:1, dom:1, mo:1, dow:1 }) {
+      var r = { mn:mn, hr:hr, dom:dom, mo:mo, dow:dow }[k];
+      if (!r.ok) return { ok: false, err: k + ': ' + r.err };
+    }
+    dow.set[0] = dow.set[0] || dow.set[7]; dow.set[7] = false; // 0 and 7 are both Sunday
+    var domStar = f[2] === '*', dowStar = f[4] === '*';
+    function dayOk(d) {
+      var dOk = dom.set[d.getDate() - 1], wOk = dow.set[d.getDay()];
+      if (!domStar && !dowStar) return dOk || wOk; // standard cron: restricted dom+dow means OR
+      return dOk && wOk;
+    }
+    var d = new Date(from.getTime());
+    d.setSeconds(0, 0); d = new Date(d.getTime() + 60000);
+    var runs = [], limit = new Date(from.getTime()); limit.setFullYear(limit.getFullYear() + 4);
+    while (runs.length < count && d < limit) {
+      if (mo.set[d.getMonth()] && dayOk(d)) {
+        if (hr.set[d.getHours()]) {
+          if (mn.set[d.getMinutes()]) runs.push(new Date(d.getTime()));
+          d.setMinutes(d.getMinutes() + 1, 0, 0); continue; // calendar steps: DST-safe
+        }
+        d.setHours(d.getHours() + 1, 0, 0, 0); continue;
+      }
+      d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0);
+    }
+    if (!runs.length) return { ok: false, err: 'no run found in the next 4 years (check day-of-month and month fields)' };
+    return { ok: true, runs: runs };
+  }
+
+  /* CSV: RFC 4180 with delimiter auto-detection (comma, semicolon, tab). */
+  function parseCSV(text) {
+    var s = String(text), firstLine = s.split('\n')[0] || '';
+    var counts = [',', ';', '\t'].map(function (d) { return firstLine.split(d).length; });
+    var delim = [',', ';', '\t'][counts.indexOf(Math.max.apply(null, counts))];
+    var rows = [], row = [], cur = '', inQ = false, i = 0, c;
+    while (i < s.length) {
+      c = s[i];
+      if (inQ) {
+        if (c === '"') { if (s[i+1] === '"') { cur += '"'; i += 2; continue; } inQ = false; i++; continue; }
+        cur += c; i++; continue;
+      }
+      if (c === '"') { inQ = true; i++; continue; }
+      if (c === delim) { row.push(cur); cur = ''; i++; continue; }
+      if (c === '\r') { i++; continue; }
+      if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; continue; }
+      cur += c; i++;
+    }
+    if (inQ) return { ok: false, err: 'unterminated quoted field' };
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    while (rows.length && rows[rows.length-1].length === 1 && rows[rows.length-1][0] === '') rows.pop();
+    if (!rows.length) return { ok: false, err: 'empty input' };
+    var w = rows[0].length;
+    for (i = 0; i < rows.length; i++) if (rows[i].length !== w) return { ok: false, err: 'row ' + (i+1) + ' has ' + rows[i].length + ' fields, expected ' + w };
+    return { ok: true, rows: rows, delim: delim };
+  }
+  function csvToJSON(text) {
+    var r = parseCSV(text);
+    if (!r.ok) return r;
+    var head = r.rows[0], out = [];
+    for (var i = 1; i < r.rows.length; i++) {
+      var o = {};
+      for (var j = 0; j < head.length; j++) o[head[j]] = r.rows[i][j];
+      out.push(o);
+    }
+    return { ok: true, json: out, out: JSON.stringify(out, null, 2) };
+  }
+  function csvEscape(v) {
+    v = String(v == null ? '' : v);
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function jsonToCSV(text) {
+    var arr;
+    try { arr = JSON.parse(text); } catch (e) { return { ok: false, err: 'invalid JSON: ' + String((e && e.message) || e) }; }
+    if (!Array.isArray(arr)) return { ok: false, err: 'expected a JSON array of objects' };
+    var head = [];
+    arr.forEach(function (o) {
+      if (typeof o !== 'object' || o === null || Array.isArray(o)) return;
+      Object.keys(o).forEach(function (k) { if (head.indexOf(k) < 0) head.push(k); });
+    });
+    if (!head.length) return { ok: false, err: 'no object keys found' };
+    var lines = [head.map(csvEscape).join(',')];
+    arr.forEach(function (o) {
+      lines.push(head.map(function (k) {
+        var v = (o && typeof o === 'object') ? o[k] : '';
+        return csvEscape(typeof v === 'object' && v !== null ? JSON.stringify(v) : v);
+      }).join(','));
+    });
+    return { ok: true, out: lines.join('\n') };
+  }
+
+  /* HTML entities */
+  var HTML_ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  var HTML_REV = { amp:'&', lt:'<', gt:'>', quot:'"', apos:"'", '#39':"'", nbsp:'\u00a0', copy:'\u00a9', reg:'\u00ae', deg:'\u00b0', plusmn:'\u00b1', times:'\u00d7', divide:'\u00f7', laquo:'\u00ab', raquo:'\u00bb', hellip:'\u2026', mdash:'\u2014', ndash:'\u2013', lsquo:'\u2018', rsquo:'\u2019', ldquo:'\u201c', rdquo:'\u201d' };
+  function htmlEncode(s) { return String(s).replace(/[&<>"']/g, function (c) { return HTML_ENT[c]; }); }
+  function htmlEncodeAll(s) {
+    return htmlEncode(s).replace(/[^\u0000-\u007f]/g, function (c) {
+      return '&#' + c.codePointAt(0) + ';';
+    });
+  }
+  function htmlDecode(s) {
+    return String(s).replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, function (m, body) {
+      if (body[0] === '#') {
+        var n = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+        if (isNaN(n) || n > 0x10ffff) return m;
+        try { return String.fromCodePoint(n); } catch (e) { return m; }
+      }
+      var low = body.toLowerCase();
+      return HTML_REV[low] != null ? HTML_REV[low] : m;
+    });
+  }
+
+  /* Random generator: unbiased crypto random ints. */
+  function randInt(n) {
+    if (n <= 0) return 0;
+    var max = Math.floor(4294967296 / n) * n, buf = new Uint32Array(1), x;
+    do {
+      if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(buf);
+      else buf[0] = Math.floor(Math.random() * 4294967296);
+      x = buf[0];
+    } while (x >= max);
+    return x % n;
+  }
+  var PW_SETS = { lower: 'abcdefghijklmnopqrstuvwxyz', upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digits: '0123456789', symbols: '!@#$%^&*()-_=+[]{};:,.<>?/' };
+  function genPassword(len, sets) {
+    len = Math.floor(len);
+    if (!(len >= 4 && len <= 256)) return { ok: false, err: 'length must be 4 to 256' };
+    var pool = '', must = [];
+    ['lower', 'upper', 'digits', 'symbols'].forEach(function (k) {
+      if (sets[k]) { pool += PW_SETS[k]; must.push(PW_SETS[k]); }
+    });
+    if (!pool) return { ok: false, err: 'pick at least one character set' };
+    if (len < must.length) return { ok: false, err: 'length is shorter than the number of sets' };
+    var chars = must.map(function (s) { return s[randInt(s.length)]; });
+    while (chars.length < len) chars.push(pool[randInt(pool.length)]);
+    for (var i = chars.length - 1; i > 0; i--) {
+      var j = randInt(i + 1), tmp = chars[i]; chars[i] = chars[j]; chars[j] = tmp;
+    }
+    return { ok: true, out: chars.join('') };
+  }
+
+  /* Lorem ipsum */
+  var LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split(' ');
+  function loremGen(paragraphs, rand) {
+    paragraphs = Math.floor(paragraphs);
+    if (!(paragraphs >= 1 && paragraphs <= 20)) return { ok: false, err: '1 to 20 paragraphs' };
+    rand = rand || Math.random;
+    function pick(a) { return a[Math.floor(rand() * a.length) % a.length]; }
+    var out = [];
+    for (var p = 0; p < paragraphs; p++) {
+      var sents = [];
+      var ns = 3 + Math.floor(rand() * 4);
+      for (var si = 0; si < ns; si++) {
+        var nw = 6 + Math.floor(rand() * 7), words = [];
+        for (var wi = 0; wi < nw; wi++) words.push(pick(LOREM));
+        words[0] = words[0][0].toUpperCase() + words[0].slice(1);
+        sents.push(words.join(' ') + '.');
+      }
+      out.push(sents.join(' '));
+    }
+    return { ok: true, out: out.join('\n\n') };
+  }
+
+  /* Text statistics */
+  function textStats(s) {
+    s = String(s);
+    var words = s.trim() ? s.trim().split(/\s+/).length : 0;
+    var sentences = s.trim() ? s.split(/[.!?\u2026\u061f]+/).filter(function (x) { return x.trim(); }).length : 0;
+    return { ok: true, chars: s.length, charsNoSpaces: s.replace(/\s/g, '').length,
+      words: words, lines: s === '' ? 0 : s.split('\n').length,
+      sentences: sentences, bytes: new TextEncoder().encode(s).length };
+  }
+
+  /* JSON string escape/unescape */
+  function jsonEscape(s) { return { ok: true, out: JSON.stringify(String(s)).slice(1, -1) }; }
+  function jsonUnescape(s) {
+    try { return { ok: true, out: JSON.parse('"' + String(s) + '"') }; }
+    catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  }
+
+  /* Slug: Latin diacritics stripped, Arabic letters kept. */
+  function slugify(s) {
+    var stripped = String(s).split('').map(function (c) {
+      // NFD-strip Latin diacritics only; Arabic letters (incl. hamza forms) must not decompose.
+      return /[\u0621-\u064a]/.test(c) ? c : c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }).join('');
+    var out = stripped.toLowerCase()
+      .replace(/[^a-z0-9\u0621-\u064a]+/g, '-').replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
+    if (!out) return { ok: false, err: 'nothing usable in the input' };
+    return { ok: true, out: out };
+  }
+
   /* Search normalisation: forgiving for Arabic (alef/ya/ta marbuta variants, diacritics,
      tatweel) and case-insensitive for Latin. Unit-tested. */
   function normalizeSearch(s) {
@@ -239,7 +463,15 @@
     { search: 'jwt decoder token json web فك رمز توكن' },
     { search: 'hash sha generator sha256 sha512 بصمة بصمات تشفير هاش' },
     { search: 'number base converter binary octal hex decimal bigint أسس عددية ثنائي ثماني عشري' },
-    { search: 'case converter camel pascal snake kebab title lower حالات أسماء تحويل' }
+    { search: 'case converter camel pascal snake kebab title lower حالات أسماء تحويل' },
+    { search: 'cron crontab schedule expression next runs كرون جدولة مواعيد' },
+    { search: 'csv json converter comma separated values سي إس في تحويل جداول' },
+    { search: 'html entities escape unescape كيانات اتش تي ام ال تهريب' },
+    { search: 'password secret token generator random كلمة سر مرور مولد عشوائي' },
+    { search: 'lorem ipsum placeholder text نص تجريبي لوريم' },
+    { search: 'word counter string length text statistics عداد كلمات إحصائيات نص طول' },
+    { search: 'json escape unescape string تهريب سلسلة جيسون فك' },
+    { search: 'slug url friendly slugify سلاج رابط صديق' }
   ];
 
   var STR = {
@@ -262,6 +494,14 @@
       jwt: 'JWT decoder', jwtD: 'Decodes the header and payload of a JSON Web Token and shows the time claims as dates. The signature is NOT verified: decoded does not mean trusted.', jwtPh: 'paste a JWT', dec2: 'Decode', jwtErr: 'Not a JWT: ', jwtSigned: 'signature present (not verified)', jwtUnsigned: 'no signature segment', jwtHeader: 'Header', jwtPayload: 'Payload',
       hash: 'Hash generator', hashD: 'SHA-1, SHA-256, SHA-384 and SHA-512 of any text, from the browser crypto module.', hashPh: 'text to hash', hashBtn: 'Hash', hashErr: 'Hash failed: ',
       base: 'Number base converter', baseD: 'Decimal, hex (0x..), binary (0b..) and octal (0o..), arbitrary size via BigInt.', basePh: 'e.g. 255 or 0xff or 0b1111', baseBtn: 'Convert', baseErr: 'Not a number: ',
+      cron: 'Cron expression helper', cronD: 'Five fields (minute hour day-of-month month day-of-week). Supports *, lists, ranges, steps and month/day names; shows the next runs in your local time. When both day fields are restricted, standard cron OR applies.', cronPh: 'e.g. */15 9-17 * * MON-FRI', cronBtn: 'Show next runs', cronErr: 'Bad cron: ', cronNext: 'Next runs (local time):',
+      csv: 'CSV \u2194 JSON converter', csvD: 'RFC 4180 parsing with delimiter auto-detection (comma, semicolon, tab). First row is the header.', csvPh: 'CSV here, or a JSON array of objects', toJSON: 'CSV to JSON', toCSV: 'JSON to CSV', csvErr: 'Convert failed: ',
+      hent: 'HTML entities', hentD: 'Escape text for HTML (named entities), escape everything non-ASCII as numeric entities, or decode entities back.', hentPh: 'text to escape or decode', henc: 'Escape', hencAll: 'Escape all', hdec: 'Decode', hentErr: 'Failed: ',
+      pw: 'Password generator', pwD: 'Cryptographically random passwords, unbiased, with at least one character from every selected set.', pwLen: 'Length (4-256)', pwLower: 'a-z', pwUpper: 'A-Z', pwDigits: '0-9', pwSymbols: 'symbols', pwBtn: 'Generate', pwErr: 'Could not generate: ',
+      lorem: 'Lorem ipsum generator', loremD: 'Placeholder paragraphs for layouts and mockups.', loremN: 'Paragraphs (1-20)', loremBtn: 'Generate', loremErr: 'Could not generate: ',
+      tstat: 'Word counter and text statistics', tstatD: 'Characters, characters without spaces, words, lines, sentences and UTF-8 bytes, counted live.', tstatPh: 'paste or type text', tstatErr: '',
+      jesc: 'JSON string escape / unescape', jescD: 'Escape a string for embedding in JSON, or unescape a JSON string body (without the surrounding quotes).', jescPh: 'string body', jescBtn: 'Escape', junesBtn: 'Unescape', jescErr: 'Bad escape: ',
+      slug: 'Slug generator', slugD: 'URL-friendly slugs: Latin diacritics stripped, Arabic letters kept, everything else becomes dashes.', slugPh: 'e.g. Hello World! 2026', slugBtn: 'Generate', slugErr: 'Could not slugify: ',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
     ar: {
@@ -283,6 +523,14 @@
       jwt: 'فاكّ رموز JWT', jwtD: 'يفكّ ترويسة الرمز وحمولته ويعرض حقول الوقت كتواريخ. التوقيع لا يُتحقق منه: الفكّ لا يعني الثقة.', jwtPh: 'ألصق رمز JWT', dec2: 'فكّ', jwtErr: 'ليس رمز JWT: ', jwtSigned: 'التوقيع موجود (غير متحقق منه)', jwtUnsigned: 'لا مقطع توقيع', jwtHeader: 'الترويسة', jwtPayload: 'الحمولة',
       hash: 'مولّد البصمات', hashD: 'SHA-1 وSHA-256 وSHA-384 وSHA-512 لأي نص، من وحدة التشفير في المتصفح.', hashPh: 'النص المراد بصمته', hashBtn: 'ابصم', hashErr: 'فشلت البصمة: ',
       base: 'محوّل الأسس العددية', baseD: 'عشري وست عشري (0x..) وثنائي (0b..) وثماني (0o..)، بأي حجم عبر BigInt.', basePh: 'مثال: 255 أو 0xff أو 0b1111', baseBtn: 'حوّل', baseErr: 'ليس عددًا: ',
+      cron: 'مساعد تعابير كرون', cronD: 'خمسة حقول (دقيقة ساعة يوم-الشهر شهر يوم-الأسبوع). يدعم * والقوائم والمجالات والخطوات وأسماء الأشهر والأيام؛ يعرض المواعيد التالية بتوقيتك المحلي. عند تقييد حقلي اليوم معًا تطبق قاعدة كرون: أو.', cronPh: 'مثال: */15 9-17 * * MON-FRI', cronBtn: 'أظهر المواعيد التالية', cronErr: 'تعبير غير صالح: ', cronNext: 'المواعيد التالية (التوقيت المحلي):',
+      csv: 'محوّل CSV \u2194 JSON', csvD: 'تحليل وفق RFC 4180 مع كشف الفاصل تلقائيًا (فاصلة أو فاصلة منقوطة أو جدولة). الصف الأول هو الترويسة.', csvPh: 'CSV هنا، أو مصفوفة JSON من كائنات', toJSON: 'CSV إلى JSON', toCSV: 'JSON إلى CSV', csvErr: 'فشل التحويل: ',
+      hent: 'كيانات HTML', hentD: 'هرّب النص لـ HTML (كيانات مسماة)، أو هرّب كل ما ليس ASCII ككيانات رقمية، أو فكّ الكيانات.', hentPh: 'نص للتهريب أو الفك', henc: 'تهريب', hencAll: 'تهريب الكل', hdec: 'فك', hentErr: 'فشل: ',
+      pw: 'مولّد كلمات المرور', pwD: 'كلمات مرور عشوائية تشفيريًا دون انحياز، مع حرف واحد على الأقل من كل مجموعة مختارة.', pwLen: 'الطول (4-256)', pwLower: 'a-z', pwUpper: 'A-Z', pwDigits: '0-9', pwSymbols: 'رموز', pwBtn: 'ولّد', pwErr: 'تعذّر التوليد: ',
+      lorem: 'مولّد نص لوريم', loremD: 'فقرات نائبة للتصاميم والنماذج.', loremN: 'الفقرات (1-20)', loremBtn: 'ولّد', loremErr: 'تعذّر التوليد: ',
+      tstat: 'عداد الكلمات وإحصائيات النص', tstatD: 'أحرف، أحرف بلا فراغات، كلمات، أسطر، جمل، وبايتات UTF-8، تُحسب مباشرة.', tstatPh: 'ألصق أو اكتب نصًا', tstatErr: '',
+      jesc: 'تهريب سلاسل JSON وفكّه', jescD: 'هرّب سلسلة لتضمينها في JSON، أو فكّ جسم سلسلة JSON (دون علامتي الاقتباس).', jescPh: 'جسم السلسلة', jescBtn: 'تهريب', junesBtn: 'فك', jescErr: 'تهريب غير صالح: ',
+      slug: 'مولّد السلاج', slugD: 'روابط صديقة: تُزال علامات الحروف اللاتينية وتُبقى الحروف العربية، والباقي يصير شرطات.', slugPh: 'مثال: Hello World! 2026', slugBtn: 'ولّد', slugErr: 'تعذّر التوليد: ',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
   };
@@ -496,6 +744,113 @@
     ]));
     wrap.appendChild(kOut);
 
+    var crIn = el('input', { class: 'dt', type: 'text', placeholder: S.cronPh, 'aria-label': S.cron, dir: 'ltr' });
+    var crOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.cron }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cronD }));
+    wrap.appendChild(crIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = cronNext(crIn.value, new Date(), 5);
+        if (!r.ok) { crOut.classList.add('err'); crOut.textContent = S.cronErr + r.err; return; }
+        crOut.classList.remove('err');
+        crOut.textContent = S.cronNext + '\n' + r.runs.map(function (d) { return d.toString(); }).join('\n');
+      }, text: S.cronBtn })
+    ]));
+    wrap.appendChild(crOut);
+
+    var cvIn = el('textarea', { class: 'dt', placeholder: S.csvPh, 'aria-label': S.csv, dir: 'ltr' });
+    var cvOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.csv }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.csvD }));
+    wrap.appendChild(cvIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { show(cvOut, csvToJSON(cvIn.value), S.csvErr); }, text: S.toJSON }),
+      el('button', { onclick: function () { show(cvOut, jsonToCSV(cvIn.value), S.csvErr); }, text: S.toCSV })
+    ]));
+    wrap.appendChild(cvOut);
+
+    var heIn = el('textarea', { class: 'dt', placeholder: S.hentPh, 'aria-label': S.hent });
+    var heOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.hent }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.hentD }));
+    wrap.appendChild(heIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { heOut.classList.remove('err'); heOut.textContent = htmlEncode(heIn.value); }, text: S.henc }),
+      el('button', { onclick: function () { heOut.classList.remove('err'); heOut.textContent = htmlEncodeAll(heIn.value); }, text: S.hencAll }),
+      el('button', { onclick: function () { heOut.classList.remove('err'); heOut.textContent = htmlDecode(heIn.value); }, text: S.hdec })
+    ]));
+    wrap.appendChild(heOut);
+
+    var pwLen = el('input', { class: 'dt', type: 'number', value: '16', min: '4', max: '256', 'aria-label': S.pwLen });
+    var pwOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    var pwCb = {};
+    wrap.appendChild(el('h2', { text: S.pw }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pwD }));
+    wrap.appendChild(el('div', { class: 'field' }, [el('label', { text: S.pwLen }), pwLen]));
+    var pwRow = el('div', { class: 'dtrow' });
+    [['lower', S.pwLower, true], ['upper', S.pwUpper, true], ['digits', S.pwDigits, true], ['symbols', S.pwSymbols, false]].forEach(function (cfg) {
+      var cb = el('input', { type: 'checkbox', id: 'pw-' + cfg[0] });
+      cb.checked = cfg[2]; pwCb[cfg[0]] = cb;
+      pwRow.appendChild(el('label', { class: 'check', for: 'pw-' + cfg[0] }, [cb, el('span', { text: cfg[1] })]));
+    });
+    wrap.appendChild(pwRow);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = genPassword(Number(pwLen.value), { lower: pwCb.lower.checked, upper: pwCb.upper.checked, digits: pwCb.digits.checked, symbols: pwCb.symbols.checked });
+        if (!r.ok) { pwOut.classList.add('err'); pwOut.textContent = S.pwErr + r.err; return; }
+        pwOut.classList.remove('err'); pwOut.textContent = r.out;
+      }, text: S.pwBtn })
+    ]));
+    wrap.appendChild(pwOut);
+
+    var loN = el('input', { class: 'dt', type: 'number', value: '3', min: '1', max: '20', 'aria-label': S.loremN });
+    var loOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.lorem }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.loremD }));
+    wrap.appendChild(el('div', { class: 'field' }, [el('label', { text: S.loremN }), loN]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = loremGen(Number(loN.value));
+        if (!r.ok) { loOut.classList.add('err'); loOut.textContent = S.loremErr + r.err; return; }
+        loOut.classList.remove('err'); loOut.textContent = r.out;
+      }, text: S.loremBtn })
+    ]));
+    wrap.appendChild(loOut);
+
+    var tsIn = el('textarea', { class: 'dt', placeholder: S.tstatPh, 'aria-label': S.tstat });
+    var tsOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.tstat }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.tstatD }));
+    wrap.appendChild(tsIn);
+    tsIn.addEventListener('input', function () {
+      var r = textStats(tsIn.value);
+      tsOut.classList.remove('err');
+      tsOut.textContent = 'chars ' + r.chars + '  |  no-spaces ' + r.charsNoSpaces + '  |  words ' + r.words + '  |  lines ' + r.lines + '  |  sentences ' + r.sentences + '  |  UTF-8 bytes ' + r.bytes;
+    });
+    wrap.appendChild(tsOut);
+
+    var jeIn = el('textarea', { class: 'dt', placeholder: S.jescPh, 'aria-label': S.jesc, dir: 'ltr' });
+    var jeOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.jesc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jescD }));
+    wrap.appendChild(jeIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { show(jeOut, jsonEscape(jeIn.value), S.jescErr); }, text: S.jescBtn }),
+      el('button', { onclick: function () { show(jeOut, jsonUnescape(jeIn.value), S.jescErr); }, text: S.junesBtn })
+    ]));
+    wrap.appendChild(jeOut);
+
+    var slIn = el('input', { class: 'dt', type: 'text', placeholder: S.slugPh, 'aria-label': S.slug, dir: 'ltr' });
+    var slOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.slug }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.slugD }));
+    wrap.appendChild(slIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { show(slOut, slugify(slIn.value), S.slugErr); }, text: S.slugBtn })
+    ]));
+    wrap.appendChild(slOut);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -533,5 +888,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, page: page };
 });

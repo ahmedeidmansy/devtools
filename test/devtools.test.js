@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 12, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 20, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -176,3 +176,104 @@ assert.ok(D.toolMatches('color', D.TOOLS_META[6].search));
 assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('zzzzqqq', t.search)).length, 0);
 
 console.log('devtools search tests passed');
+
+// Cron
+let cr = D.cronNext('*/15 * * * *', new Date(2026, 11, 7, 10, 3, 0), 3);
+assert.strictEqual(cr.ok, true);
+assert.deepStrictEqual(cr.runs.map(d => d.getHours() * 60 + d.getMinutes()), [615, 630, 645]);
+cr = D.cronNext('0 9 * * 1-5', new Date(2026, 11, 5, 10, 0, 0), 2); // Sat -> Mon, Tue
+assert.deepStrictEqual(cr.runs.map(d => d.getDay()), [1, 2]);
+assert.deepStrictEqual(cr.runs.map(d => d.getHours()), [9, 9]);
+cr = D.cronNext('0 0 29 2 *', new Date(2027, 0, 1), 1); // next Feb 29 is 2028
+assert.strictEqual(cr.runs[0].getFullYear(), 2028);
+assert.strictEqual(cr.runs[0].getMonth(), 1);
+cr = D.cronNext('0 9 * JAN MON', new Date(2026, 0, 1), 1); // names
+assert.strictEqual(cr.ok, true);
+assert.strictEqual(cr.runs[0].getMonth(), 0);
+// dom+dow restricted: OR rule -> '0 0 1 * 1' fires on the 1st AND every Monday
+cr = D.cronNext('0 0 1 * 1', new Date(2026, 11, 1, 1, 0, 0), 5); // Dec 1 2026 is a Tuesday
+assert.deepStrictEqual(cr.runs.slice(0, 4).map(d => d.getDay()), [1, 1, 1, 1]); // four Mondays
+assert.strictEqual(cr.runs[4].getDate(), 1); // then the 1st of January
+assert.strictEqual(D.cronNext('61 * * * *', new Date(), 1).ok, false);
+assert.strictEqual(D.cronNext('* * * *', new Date(), 1).ok, false);
+assert.strictEqual(D.cronNext('0 0 31 2 *', new Date(2026, 0, 1), 1).ok, false); // never fires
+
+// CSV
+let cv = D.parseCSV('a,b,c\n1,2,3\n4,5,6');
+assert.strictEqual(cv.ok, true);
+assert.deepStrictEqual(cv.rows, [['a','b','c'],['1','2','3'],['4','5','6']]);
+cv = D.parseCSV('name;note\nx;y');
+assert.strictEqual(cv.delim, ';');
+assert.deepStrictEqual(cv.rows, [['name','note'],['x','y']]);
+cv = D.parseCSV('a,b\n"x,y","he said ""hi"""');
+assert.deepStrictEqual(cv.rows[1], ['x,y', 'he said "hi"']);
+cv = D.parseCSV('a\tb\n1\t2');
+assert.strictEqual(cv.delim, '\t');
+cv = D.parseCSV('a,b\n"multi\nline",2');
+assert.deepStrictEqual(cv.rows[1][0], 'multi\nline');
+assert.strictEqual(D.parseCSV('a,b\n1').ok, false); // ragged
+assert.strictEqual(D.parseCSV('a,b\n"open,2').ok, false); // unterminated quote
+let cj = D.csvToJSON('name,age\nأحمد,35\nsam,40');
+assert.deepStrictEqual(cj.json, [{name:'أحمد', age:'35'}, {name:'sam', age:'40'}]);
+let jc = D.jsonToCSV('[{"a":1,"b":"x,y"},{"a":2,"b":"say \\"hi\\""}]');
+assert.strictEqual(jc.out, 'a,b\n1,"x,y"\n2,"say ""hi"""');
+assert.strictEqual(D.jsonToCSV('{"a":1}').ok, false);
+// round trip
+assert.strictEqual(JSON.stringify(D.csvToJSON(D.jsonToCSV('[{"a":"1","b":"two, too"}]').out).json), '[{"a":"1","b":"two, too"}]');
+
+// HTML entities
+assert.strictEqual(D.htmlEncode('<a href="x">&\''), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
+assert.strictEqual(D.htmlDecode('&lt;a href=&quot;x&quot;&gt;&amp;&#39;'), '<a href="x">&\'');
+assert.strictEqual(D.htmlEncodeAll('café'), 'caf&#233;');
+assert.strictEqual(D.htmlDecode('&#169; &#xA9; &copy;'), '© © ©');
+assert.strictEqual(D.htmlDecode('&nbsp;x'), '\u00a0x');
+assert.strictEqual(D.htmlDecode('&unknown;'), '&unknown;'); // unknown entities pass through
+assert.strictEqual(D.htmlDecode(D.htmlEncodeAll('مرحبا <b>')), 'مرحبا <b>');
+
+// Password generator
+let pw = D.genPassword(20, { lower: true, upper: true, digits: true, symbols: true });
+assert.strictEqual(pw.ok, true);
+assert.strictEqual(pw.out.length, 20);
+assert.ok(/[a-z]/.test(pw.out) && /[A-Z]/.test(pw.out) && /[0-9]/.test(pw.out) && /[^a-zA-Z0-9]/.test(pw.out));
+assert.ok(/^[a-zA-Z0-9!@#$%^&*()\-_=\+\[\]{};:,.<>?\/]+$/.test(pw.out));
+assert.strictEqual(D.genPassword(3, { lower: true, upper: true, digits: true, symbols: true }).ok, false);
+assert.strictEqual(D.genPassword(16, { lower: false, upper: false, digits: false, symbols: false }).ok, false);
+let pwDigitsOnly = D.genPassword(12, { lower: false, upper: false, digits: true, symbols: false });
+assert.ok(/^\d{12}$/.test(pwDigitsOnly.out));
+const pwSet = new Set();
+for (let i = 0; i < 500; i++) pwSet.add(D.genPassword(16, { lower: true, upper: false, digits: true, symbols: false }).out);
+assert.strictEqual(pwSet.size, 500);
+
+// Lorem ipsum
+let lo = D.loremGen(3, () => 0.42); // deterministic rng
+assert.strictEqual(lo.ok, true);
+assert.strictEqual(lo.out.split('\n\n').length, 3);
+assert.ok(/^[A-Z]/.test(lo.out));
+assert.ok(/^[A-Za-z ,.]+$/.test(lo.out.replace(/\n/g, ' ')));
+lo.out.split('\n\n').forEach(p => assert.ok(/\.$/.test(p)));
+assert.strictEqual(D.loremGen(0).ok, false);
+assert.strictEqual(D.loremGen(21).ok, false);
+
+// Text statistics
+let ts = D.textStats('Hello world. How are you?\nFine!');
+assert.deepStrictEqual([ts.chars, ts.words, ts.lines, ts.sentences], [31, 6, 2, 3]);
+assert.strictEqual(D.textStats('مرحبا').bytes, 10); // 5 Arabic chars = 10 UTF-8 bytes
+assert.strictEqual(D.textStats('').words, 0);
+assert.strictEqual(D.textStats('a  b\tc').charsNoSpaces, 3);
+assert.strictEqual(D.textStats('ماذا؟ نعم.').sentences, 2);
+
+// JSON escape/unescape
+assert.strictEqual(D.jsonEscape('a"b\nc\\d').out, 'a\\"b\\nc\\\\d');
+assert.strictEqual(D.jsonUnescape('a\\"b\\nc\\\\d').out, 'a"b\nc\\d');
+assert.strictEqual(D.jsonUnescape('\\u0645').out, 'م');
+assert.strictEqual(D.jsonUnescape('bad \\x escape').ok, false);
+assert.strictEqual(D.jsonEscape(D.jsonUnescape('\\t').out).out, '\\t');
+
+// Slug
+assert.strictEqual(D.slugify('Hello World! 2026').out, 'hello-world-2026');
+assert.strictEqual(D.slugify('Café Müller').out, 'cafe-muller');
+assert.strictEqual(D.slugify('أدوات المطور').out, 'أدوات-المطور');
+assert.strictEqual(D.slugify('  --weird__  spaces-- ').out, 'weird-spaces');
+assert.strictEqual(D.slugify('!!!').ok, false);
+
+console.log('devtools tier-1 tests passed');

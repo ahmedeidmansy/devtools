@@ -19,6 +19,14 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Hash generator (SHA-1/256/384/512 via browser crypto)
 - Number base converter (dec/hex/bin/oct, BigInt precision)
 - Case converter (camel/Pascal/snake/kebab/UPPER_SNAKE/Title/lower)
+- Cron expression helper: parse 5-field cron, next run times, per-field explanation
+- CSV ↔ JSON: RFC 4180 quoting, delimiter auto-detect (comma / semicolon / tab)
+- HTML entity encoder / decoder: named, decimal and hex
+- Password generator: crypto-random, 1-128 chars, per-class toggles, ambiguity-free option
+- Lorem ipsum generator: words / sentences / paragraphs
+- Text statistics: characters, words, lines, sentences, Arabic text support
+- JSON escape / unescape: ready-to-paste string literals
+- Slug generator: Latin diacritics stripped, Arabic letters preserved
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
