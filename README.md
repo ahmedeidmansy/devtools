@@ -17,7 +17,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Unix timestamp converter (seconds and milliseconds, both directions)
 - Regex tester (JavaScript syntax, match positions and groups)
 - Colour converter (hex / RGB / HSL)
-- Line diff (LCS-based, max 500 lines per side)
+- Text diff: Myers algorithm, side by side or unified, changed words highlighted, ignore whitespace or case, load files, up to 50000 lines per side (4000 edits)
 - JWT decoder (header/payload, time claims as dates; signature not verified)
 - Hash generator (SHA-1/256/384/512 via browser crypto)
 - Number base converter (dec/hex/bin/oct, BigInt precision)

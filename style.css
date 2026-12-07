@@ -59,3 +59,9 @@ button.dtpin[aria-pressed=true]{border-color:#d4a017}
 table.dtq { border-collapse: collapse; font-size: .9em; }
 table.dtq th, table.dtq td { border: 1px solid #8884; padding: .25em .5em; text-align: start; white-space: pre; }
 table.dtq th { position: sticky; top: 0; background: Canvas; }
+table.dfs { border-collapse: collapse; width: 100%; table-layout: fixed; font-family: ui-monospace, monospace; font-size: .85em; }
+table.dfs td.dfc { vertical-align: top; width: 50%; padding: 0 .4em; white-space: pre-wrap; word-break: break-all; border-bottom: 1px solid #8881; }
+td.dfc .dfn { display: inline-block; min-width: 3em; opacity: .5; user-select: none; }
+td.dfadd { background: #0a7d2c22; } td.dfdel { background: #c0392b22; } td.dfempty { background: #8882; }
+td.dfadd mark { background: #0a7d2c66; color: inherit; } td.dfdel mark { background: #c0392b66; color: inherit; }
+pre.dfu { margin: 0; white-space: pre-wrap; }

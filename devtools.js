@@ -1257,6 +1257,103 @@
     return SQLJS_PROMISE;
   }
 
+  /* ---- Diff v2: Myers line diff, ignore options, word-level highlights, side-by-side rows ---- */
+  function diffNorm(s, o) {
+    if (o.ignoreCase) s = s.toLowerCase();
+    if (o.ignoreSpace) s = s.replace(/[ \t\r\u00a0]+/g, ' ').replace(/^ | $/g, '');
+    return s;
+  }
+  function myersOps(A, B) {
+    // returns list of ['=' | '-' | '+', indexA, indexB]
+    var n = A.length, m = B.length, max = n + m, off = max + 1, trace = [], v = new Array(2 * max + 3).fill(0), d, k, x, y;
+    var LIMIT = 4000;
+    for (d = 0; d <= max; d++) {
+      if (d > LIMIT) return null;
+      trace.push(v.slice(off - d - 1, off + d + 2));
+      for (k = -d; k <= d; k += 2) {
+        if (k === -d || (k !== d && v[off + k - 1] < v[off + k + 1])) x = v[off + k + 1]; else x = v[off + k - 1] + 1;
+        y = x - k;
+        while (x < n && y < m && A[x] === B[y]) { x++; y++; }
+        v[off + k] = x;
+        if (x >= n && y >= m) { return myersBack(trace, A, B, d, off); }
+      }
+    }
+    return [];
+  }
+  function myersBack(trace, A, B, D, off) {
+    var x = A.length, y = B.length, ops = [], d, k, prevK, px, py;
+    for (d = D; d > 0; d--) {
+      var vv = trace[d]; // snapshot taken at start of round d covers diagonals -d-1..d+1 of round d-1 results
+      k = x - y;
+      var get = function (kk) { return vv[kk + d + 1]; };
+      if (k === -d || (k !== d && get(k - 1) < get(k + 1))) prevK = k + 1; else prevK = k - 1;
+      px = get(prevK); py = px - prevK;
+      while (x > px && y > py) { x--; y--; ops.push(['=', x, y]); }
+      if (x === px) { y--; ops.push(['+', x, y]); } else { x--; ops.push(['-', x, y]); }
+    }
+    while (x > 0 && y > 0) { x--; y--; ops.push(['=', x, y]); }
+    return ops.reverse();
+  }
+  function wordDiff(a, b) {
+    var re = /\s+|[A-Za-z0-9_\u0600-\u06FF]+|[^\sA-Za-z0-9_\u0600-\u06FF]/g;
+    var ta = a.match(re) || [], tb = b.match(re) || [];
+    if (ta.length * tb.length > 160000) return { a: [{ t: a, c: true }], b: [{ t: b, c: true }] };
+    var n = ta.length, m = tb.length, dp = [], i, j;
+    for (i = 0; i <= n; i++) dp.push(new Array(m + 1).fill(0));
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) dp[i][j] = ta[i] === tb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    var ra = [], rb = [];
+    function push(arr, t, c) { if (arr.length && arr[arr.length - 1].c === c) arr[arr.length - 1].t += t; else arr.push({ t: t, c: c }); }
+    i = 0; j = 0;
+    while (i < n && j < m) {
+      if (ta[i] === tb[j]) { push(ra, ta[i], false); push(rb, tb[j], false); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { push(ra, ta[i], true); i++; }
+      else { push(rb, tb[j], true); j++; }
+    }
+    while (i < n) { push(ra, ta[i++], true); }
+    while (j < m) { push(rb, tb[j++], true); }
+    return { a: ra, b: rb };
+  }
+  function diffRows(a, b, opts) {
+    opts = opts || {};
+    var A = String(a).split('\n'), B = String(b).split('\n');
+    if (A.length > 50000 || B.length > 50000) return { ok: false, err: 'too many lines (max 50000 each)' };
+    var NA = A.map(function (s) { return diffNorm(s, opts); }), NB = B.map(function (s) { return diffNorm(s, opts); });
+    var pre = 0; while (pre < NA.length && pre < NB.length && NA[pre] === NB[pre]) pre++;
+    var suf = 0; while (suf < NA.length - pre && suf < NB.length - pre && NA[NA.length - 1 - suf] === NB[NB.length - 1 - suf]) suf++;
+    var ma = NA.slice(pre, NA.length - suf), mb = NB.slice(pre, NB.length - suf);
+    var mo = myersOps(ma, mb);
+    if (!mo) return { ok: false, err: 'the texts differ too much to compare (more than 4000 edits)' };
+    var ops = [], i;
+    for (i = 0; i < pre; i++) ops.push(['=', i, i]);
+    mo.forEach(function (o) { ops.push([o[0], o[1] + pre, o[2] + pre]); });
+    for (i = 0; i < suf; i++) ops.push(['=', NA.length - suf + i, NB.length - suf + i]);
+    var rows = [], adds = 0, dels = 0, changes = 0, k = 0;
+    while (k < ops.length) {
+      if (ops[k][0] === '=') { rows.push({ t: 'same', l: { n: ops[k][1] + 1, text: A[ops[k][1]] }, r: { n: ops[k][2] + 1, text: B[ops[k][2]] } }); k++; continue; }
+      var ds = [], as = [];
+      while (k < ops.length && ops[k][0] !== '=') { if (ops[k][0] === '-') ds.push(ops[k][1]); else as.push(ops[k][2]); k++; }
+      var p = Math.max(ds.length, as.length);
+      for (i = 0; i < p; i++) {
+        var l = i < ds.length ? { n: ds[i] + 1, text: A[ds[i]] } : null, r = i < as.length ? { n: as[i] + 1, text: B[as[i]] } : null;
+        if (l) dels++; if (r) adds++;
+        if (l && r) { changes++; var w = wordDiff(l.text, r.text); l.segs = w.a; r.segs = w.b; rows.push({ t: 'chg', l: l, r: r }); }
+        else rows.push({ t: l ? 'del' : 'add', l: l, r: r });
+      }
+    }
+    return { ok: true, rows: rows, adds: adds, dels: dels, changes: changes, identical: adds === 0 && dels === 0 };
+  }
+  function diffUnified(rows) {
+    var out = [];
+    rows.forEach(function (r) {
+      if (r.t === 'same') out.push('  ' + r.l.text);
+      else { if (r.l) out.push('- ' + r.l.text); if (r.r) out.push('+ ' + r.r.text); }
+    });
+    // keep deletions before additions per block
+    var res = [], dl = [], ad = [];
+    out.forEach(function (s) { if (s[0] === '-') dl.push(s); else if (s[0] === '+') ad.push(s); else { res = res.concat(dl, ad); dl = []; ad = []; res.push(s); } });
+    return res.concat(dl, ad).join('\n');
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -1334,9 +1431,9 @@
       msNote: 'read as milliseconds', secNote: 'read as seconds',
       re: 'Regex tester', reD: 'Test a JavaScript regular expression against text. Up to 100 matches shown.', rePh: 'pattern, e.g. (\\d+)-(\\d+)', reFlags: 'flags (gim)', test: 'Test', reErr: 'Bad pattern: ', reNone: 'No matches.', reMore: 'first 100 shown',
       col: 'Colour converter', colD: 'Accepts #rgb, #rrggbb, rgb(r,g,b) or hsl(h,s%,l%); shows hex, RGB and HSL.', colPh: 'e.g. #0b5c7a or rgb(11,92,122)', conv: 'Convert', colErr: 'Unrecognised colour: ',
-      dif: 'Line diff', difD: 'Compare two texts line by line. Lines only in the first text are red (-), only in the second green (+).', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
+      dif: 'Text diff', difD: 'Compare two texts or files. Side by side or unified, changed words highlighted, optional ignore whitespace or case. Runs on your device.', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
       search: 'Search tools', noMatch: 'No matching tools.', copy: 'Copy', copied: 'Copied', fav: 'Pin', unfav: 'Unpin',
-      added: 'added', removed: 'removed',
+      added: 'added', removed: 'removed', difIgS: 'Ignore whitespace', difIgC: 'Ignore case', difSbs: 'Side by side', difUni: 'Unified', difFileA: 'Load first file', difFileB: 'Load second file', difSame: 'The texts are identical.', difChg: 'changed lines', difSw: 'Swap',
       jwt: 'JWT decoder', jwtD: 'Decodes the header and payload of a JSON Web Token and shows the time claims as dates. The signature is NOT verified: decoded does not mean trusted.', jwtPh: 'paste a JWT', dec2: 'Decode', jwtErr: 'Not a JWT: ', jwtSigned: 'signature present (not verified)', jwtUnsigned: 'no signature segment', jwtHeader: 'Header', jwtPayload: 'Payload',
       hash: 'Hash generator', hashD: 'SHA-1, SHA-256, SHA-384 and SHA-512 of any text, from the browser crypto module.', hashPh: 'text to hash', hashBtn: 'Hash', hashErr: 'Hash failed: ',
       base: 'Number base converter', baseD: 'Decimal, hex (0x..), binary (0b..) and octal (0o..), arbitrary size via BigInt.', basePh: 'e.g. 255 or 0xff or 0b1111', baseBtn: 'Convert', baseErr: 'Not a number: ',
@@ -1380,9 +1477,9 @@
       msNote: 'قُرئ كمللي ثانية', secNote: 'قُرئ كثوانٍ',
       re: 'مختبر التعابير النمطية', reD: 'جرّب تعبيرًا نمطيًا بجافاسكربت على نص. تُعرض حتى 100 مطابقة.', rePh: 'النمط، مثل (\\d+)-(\\d+)', reFlags: 'الأعلام (gim)', test: 'اختبر', reErr: 'نمط غير صالح: ', reNone: 'لا مطابقات.', reMore: 'تُعرض أول 100',
       col: 'محوّل الألوان', colD: 'يقبل #rgb أو #rrggbb أو rgb(r,g,b) أو hsl(h,s%,l%) ويعرض hex وRGB وHSL.', colPh: 'مثال: #0b5c7a أو rgb(11,92,122)', conv: 'حوّل', colErr: 'لون غير معروف: ',
-      dif: 'مقارنة الأسطر', difD: 'قارن نصّين سطرًا بسطر. الأسطر الموجودة في النص الأول فقط حمراء (-) وفي الثاني فقط خضراء (+).', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
+      dif: 'مقارنة النصوص', difD: 'قارن نصّين أو ملفّين. جنبًا إلى جنب أو موحّدًا، مع تظليل الكلمات المعدّلة، وخيار تجاهل المسافات أو حالة الأحرف. يعمل على جهازك.', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
       search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.', copy: 'نسخ', copied: 'تم النسخ', fav: 'تثبيت', unfav: 'إلغاء التثبيت',
-      added: 'مضافة', removed: 'محذوفة',
+      added: 'مضافة', removed: 'محذوفة', difIgS: 'تجاهل المسافات', difIgC: 'تجاهل حالة الأحرف', difSbs: 'جنبًا إلى جنب', difUni: 'موحّد', difFileA: 'حمّل الملف الأول', difFileB: 'حمّل الملف الثاني', difSame: 'النصّان متطابقان.', difChg: 'أسطر معدّلة', difSw: 'تبديل',
       jwt: 'فاكّ رموز JWT', jwtD: 'يفكّ ترويسة الرمز وحمولته ويعرض حقول الوقت كتواريخ. التوقيع لا يُتحقق منه: الفكّ لا يعني الثقة.', jwtPh: 'ألصق رمز JWT', dec2: 'فكّ', jwtErr: 'ليس رمز JWT: ', jwtSigned: 'التوقيع موجود (غير متحقق منه)', jwtUnsigned: 'لا مقطع توقيع', jwtHeader: 'الترويسة', jwtPayload: 'الحمولة',
       hash: 'مولّد البصمات', hashD: 'SHA-1 وSHA-256 وSHA-384 وSHA-512 لأي نص، من وحدة التشفير في المتصفح.', hashPh: 'النص المراد بصمته', hashBtn: 'ابصم', hashErr: 'فشلت البصمة: ',
       base: 'محوّل الأسس العددية', baseD: 'عشري وست عشري (0x..) وثنائي (0b..) وثماني (0o..)، بأي حجم عبر BigInt.', basePh: 'مثال: 255 أو 0xff أو 0b1111', baseBtn: 'حوّل', baseErr: 'ليس عددًا: ',
@@ -1538,24 +1635,51 @@
     ]));
     wrap.appendChild(cOut);
 
-    var dA = el('textarea', { class: 'dt', placeholder: S.difA, 'aria-label': S.difA });
-    var dB = el('textarea', { class: 'dt', placeholder: S.difB, 'aria-label': S.difB });
-    var dfOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    var dA = el('textarea', { class: 'dt', placeholder: S.difA, 'aria-label': S.difA, dir: 'ltr', style: 'min-height:110px' });
+    var dB = el('textarea', { class: 'dt', placeholder: S.difB, 'aria-label': S.difB, dir: 'ltr', style: 'min-height:110px' });
+    var dfOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr', style: 'overflow:auto;max-height:36em;white-space:normal' });
+    var dIgS = el('input', { type: 'checkbox', id: 'dfigs' }), dIgC = el('input', { type: 'checkbox', id: 'dfigc' });
+    var dView = el('select', { class: 'dt', 'aria-label': 'view', style: 'max-width:11em' }, [el('option', { value: 'sbs', text: S.difSbs }), el('option', { value: 'uni', text: S.difUni })]);
+    function dfLoad(inp, ta) {
+      inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (!f) return; var fr = new FileReader(); fr.onload = function () { ta.value = String(fr.result); }; fr.readAsText(f); });
+    }
+    var dFA = el('input', { type: 'file', 'aria-label': S.difFileA, title: S.difFileA }), dFB = el('input', { type: 'file', 'aria-label': S.difFileB, title: S.difFileB });
+    dfLoad(dFA, dA); dfLoad(dFB, dB);
+    function dfCell(side, cls) {
+      var td = el('td', { class: 'dfc ' + cls });
+      var num = el('span', { class: 'dfn', text: side ? String(side.n) : '' });
+      var code = el('span', { class: 'dfl' });
+      if (side && side.segs) side.segs.forEach(function (sg) { code.appendChild(sg.c ? el('mark', { text: sg.t }) : document.createTextNode(sg.t)); });
+      else if (side) code.textContent = side.text;
+      td.appendChild(num); td.appendChild(code); return td;
+    }
+    function dfRun() {
+      var r = diffRows(dA.value, dB.value, { ignoreSpace: dIgS.checked, ignoreCase: dIgC.checked });
+      dfOut.classList.toggle('err', !r.ok); dfOut.innerHTML = '';
+      if (!r.ok) { dfOut.textContent = S.difErr + r.err; return; }
+      dfOut.appendChild(el('div', { text: r.identical ? S.difSame : '+ ' + r.adds + ' ' + S.added + '  /  - ' + r.dels + ' ' + S.removed + '  /  ' + r.changes + ' ' + S.difChg }));
+      if (dView.value === 'uni') {
+        var pre = el('pre', { class: 'dfu' });
+        diffUnified(r.rows).split('\n').forEach(function (ln) { pre.appendChild(el('div', { class: ln[0] === '+' ? 'diffadd' : ln[0] === '-' ? 'diffdel' : '', text: ln })); });
+        dfOut.appendChild(pre); return;
+      }
+      var tbl = el('table', { class: 'dfs' });
+      r.rows.forEach(function (row) {
+        var tr = el('tr');
+        tr.appendChild(dfCell(row.l, row.t === 'same' ? '' : row.l ? 'dfdel' : 'dfempty'));
+        tr.appendChild(dfCell(row.r, row.t === 'same' ? '' : row.r ? 'dfadd' : 'dfempty'));
+        tbl.appendChild(tr);
+      });
+      dfOut.appendChild(tbl);
+    }
     wrap.appendChild(el('h2', { text: S.dif }));
     wrap.appendChild(el('p', { class: 'muted', text: S.difD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [dFA, dFB]));
     wrap.appendChild(dA); wrap.appendChild(dB);
     wrap.appendChild(el('div', { class: 'dtrow' }, [
-      el('button', { onclick: function () {
-        var r = lineDiff(dA.value, dB.value);
-        if (!r.ok) { dfOut.classList.add('err'); dfOut.textContent = S.difErr + r.err; return; }
-        dfOut.classList.remove('err');
-        dfOut.innerHTML = '';
-        dfOut.appendChild(el('div', { text: '+ ' + r.adds + ' ' + S.added + '  /  - ' + r.dels + ' ' + S.removed }));
-        r.ops.forEach(function (o) {
-          dfOut.appendChild(el('div', { class: o.t === 'add' ? 'diffadd' : o.t === 'del' ? 'diffdel' : '',
-            text: (o.t === 'add' ? '+ ' : o.t === 'del' ? '- ' : '  ') + o.line }));
-        });
-      }, text: S.compare })
+      el('label', {}, [dIgS, document.createTextNode(' ' + S.difIgS)]), el('label', {}, [dIgC, document.createTextNode(' ' + S.difIgC)]), dView,
+      el('button', { type: 'button', onclick: function () { var t = dA.value; dA.value = dB.value; dB.value = t; }, text: S.difSw }),
+      el('button', { onclick: dfRun, text: S.compare })
     ]));
     wrap.appendChild(dfOut);
 
@@ -2075,5 +2199,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

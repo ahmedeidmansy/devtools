@@ -453,3 +453,36 @@ assert.strictEqual(D.sqlResultCSV(['k'], [[new Uint8Array(3)]]), 'k\n[blob 3 byt
   }).catch(function (e) { console.error(e); process.exit(1); });
 })();
 console.log('devtools sqlite helper tests passed');
+
+/* Diff v2 */
+(function () {
+  var r = D.diffRows('a\nb\nc', 'a\nB\nc\nd');
+  assert.ok(r.ok && r.adds === 2 && r.dels === 1 && r.changes === 1 && !r.identical);
+  assert.strictEqual(r.rows[1].t, 'chg');
+  assert.strictEqual(D.diffRows('x\ny', 'x\ny').identical, true);
+  assert.strictEqual(D.diffRows('Hello  World', 'hello world', { ignoreSpace: true, ignoreCase: true }).identical, true);
+  assert.strictEqual(D.diffRows('Hello', 'hello').identical, false);
+  assert.strictEqual(D.diffRows('', '').identical, true);
+  var w = D.wordDiff('the quick brown fox', 'the slow brown fox');
+  assert.deepStrictEqual(w.a.filter(function (s) { return s.c; }).map(function (s) { return s.t; }), ['quick']);
+  assert.deepStrictEqual(w.b.filter(function (s) { return s.c; }).map(function (s) { return s.t; }), ['slow']);
+  assert.strictEqual(D.diffUnified(D.diffRows('a\nb', 'a\nc').rows), '  a\n- b\n+ c');
+  // property: reconstructing both sides from rows, and the edit count equals the optimal LCS-based diff
+  var seed = 12345; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  for (var it = 0; it < 300; it++) {
+    var la = Math.floor(rnd() * 12), lb = Math.floor(rnd() * 12), A = [], B = [];
+    for (var i = 0; i < la; i++) A.push('l' + Math.floor(rnd() * 5));
+    for (i = 0; i < lb; i++) B.push('l' + Math.floor(rnd() * 5));
+    var res = D.diffRows(A.join('\n'), B.join('\n')), ref = D.lineDiff(A.join('\n'), B.join('\n'));
+    var left = [], right = [];
+    res.rows.forEach(function (row) { if (row.l) left.push(row.l.text); if (row.r) right.push(row.r.text); });
+    assert.deepStrictEqual(left, A.length ? A : ['']); assert.deepStrictEqual(right, B.length ? B : ['']);
+    assert.strictEqual(res.adds, ref.adds, 'minimal adds'); assert.strictEqual(res.dels, ref.dels, 'minimal dels');
+  }
+  var big = []; for (var q = 0; q < 20000; q++) big.push('line ' + q);
+  var big2 = big.slice(); big2[10000] = 'changed'; big2.splice(15000, 0, 'inserted');
+  var rb = D.diffRows(big.join('\n'), big2.join('\n'));
+  assert.ok(rb.ok && rb.adds === 2 && rb.dels === 1, 'large file');
+  assert.strictEqual(D.diffRows('a', 'b\n'.repeat(60000)).ok, false);
+})();
+console.log('devtools diff v2 tests passed');
