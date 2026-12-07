@@ -48,6 +48,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - SQLite viewer: open a .sqlite/.db file locally, browse tables, run SQL, export CSV or the database; engine loads on first use, then works offline
 - DBML to ER diagram: own parser (Table, Ref, Enum, settings, aliases, schemas), SVG download, PostgreSQL CREATE export
 - JSON graph viewer: linked boxes per object/array, fold and unfold, search highlight, click a row for its path, SVG download; handles thousands of nodes
+- Mermaid editor: flowchart, sequence, ER, Gantt, state and class diagrams, live preview, SVG download; engine loads on first use, then works offline
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
@@ -59,3 +60,4 @@ Author: @ahmedeidmansy. MIT licence.
 ## Third-party code
 
 - sql.js 1.17.0 (MIT), in `vendor/sqljs/`, used by the SQLite viewer. Licence file included. It bundles SQLite, which is public domain.
+- Mermaid 12.4.1 (MIT), in `vendor/mermaid/`, used by the Mermaid editor. Licence and its third-party notices are included. Copyright Knut Sveidqvist and contributors.

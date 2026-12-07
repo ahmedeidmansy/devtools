@@ -1662,6 +1662,27 @@
     return out.join('\n');
   }
 
+  /* ---- Mermaid editor (engine: mermaid, MIT, loaded on demand from vendor/mermaid) ---- */
+  var MERMAID_SAMPLES = {
+    flowchart: 'flowchart LR\n  A[Start] --> B{Valid?}\n  B -- yes --> C[Save]\n  B -- no --> D[Show error]\n  C --> E[Done]\n  D --> A',
+    sequence: 'sequenceDiagram\n  participant U as User\n  participant S as Server\n  U->>S: POST /login\n  S-->>U: 200 token\n  U->>S: GET /me\n  S-->>U: profile',
+    er: 'erDiagram\n  USER ||--o{ ORDER : places\n  ORDER ||--|{ ITEM : contains\n  USER {\n    int id PK\n    string email\n  }\n  ORDER {\n    int id PK\n    int user_id FK\n  }',
+    gantt: 'gantt\n  title Release plan\n  dateFormat YYYY-MM-DD\n  section Build\n  Design :a1, 2026-01-05, 7d\n  Code   :after a1, 10d\n  section Ship\n  Test   :5d\n  Release :milestone, 0d',
+    state: 'stateDiagram-v2\n  [*] --> Idle\n  Idle --> Running : start\n  Running --> Idle : stop\n  Running --> [*] : crash',
+    class: 'classDiagram\n  class Animal {\n    +String name\n    +eat()\n  }\n  Animal <|-- Dog\n  Animal <|-- Cat'
+  };
+  var MERMAID_PROMISE = null;
+  function loadMermaid() {
+    if (MERMAID_PROMISE) return MERMAID_PROMISE;
+    MERMAID_PROMISE = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = 'vendor/mermaid/mermaid.min.js';
+      s.onload = function () { try { window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default' }); res(window.mermaid); } catch (e) { rej(e); } };
+      s.onerror = function () { MERMAID_PROMISE = null; rej(new Error('engine not available offline yet')); };
+      document.head.appendChild(s);
+    });
+    return MERMAID_PROMISE;
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -1701,7 +1722,8 @@
     { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' },
     { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' },
     { search: 'dbml er diagram database schema entity relationship dbdiagram مخطط علاقات قاعدة بيانات جداول' },
-    { search: 'json graph viewer tree visualize crack diagram nodes مخطط جيسون رسم شجرة عرض' }
+    { search: 'json graph viewer tree visualize crack diagram nodes مخطط جيسون رسم شجرة عرض' },
+    { search: 'mermaid diagram editor flowchart sequence gantt er class state live preview مخطط ميرميد محرر رسم انسيابي' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -1773,6 +1795,7 @@
       sq3: 'SQLite viewer', sq3D: 'Open a .sqlite or .db file, browse tables and run SQL. The file never leaves your device. The engine (sql.js, MIT) loads on first use, then works offline.', sq3File: 'Open database file', sq3New: 'New empty database', sq3Run: 'Run', sq3Csv: 'Download CSV', sq3Db: 'Download database', sq3Loading: 'Loading engine...', sq3Err: 'Error: ', sq3Tables: 'Tables: ', sq3None: '(none)', sq3Rows: ' rows', sq3Cut: ' (showing first 1000)', sq3Done: 'Done. Changes: ',
       db: 'DBML to ER diagram', dbD: 'Write your schema in DBML: Table, Ref, Enum. Get an ER diagram you can download as SVG, plus PostgreSQL CREATE statements. Runs on your device.', dbBtn: 'Draw diagram', dbSqlBtn: 'Make SQL', dbDl: 'Download SVG', dbErr: 'DBML error: ',
       jg: 'JSON graph viewer', jgD: 'Draws JSON as linked boxes. Click a box title to fold or unfold it, click a row to see its path. Runs on your device.', jgBtn: 'Draw graph', jgFold: 'Fold all', jgUnfold: 'Unfold all', jgDl: 'Download SVG', jgSearch: 'Find key or value', jgErr: 'Invalid JSON: ', jgPathLbl: 'Path: ',
+      mm: 'Mermaid editor', mmD: 'Write Mermaid text, see the diagram. Flowchart, sequence, ER, Gantt, state and class diagrams. Download as SVG. The engine (Mermaid, MIT) loads on first use, then works offline. Nothing is sent anywhere.', mmBtn: 'Render', mmDl: 'Download SVG', mmErr: 'Mermaid error: ', mmLoad: 'Loading engine...', mmSample: 'Sample',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
@@ -1821,6 +1844,7 @@
       sq3: 'عارض SQLite', sq3D: 'افتح ملف .sqlite أو .db، تصفّح الجداول ونفّذ استعلامات SQL. الملف لا يغادر جهازك. المحرّك (sql.js بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال.', sq3File: 'افتح ملف قاعدة بيانات', sq3New: 'قاعدة بيانات فارغة جديدة', sq3Run: 'نفّذ', sq3Csv: 'تنزيل CSV', sq3Db: 'تنزيل القاعدة', sq3Loading: 'جارٍ تحميل المحرّك...', sq3Err: 'خطأ: ', sq3Tables: 'الجداول: ', sq3None: '(لا شيء)', sq3Rows: ' صف', sq3Cut: ' (يعرض أول 1000)', sq3Done: 'تم. عدد التغييرات: ',
       db: 'DBML إلى مخطط علاقات', dbD: 'اكتب مخطط قاعدة بياناتك بلغة DBML: Table وRef وEnum. تحصل على مخطط علاقات تنزّله بصيغة SVG، مع أوامر CREATE لـ PostgreSQL. يعمل على جهازك.', dbBtn: 'ارسم المخطط', dbSqlBtn: 'ولّد SQL', dbDl: 'تنزيل SVG', dbErr: 'خطأ في DBML: ',
       jg: 'عارض JSON كرسم', jgD: 'يرسم JSON كصناديق مترابطة. اضغط عنوان الصندوق لطيّه أو فتحه، واضغط أي صف لرؤية مساره. يعمل على جهازك.', jgBtn: 'ارسم', jgFold: 'اطوِ الكل', jgUnfold: 'افتح الكل', jgDl: 'تنزيل SVG', jgSearch: 'ابحث عن مفتاح أو قيمة', jgErr: 'JSON غير صالح: ', jgPathLbl: 'المسار: ',
+      mm: 'محرر Mermaid', mmD: 'اكتب نص Mermaid وشاهد المخطط. مخططات انسيابية وتسلسلية وعلاقات وغانت وحالات وأصناف. نزّله بصيغة SVG. المحرّك (Mermaid بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال. لا يُرسل شيء لأي جهة.', mmBtn: 'ارسم', mmDl: 'تنزيل SVG', mmErr: 'خطأ في Mermaid: ', mmLoad: 'جارٍ تحميل المحرّك...', mmSample: 'مثال',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
@@ -2512,6 +2536,35 @@
     wrap.appendChild(jgView);
     wrap.appendChild(jgStatus);
 
+    var mmIn = el('textarea', { class: 'dt', 'aria-label': S.mm, dir: 'ltr', style: 'min-height:180px' });
+    mmIn.value = MERMAID_SAMPLES.flowchart;
+    var mmSel = el('select', { class: 'dt', 'aria-label': S.mmSample, style: 'max-width:11em' }, Object.keys(MERMAID_SAMPLES).map(function (k) { return el('option', { value: k, text: k }); }));
+    mmSel.addEventListener('change', function () { mmIn.value = MERMAID_SAMPLES[mmSel.value]; mmRun(); });
+    var mmView = el('div', { dir: 'ltr', style: 'overflow:auto;max-height:42em;border:1px solid #8884;border-radius:6px;display:none;background:#fff;padding:8px' });
+    var mmStatus = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var mmDl = el('button', { type: 'button', text: S.mmDl, style: 'display:none' });
+    var mmSvg = '', mmN = 0, mmTimer = null;
+    function mmRun() {
+      mmStatus.classList.remove('err'); mmStatus.textContent = S.mmLoad;
+      loadMermaid().then(function (m) {
+        var id = 'mmg' + (++mmN);
+        return m.render(id, mmIn.value).then(function (r) { mmSvg = r.svg; mmView.innerHTML = r.svg; mmView.style.display = ''; mmDl.style.display = ''; mmStatus.textContent = ''; });
+      }).catch(function (e) {
+        mmStatus.classList.add('err'); mmStatus.textContent = S.mmErr + (e && e.message ? e.message : e); mmDl.style.display = 'none';
+        var junk = document.getElementById('dmmg' + mmN); if (junk && junk.parentNode) junk.parentNode.removeChild(junk);
+      });
+    }
+    mmIn.addEventListener('input', function () { if (!mmSvg) return; clearTimeout(mmTimer); mmTimer = setTimeout(mmRun, 600); });
+    mmDl.addEventListener('click', function () {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([mmSvg], { type: 'image/svg+xml' })); a.download = 'diagram.svg'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+    wrap.appendChild(el('h2', { text: S.mm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.mmD }));
+    wrap.appendChild(mmIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [mmSel, el('button', { type: 'button', text: S.mmBtn, onclick: mmRun }), mmDl]));
+    wrap.appendChild(mmView);
+    wrap.appendChild(mmStatus);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -2575,5 +2628,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

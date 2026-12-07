@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 38, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 39, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 38);
+assert.strictEqual(D.TOOLS_META.length, 39);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 38);
+assert.strictEqual(D.TOOLS_META.length, 39);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -546,3 +546,15 @@ console.log('devtools dbml tests passed');
   var t0 = Date.now(); var lb = D.jsonGraphLayout(gb, {}); assert.strictEqual(lb.nodes.length, gb.count); assert.ok(Date.now() - t0 < 5000, 'large layout is fast');
 })();
 console.log('devtools json graph tests passed');
+
+/* Mermaid */
+(function () {
+  var fs = require('fs'), path = require('path');
+  var dir = path.join(__dirname, '..', 'vendor', 'mermaid');
+  assert.ok(/MIT License/.test(fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8')), 'mermaid licence shipped');
+  assert.ok(fs.existsSync(path.join(dir, 'THIRD_PARTY_NOTICES')) && fs.statSync(path.join(dir, 'mermaid.min.js')).size > 1000000);
+  assert.ok(/globalThis\["mermaid"\]/.test(fs.readFileSync(path.join(dir, 'mermaid.min.js'), 'utf8').slice(-400)), 'bundle exposes window.mermaid');
+  assert.deepStrictEqual(Object.keys(D.MERMAID_SAMPLES), ['flowchart', 'sequence', 'er', 'gantt', 'state', 'class']);
+  Object.keys(D.MERMAID_SAMPLES).forEach(function (k) { assert.ok(D.MERMAID_SAMPLES[k].split('\n').length >= 4); });
+})();
+console.log('devtools mermaid tests passed');
