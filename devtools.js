@@ -62,6 +62,86 @@
     return { ok: true, s: Math.floor(d.getTime() / 1000), ms: d.getTime() };
   }
 
+  function regexTest(pattern, flags, text) {
+    var fl = String(flags || '');
+    if (fl.indexOf('g') < 0) fl += 'g';
+    var re;
+    try { re = new RegExp(pattern, fl); } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+    var matches = [], m, guard = 0;
+    while ((m = re.exec(text)) !== null && matches.length < 100) {
+      matches.push({ m: m[0], i: m.index, groups: m.slice(1) });
+      if (m[0] === '') re.lastIndex++;
+      if (++guard > 10000) break;
+    }
+    var more = re.exec(text) !== null;
+    return { ok: true, count: matches.length, more: more, matches: matches };
+  }
+
+  function parseColor(s) {
+    s = String(s).trim();
+    var m, r, g, b;
+    if ((m = s.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i))) {
+      var h = m[1];
+      if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+      r = parseInt(h.slice(0,2),16); g = parseInt(h.slice(2,4),16); b = parseInt(h.slice(4,6),16);
+    } else if ((m = s.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/))) {
+      r = +m[1]; g = +m[2]; b = +m[3];
+      if (r > 255 || g > 255 || b > 255) return { ok: false, err: 'rgb channel over 255' };
+    } else if ((m = s.match(/^hsla?\(\s*(\d{1,3})\s*,\s*(\d{1,3})%?\s*,\s*(\d{1,3})%?/))) {
+      var hh = +m[1], ss = +m[2], ll = +m[3];
+      if (hh > 360 || ss > 100 || ll > 100) return { ok: false, err: 'hsl out of range' };
+      var c = hslToRgb(hh, ss, ll); r = c[0]; g = c[1]; b = c[2];
+    } else {
+      return { ok: false, err: 'unrecognised format' };
+    }
+    var hsl = rgbToHsl(r, g, b);
+    return { ok: true, hex: rgbToHex(r, g, b), rgb: r + ', ' + g + ', ' + b,
+             hsl: hsl[0] + ', ' + hsl[1] + '%, ' + hsl[2] + '%' };
+  }
+  function rgbToHex(r, g, b) {
+    function p(v) { return ('0' + Math.round(v).toString(16)).slice(-2); }
+    return '#' + p(r) + p(g) + p(b);
+  }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    var h = 0, s = 0, l = (mx + mn) / 2;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (mx === r) h = 60 * (((g - b) / d) % 6);
+      else if (mx === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+      if (h < 0) h += 360;
+    }
+    return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+  }
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100;
+    var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), mm = l - c / 2;
+    var rgb = h < 60 ? [c,x,0] : h < 120 ? [x,c,0] : h < 180 ? [0,c,x] : h < 240 ? [0,x,c] : h < 300 ? [x,0,c] : [c,0,x];
+    return [Math.round((rgb[0]+mm)*255), Math.round((rgb[1]+mm)*255), Math.round((rgb[2]+mm)*255)];
+  }
+
+  function lineDiff(a, b) {
+    var A = String(a).split('\n'), B = String(b).split('\n');
+    if (A.length > 500 || B.length > 500) return { ok: false, err: 'too many lines (max 500 each)' };
+    var n = A.length, m2 = B.length, dp = [];
+    for (var i = 0; i <= n; i++) { dp[i] = new Array(m2 + 1).fill(0); }
+    for (i = n - 1; i >= 0; i--) for (var j = m2 - 1; j >= 0; j--)
+      dp[i][j] = A[i] === B[j] ? dp[i+1][j+1] + 1 : Math.max(dp[i+1][j], dp[i][j+1]);
+    var ops = []; i = 0; j = 0;
+    while (i < n && j < m2) {
+      if (A[i] === B[j]) { ops.push({ t: 'same', line: A[i] }); i++; j++; }
+      else if (dp[i+1][j] >= dp[i][j+1]) { ops.push({ t: 'del', line: A[i] }); i++; }
+      else { ops.push({ t: 'add', line: B[j] }); j++; }
+    }
+    while (i < n) { ops.push({ t: 'del', line: A[i] }); i++; }
+    while (j < m2) { ops.push({ t: 'add', line: B[j] }); j++; }
+    var adds = 0, dels = 0;
+    ops.forEach(function (o) { if (o.t === 'add') adds++; if (o.t === 'del') dels++; });
+    return { ok: true, ops: ops, adds: adds, dels: dels };
+  }
+
   var STR = {
     en: {
       title: 'Developer tools', intro: 'Small utilities for everyday programming. Everything runs on your device; nothing is sent anywhere.',
@@ -73,7 +153,11 @@
       fmt: 'Format', min: 'Minify', validate: 'Validate', enc: 'Encode', dec: 'Decode', gen: 'Generate',
       toDate: 'To date', toTs: 'To timestamp', phText: 'Type or paste here', phTs: 'e.g. 1700000000', phDate: 'e.g. 2023-11-14T22:13:20Z',
       errJSON: 'Invalid JSON: ', errB64: 'Not valid Base64: ', errURL: 'Could not decode: ', errTs: 'Not a timestamp: ', errDate: 'Not a date: ',
-      msNote: 'read as milliseconds', secNote: 'read as seconds'
+      msNote: 'read as milliseconds', secNote: 'read as seconds',
+      re: 'Regex tester', reD: 'Test a JavaScript regular expression against text. Up to 100 matches shown.', rePh: 'pattern, e.g. (\\d+)-(\\d+)', reFlags: 'flags (gim)', test: 'Test', reErr: 'Bad pattern: ', reNone: 'No matches.', reMore: 'first 100 shown',
+      col: 'Colour converter', colD: 'Accepts #rgb, #rrggbb, rgb(r,g,b) or hsl(h,s%,l%); shows hex, RGB and HSL.', colPh: 'e.g. #0b5c7a or rgb(11,92,122)', conv: 'Convert', colErr: 'Unrecognised colour: ',
+      dif: 'Line diff', difD: 'Compare two texts line by line. Lines only in the first text are red (-), only in the second green (+).', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
+      added: 'added', removed: 'removed'
     },
     ar: {
       title: 'أدوات المطوّر', intro: 'أدوات صغيرة للبرمجة اليومية. كل شيء يعمل على جهازك ولا يُرسل أي شيء.',
@@ -85,7 +169,11 @@
       fmt: 'تنسيق', min: 'ضغط', validate: 'تحقق', enc: 'ترميز', dec: 'فكّ الترميز', gen: 'توليد',
       toDate: 'إلى تاريخ', toTs: 'إلى طابع زمني', phText: 'اكتب أو ألصق هنا', phTs: 'مثال: 1700000000', phDate: 'مثال: 2023-11-14T22:13:20Z',
       errJSON: 'JSON غير صالح: ', errB64: 'ليس بيس64 صالحًا: ', errURL: 'تعذّر الفك: ', errTs: 'ليس طابعًا زمنيًا: ', errDate: 'ليس تاريخًا: ',
-      msNote: 'قُرئ كمللي ثانية', secNote: 'قُرئ كثوانٍ'
+      msNote: 'قُرئ كمللي ثانية', secNote: 'قُرئ كثوانٍ',
+      re: 'مختبر التعابير النمطية', reD: 'جرّب تعبيرًا نمطيًا بجافاسكربت على نص. تُعرض حتى 100 مطابقة.', rePh: 'النمط، مثل (\\d+)-(\\d+)', reFlags: 'الأعلام (gim)', test: 'اختبر', reErr: 'نمط غير صالح: ', reNone: 'لا مطابقات.', reMore: 'تُعرض أول 100',
+      col: 'محوّل الألوان', colD: 'يقبل #rgb أو #rrggbb أو rgb(r,g,b) أو hsl(h,s%,l%) ويعرض hex وRGB وHSL.', colPh: 'مثال: #0b5c7a أو rgb(11,92,122)', conv: 'حوّل', colErr: 'لون غير معروف: ',
+      dif: 'مقارنة الأسطر', difD: 'قارن نصّين سطرًا بسطر. الأسطر الموجودة في النص الأول فقط حمراء (-) وفي الثاني فقط خضراء (+).', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
+      added: 'مضافة', removed: 'محذوفة'
     }
   };
 
@@ -106,6 +194,7 @@
 
   function page(langCode) {
     var S = STR[langCode === 'ar' ? 'ar' : 'en'];
+    function lang2() { return langCode === 'ar' ? 'ar' : 'en'; }
     var wrap = el('div', {}, [el('h1', { text: S.title }), el('p', { class: 'muted', text: S.intro })]);
 
     var jIn = el('textarea', { class: 'dt', placeholder: S.phText, 'aria-label': S.json });
@@ -177,9 +266,64 @@
     ]));
     wrap.appendChild(dOut);
 
+    var reIn = el('input', { class: 'dt', type: 'text', placeholder: S.rePh, 'aria-label': S.re, dir: 'ltr' });
+    var reFl = el('input', { class: 'dt', type: 'text', placeholder: S.reFlags, 'aria-label': S.reFlags, dir: 'ltr' });
+    var reTx = el('textarea', { class: 'dt', placeholder: S.phText, 'aria-label': S.re });
+    var reOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.re }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.reD }));
+    wrap.appendChild(reIn); wrap.appendChild(reFl); wrap.appendChild(reTx);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = regexTest(reIn.value, reFl.value, reTx.value);
+        if (!r.ok) { reOut.classList.add('err'); reOut.textContent = S.reErr + r.err; return; }
+        reOut.classList.remove('err');
+        if (!r.count) { reOut.textContent = S.reNone; return; }
+        reOut.textContent = r.count + (r.more ? '+ (' + S.reMore + ')' : '') + (lang2() === 'ar' ? S.reMatches : ' match' + (r.count === 1 ? '' : 'es')) + ':\n' +
+          r.matches.map(function (x) { return '[' + x.i + '] ' + JSON.stringify(x.m) + (x.groups.length ? '  groups: ' + x.groups.map(function (g) { return JSON.stringify(g); }).join(', ') : ''); }).join('\n');
+      }, text: S.test })
+    ]));
+    wrap.appendChild(reOut);
+
+    var cIn = el('input', { class: 'dt', type: 'text', placeholder: S.colPh, 'aria-label': S.col, dir: 'ltr' });
+    var cOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.col }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.colD }));
+    wrap.appendChild(cIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = parseColor(cIn.value);
+        if (!r.ok) { cOut.classList.add('err'); cOut.textContent = S.colErr + r.err; return; }
+        cOut.classList.remove('err');
+        cOut.textContent = 'hex ' + r.hex + '\nrgb(' + r.rgb + ')\nhsl(' + r.hsl + ')';
+      }, text: S.conv })
+    ]));
+    wrap.appendChild(cOut);
+
+    var dA = el('textarea', { class: 'dt', placeholder: S.difA, 'aria-label': S.difA });
+    var dB = el('textarea', { class: 'dt', placeholder: S.difB, 'aria-label': S.difB });
+    var dfOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.dif }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.difD }));
+    wrap.appendChild(dA); wrap.appendChild(dB);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = lineDiff(dA.value, dB.value);
+        if (!r.ok) { dfOut.classList.add('err'); dfOut.textContent = S.difErr + r.err; return; }
+        dfOut.classList.remove('err');
+        dfOut.innerHTML = '';
+        dfOut.appendChild(el('div', { text: '+ ' + r.adds + ' ' + S.added + '  /  - ' + r.dels + ' ' + S.removed }));
+        r.ops.forEach(function (o) {
+          dfOut.appendChild(el('div', { class: o.t === 'add' ? 'diffadd' : o.t === 'del' ? 'diffdel' : '',
+            text: (o.t === 'add' ? '+ ' : o.t === 'del' ? '- ' : '  ') + o.line }));
+        });
+      }, text: S.compare })
+    ]));
+    wrap.appendChild(dfOut);
+
     return wrap;
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, page: page };
 });

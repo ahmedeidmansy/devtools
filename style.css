@@ -42,3 +42,5 @@ input.dt{min-height:0}
 .dtout.err{border-color:#c0392b;color:#c0392b}
 .dtrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .dtrow button{padding:8px 14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:8px;font-size:15px;cursor:pointer}
+.diffadd{color:#0a7d2c}
+.diffdel{color:#c0392b}

@@ -43,3 +43,55 @@ assert.strictEqual(D.dateToTs('2023-11-14T22:13:20Z').ms, 1700000000000);
 assert.strictEqual(D.dateToTs('not a date').ok, false);
 
 console.log('devtools tests passed');
+
+// Regex tester
+let rr = D.regexTest('\\d+', '', 'a1b22c333');
+assert.strictEqual(rr.ok, true);
+assert.strictEqual(rr.count, 3);
+assert.deepStrictEqual(rr.matches.map(x => x.m), ['1', '22', '333']);
+assert.deepStrictEqual(rr.matches.map(x => x.i), [1, 3, 6]);
+rr = D.regexTest('(\\d+)-(\\d+)', 'g', '12-34');
+assert.deepStrictEqual(rr.matches[0].groups, ['12', '34']);
+assert.strictEqual(D.regexTest('(?', '', 'x').ok, false);
+rr = D.regexTest('a*', 'g', 'bbb'); // zero-width matches must not loop
+assert.strictEqual(rr.ok, true);
+
+// Colour converter
+let cc = D.parseColor('#ff0000');
+assert.strictEqual(cc.ok, true);
+assert.strictEqual(cc.hex, '#ff0000');
+assert.strictEqual(cc.rgb, '255, 0, 0');
+assert.strictEqual(cc.hsl, '0, 100%, 50%');
+assert.strictEqual(D.parseColor('0b5c7a').hex, '#0b5c7a');
+assert.strictEqual(D.parseColor('#abc').hex, '#aabbcc');
+cc = D.parseColor('rgb(11, 92, 122)');
+assert.strictEqual(cc.hex, '#0b5c7a');
+assert.strictEqual(D.parseColor('hsl(120, 100%, 25%)').hex, '#008000');
+assert.strictEqual(D.parseColor('rgb(300,0,0)').ok, false);
+assert.strictEqual(D.parseColor('hsl(120, 120%, 50%)').ok, false);
+assert.strictEqual(D.parseColor('banana').ok, false);
+// round trip hex -> hsl -> hex stays within 1 unit per channel (integer hsl rounding)
+let h = D.parseColor('#0b5c7a').hsl;
+let rt = D.parseColor('hsl(' + h + ')');
+assert.ok(rt.ok);
+const orig = [11, 92, 122];
+rt.rgb.split(', ').forEach((v, i) => assert.ok(Math.abs(+v - orig[i]) <= 1, v + ' vs ' + orig[i]));
+// hsl<->rgb primitives
+assert.deepStrictEqual(D.hslToRgb(0, 100, 50), [255, 0, 0]);
+assert.deepStrictEqual(D.rgbToHsl(255, 255, 255), [0, 0, 100]);
+assert.deepStrictEqual(D.rgbToHsl(0, 0, 0), [0, 0, 0]);
+
+// Line diff
+let dd = D.lineDiff('one\ntwo\nthree', 'one\nTWO\nthree');
+assert.strictEqual(dd.ok, true);
+assert.strictEqual(dd.adds, 1);
+assert.strictEqual(dd.dels, 1);
+assert.deepStrictEqual(dd.ops.map(o => o.t), ['same', 'del', 'add', 'same']);
+dd = D.lineDiff('a\nb', 'a\nb');
+assert.strictEqual(dd.adds + dd.dels, 0);
+dd = D.lineDiff('', 'new');
+assert.strictEqual(dd.adds, 1);
+assert.strictEqual(dd.dels, 1); // '' is one empty line removed
+assert.strictEqual(D.lineDiff(new Array(600).join('x\n'), 'a').ok, false);
+
+console.log('devtools extended tests passed');

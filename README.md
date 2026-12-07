@@ -10,6 +10,9 @@ Live: https://ahmedeidmansy.github.io/devtools/
 - URL encode/decode
 - UUID v4 generator
 - Unix timestamp converter (seconds and milliseconds, both directions)
+- Regex tester (JavaScript syntax, match positions and groups)
+- Colour converter (hex / RGB / HSL)
+- Line diff (LCS-based, max 500 lines per side)
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
