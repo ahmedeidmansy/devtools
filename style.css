@@ -56,3 +56,6 @@ select.dtsel{padding:8px 10px;font:14px system-ui,sans-serif;border:1px solid va
 button.dtcopy{margin:-10px 0 18px;padding:4px 10px;font:12px system-ui,sans-serif;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
 button.dtpin{margin-inline-start:10px;padding:2px 8px;font:12px system-ui,sans-serif;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer;vertical-align:middle}
 button.dtpin[aria-pressed=true]{border-color:#d4a017}
+table.dtq { border-collapse: collapse; font-size: .9em; }
+table.dtq th, table.dtq td { border: 1px solid #8884; padding: .25em .5em; text-align: start; white-space: pre; }
+table.dtq th { position: sticky; top: 0; background: Canvas; }

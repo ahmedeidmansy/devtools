@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 35, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 36, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 35);
+assert.strictEqual(D.TOOLS_META.length, 36);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 35);
+assert.strictEqual(D.TOOLS_META.length, 36);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -430,3 +430,26 @@ assert.ok(dts.every(function (x) { return x >= '2024-02-01' && x <= '2024-02-03'
 var fl = D.mockGenerate('f:float(1,2,3)', 20, 'json', 9).rows;
 assert.ok(fl.every(function (r) { return r.f >= 1 && r.f <= 2; }));
 console.log('devtools qr+mock tests passed');
+
+/* SQLite viewer */
+assert.strictEqual(D.sqlResultCSV(['a', 'b'], [[1, 'x,y'], [null, 'q"r']]), 'a,b\n1,"x,y"\n,"q""r"\n');
+assert.strictEqual(D.sqlResultCSV(['k'], [[new Uint8Array(3)]]), 'k\n[blob 3 bytes]\n');
+(function () {
+  var fs = require('fs'), path = require('path'), vm = require('vm');
+  var dir = path.join(__dirname, '..', 'vendor', 'sqljs');
+  assert.ok(fs.existsSync(path.join(dir, 'LICENSE')) && /MIT/.test(fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8')), 'engine licence shipped');
+  var mod = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(dir, 'sql-wasm.js'), 'utf8'), { module: mod, exports: mod.exports, require: require, process: process, __dirname: dir, __filename: path.join(dir, 'sql-wasm.js'), console: console, WebAssembly: WebAssembly, setTimeout: setTimeout, TextDecoder: TextDecoder, TextEncoder: TextEncoder, Buffer: Buffer, URL: URL }, { filename: 'sql-wasm.js' });
+  var init = mod.exports.initSqlJs || mod.exports;
+  init({ locateFile: function (f) { return path.join(dir, f); } }).then(function (SQL) {
+    var db = new SQL.Database();
+    db.run("CREATE TABLE t(id INTEGER, name TEXT); INSERT INTO t VALUES (1,'a'),(2,'b,c');");
+    var r = db.exec('SELECT * FROM t ORDER BY id')[0];
+    assert.strictEqual(D.sqlResultCSV(r.columns, r.values), 'id,name\n1,a\n2,"b,c"\n');
+    var db2 = new SQL.Database(db.export());
+    assert.strictEqual(db2.exec('SELECT count(*) FROM t')[0].values[0][0], 2, 'export then reopen');
+    assert.throws(function () { db2.exec('SELEKT 1'); });
+    console.log('devtools sqlite engine tests passed');
+  }).catch(function (e) { console.error(e); process.exit(1); });
+})();
+console.log('devtools sqlite helper tests passed');

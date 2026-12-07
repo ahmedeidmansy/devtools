@@ -1240,6 +1240,23 @@
     return { ok: false, err: 'Format must be json, csv or sql' };
   }
 
+  /* ---- SQLite viewer helpers (engine: sql.js, MIT, loaded on demand from vendor/sqljs) ---- */
+  function sqlResultCSV(columns, rows) {
+    function cell(v) { var s = v == null ? '' : (v instanceof Uint8Array ? '[blob ' + v.length + ' bytes]' : String(v)); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+    return [columns.map(cell).join(',')].concat(rows.map(function (r) { return r.map(cell).join(','); })).join('\n') + '\n';
+  }
+  var SQLJS_PROMISE = null;
+  function loadSqlJs() {
+    if (SQLJS_PROMISE) return SQLJS_PROMISE;
+    SQLJS_PROMISE = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = 'vendor/sqljs/sql-wasm.js';
+      s.onload = function () { window.initSqlJs({ locateFile: function (f) { return 'vendor/sqljs/' + f; } }).then(res, rej); };
+      s.onerror = function () { SQLJS_PROMISE = null; rej(new Error('engine not available offline yet')); };
+      document.head.appendChild(s);
+    });
+    return SQLJS_PROMISE;
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -1276,7 +1293,8 @@
     { search: 'time zone timezone compare convert world clock meeting منطقة زمنية توقيت مقارنة تحويل' },
     { search: 'json to typescript interface types generate ts تحويل جيسون تايب سكريبت واجهات' },
     { search: 'qr code generator svg barcode رمز كيو آر باركود توليد' },
-    { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' }
+    { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' },
+    { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -1345,6 +1363,7 @@
       tz: 'Time zone compare', tzD: 'Convert one local time to several zones, with daylight saving applied. Zones are IANA names such as Europe/London, one per line.', tzTime: 'Local time (YYYY-MM-DD HH:MM)', tzFrom: 'From zone, e.g. Europe/London', tzTo: 'To zones, one per line', tzBtn: 'Convert', tzErr: 'Could not convert: ',
       ts: 'JSON to TypeScript', tsD: 'Generates interfaces from a JSON sample. Arrays of objects are merged, missing keys become optional.', tsPh: 'paste a JSON sample', tsRoot: 'Root type name', tsBtn: 'Generate', tsErr: 'Could not generate: ',
       qr: 'QR code generator', qrD: 'Made in your browser. Download as SVG. Nothing is sent anywhere.', qrPh: 'text or link to encode', qrBtn: 'Make QR code', qrErr: 'Could not make QR code: ', qrDl: 'Download SVG', qrInfo: 'Version {v}, {n}x{n} modules, mask {m}',
+      sq3: 'SQLite viewer', sq3D: 'Open a .sqlite or .db file, browse tables and run SQL. The file never leaves your device. The engine (sql.js, MIT) loads on first use, then works offline.', sq3File: 'Open database file', sq3New: 'New empty database', sq3Run: 'Run', sq3Csv: 'Download CSV', sq3Db: 'Download database', sq3Loading: 'Loading engine...', sq3Err: 'Error: ', sq3Tables: 'Tables: ', sq3None: '(none)', sq3Rows: ' rows', sq3Cut: ' (showing first 1000)', sq3Done: 'Done. Changes: ',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
@@ -1390,6 +1409,7 @@
       tz: 'مقارنة المناطق الزمنية', tzD: 'حوّل وقتًا محليًا إلى عدة مناطق مع احتساب التوقيت الصيفي. المناطق بأسماء IANA مثل Europe/London، واحدة في كل سطر.', tzTime: 'الوقت المحلي (YYYY-MM-DD HH:MM)', tzFrom: 'من منطقة، مثل Europe/London', tzTo: 'إلى مناطق، واحدة في كل سطر', tzBtn: 'حوّل', tzErr: 'تعذّر التحويل: ',
       ts: 'JSON إلى TypeScript', tsD: 'يولّد واجهات من عينة JSON. تُدمج مصفوفات الكائنات، والمفاتيح الناقصة تصير اختيارية.', tsPh: 'الصق عينة JSON', tsRoot: 'اسم النوع الجذري', tsBtn: 'ولّد', tsErr: 'تعذّر التوليد: ',
       qr: 'مولّد رمز QR', qrD: 'يُنشأ داخل متصفحك. نزّله بصيغة SVG. لا يُرسل شيء لأي جهة.', qrPh: 'النص أو الرابط المراد ترميزه', qrBtn: 'أنشئ الرمز', qrErr: 'تعذّر إنشاء الرمز: ', qrDl: 'تنزيل SVG', qrInfo: 'الإصدار {v}، {n}×{n} وحدة، القناع {m}',
+      sq3: 'عارض SQLite', sq3D: 'افتح ملف .sqlite أو .db، تصفّح الجداول ونفّذ استعلامات SQL. الملف لا يغادر جهازك. المحرّك (sql.js بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال.', sq3File: 'افتح ملف قاعدة بيانات', sq3New: 'قاعدة بيانات فارغة جديدة', sq3Run: 'نفّذ', sq3Csv: 'تنزيل CSV', sq3Db: 'تنزيل القاعدة', sq3Loading: 'جارٍ تحميل المحرّك...', sq3Err: 'خطأ: ', sq3Tables: 'الجداول: ', sq3None: '(لا شيء)', sq3Rows: ' صف', sq3Cut: ' (يعرض أول 1000)', sq3Done: 'تم. عدد التغييرات: ',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
@@ -1939,6 +1959,59 @@
     });
     wrap.appendChild(mkOut);
 
+    var sqDb = null, sqLast = null;
+    var sqFile = el('input', { type: 'file', accept: '.sqlite,.sqlite3,.db,.db3,application/vnd.sqlite3,application/octet-stream', 'aria-label': S.sq3File });
+    var sqNew = el('button', { type: 'button', text: S.sq3New });
+    var sqInfo = el('div', { class: 'muted', dir: 'ltr' });
+    var sqQuery = el('textarea', { class: 'dt', dir: 'ltr', 'aria-label': 'SQL' });
+    sqQuery.value = "SELECT name, type FROM sqlite_master;";
+    var sqRes = el('div', { 'aria-live': 'polite', dir: 'ltr', style: 'overflow:auto;max-height:24em' });
+    var sqCsv = el('button', { type: 'button', text: S.sq3Csv, style: 'display:none' });
+    var sqDlDb = el('button', { type: 'button', text: S.sq3Db, style: 'display:none' });
+    function sqError(e) { sqRes.textContent = S.sq3Err + (e && e.message ? e.message : e); sqRes.className = 'dtout err'; }
+    function sqRefresh() {
+      var r = sqDb.exec("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name");
+      var names = r.length ? r[0].values.map(function (v) { return v[0]; }) : [];
+      sqInfo.textContent = S.sq3Tables + (names.length ? names.join(', ') : S.sq3None);
+      sqDlDb.style.display = '';
+    }
+    function sqOpen(bytes) {
+      sqInfo.textContent = S.sq3Loading;
+      loadSqlJs().then(function (SQL) { if (sqDb) sqDb.close(); sqDb = bytes ? new SQL.Database(bytes) : new SQL.Database(); sqRefresh(); sqRes.textContent = ''; sqRes.className = ''; }, function (e) { sqInfo.textContent = ''; sqError(e); });
+    }
+    sqFile.addEventListener('change', function () {
+      var f = sqFile.files && sqFile.files[0]; if (!f) return;
+      var fr = new FileReader(); fr.onload = function () { try { sqOpen(new Uint8Array(fr.result)); } catch (e) { sqError(e); } }; fr.readAsArrayBuffer(f);
+    });
+    sqNew.addEventListener('click', function () { sqOpen(null); });
+    function sqRun() {
+      if (!sqDb) { sqOpen(null); setTimeout(function () { if (sqDb) sqRun(); }, 600); return; }
+      sqRes.className = ''; sqRes.textContent = ''; sqCsv.style.display = 'none'; sqLast = null;
+      try {
+        var out = sqDb.exec(sqQuery.value);
+        if (!out.length) { sqRes.textContent = S.sq3Done + sqDb.getRowsModified(); sqRefresh(); return; }
+        var r = out[out.length - 1], tbl = el('table', { class: 'dtq' }), hd = el('tr');
+        r.columns.forEach(function (c) { hd.appendChild(el('th', { text: c })); }); tbl.appendChild(hd);
+        r.values.slice(0, 1000).forEach(function (row) { var tr = el('tr'); row.forEach(function (v) { tr.appendChild(el('td', { text: v == null ? 'NULL' : (v instanceof Uint8Array ? '[blob ' + v.length + ']' : String(v)) })); }); tbl.appendChild(tr); });
+        sqRes.appendChild(tbl);
+        sqRes.appendChild(el('div', { class: 'muted', text: r.values.length + S.sq3Rows + (r.values.length > 1000 ? S.sq3Cut : '') }));
+        sqLast = r; sqCsv.style.display = ''; sqRefresh();
+      } catch (e) { sqError(e); }
+    }
+    sqCsv.addEventListener('click', function () {
+      if (!sqLast) return; var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([sqlResultCSV(sqLast.columns, sqLast.values)], { type: 'text/csv' })); a.download = 'result.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+    sqDlDb.addEventListener('click', function () {
+      if (!sqDb) return; var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([sqDb.export()], { type: 'application/octet-stream' })); a.download = 'database.sqlite'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+    wrap.appendChild(el('h2', { text: S.sq3 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.sq3D }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [sqFile, sqNew]));
+    wrap.appendChild(sqInfo);
+    wrap.appendChild(sqQuery);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.sq3Run, onclick: sqRun }), sqCsv, sqDlDb]));
+    wrap.appendChild(sqRes);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -2002,5 +2075,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });
