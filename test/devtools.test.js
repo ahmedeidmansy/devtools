@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 20, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 21, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -277,3 +277,16 @@ assert.strictEqual(D.slugify('  --weird__  spaces-- ').out, 'weird-spaces');
 assert.strictEqual(D.slugify('!!!').ok, false);
 
 console.log('devtools tier-1 tests passed');
+
+/* --- AI regex explainer (pure-logic parts; the model itself runs only in a browser worker) --- */
+assert.strictEqual(D.hasWebGPU(), false); // node has no navigator.gpu: fallback branch
+pr = D.buildRegexExplainPrompt('^(\\w+)-(\\d+)$', 'g', 'en');
+assert.ok(pr.user.indexOf('^(\\w+)-(\\d+)$') >= 0 && pr.user.indexOf('flags: g') >= 0);
+assert.ok(/one-sentence summary/.test(pr.system));
+var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
+assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
+assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
+assert.strictEqual(D.TOOLS_META.length, 21);
+var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
+assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
+console.log('devtools ai-explainer tests passed');

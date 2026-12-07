@@ -450,6 +450,18 @@
     if (!q) return true;
     return normalizeSearch(index).indexOf(q) >= 0;
   }
+  function hasWebGPU() { return typeof navigator !== 'undefined' && !!navigator.gpu; }
+  function buildRegexExplainPrompt(pattern, flags, lang) {
+    var f = String(flags || '').trim();
+    var sysEn = 'You explain JavaScript regular expressions to programmers. Be concise and accurate. '
+      + 'First a one-sentence summary, then a short bullet list explaining each token or group, '
+      + 'then one example input that matches and one that does not. Plain text only, no markdown headers.';
+    var sysAr = 'أنت تشرح التعابير النمطية للمبرمجين. كن مختصرًا ودقيقًا: جملة تلخص النمط، ثم نقاط تشرح كل رمز أو مجموعة، ثم مثال يطابق ومثال لا يطابق. نص عادٍ فقط بلا تنسيق.';
+    var user = (lang === 'ar' ? 'اشرح هذا التعبير النمطي بالعربية: ' : 'Explain this regular expression: ')
+      + pattern + (f ? (lang === 'ar' ? ' مع الأعلام: ' : ' with flags: ') + f : '');
+    return { system: lang === 'ar' ? sysAr : sysEn, user: user };
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -471,8 +483,32 @@
     { search: 'lorem ipsum placeholder text نص تجريبي لوريم' },
     { search: 'word counter string length text statistics عداد كلمات إحصائيات نص طول' },
     { search: 'json escape unescape string تهريب سلسلة جيسون فك' },
-    { search: 'slug url friendly slugify سلاج رابط صديق' }
+    { search: 'slug url friendly slugify سلاج رابط صديق' },
+    { search: 'ai regex explainer artificial intelligence llm webgpu model ذكاء اصطناعي شارح ريجكس نموذج لاما' }
   ];
+
+  /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
+  var AI_EXPLAIN = (function () {
+    var worker = null, cbs = null;
+    function ask(prompt, handlers) {
+      cbs = handlers;
+      if (!worker) {
+        worker = new Worker('ai-worker.js', { type: 'module' });
+        worker.onmessage = function (e) {
+          var m = e.data || {};
+          if (!cbs) return;
+          if (m.type === 'progress' && cbs.progress) cbs.progress(Math.round((m.progress || 0) * 100));
+          else if (m.type === 'ready' && cbs.progress) cbs.progress(100);
+          else if (m.type === 'token' && cbs.token) cbs.token(m.text);
+          else if (m.type === 'done' && cbs.done) cbs.done();
+          else if (m.type === 'error' && cbs.error) cbs.error(m.message || '?');
+        };
+        worker.onerror = function (ev) { if (cbs && cbs.error) cbs.error(ev.message || 'worker failed'); };
+      }
+      worker.postMessage({ type: 'explain', system: prompt.system, user: prompt.user });
+    }
+    return { ask: ask };
+  })();
 
   var STR = {
     en: {
@@ -502,6 +538,8 @@
       tstat: 'Word counter and text statistics', tstatD: 'Characters, characters without spaces, words, lines, sentences and UTF-8 bytes, counted live.', tstatPh: 'paste or type text', tstatErr: '',
       jesc: 'JSON string escape / unescape', jescD: 'Escape a string for embedding in JSON, or unescape a JSON string body (without the surrounding quotes).', jescPh: 'string body', jescBtn: 'Escape', junesBtn: 'Unescape', jescErr: 'Bad escape: ',
       slug: 'Slug generator', slugD: 'URL-friendly slugs: Latin diacritics stripped, Arabic letters kept, everything else becomes dashes.', slugPh: 'e.g. Hello World! 2026', slugBtn: 'Generate', slugErr: 'Could not slugify: ',
+      ai: 'AI regex explainer (experimental)', aiD: 'Explains a regular expression in plain language with a small open model (Llama 3.2, 1B) running entirely in your browser over WebGPU. The model downloads once (about 880 MB) and is cached on your device; nothing is sent anywhere.', aiPh: 'pattern, e.g. ^(\\w+)@(\\w+)$', aiFlags: 'flags (gim)', aiBtn: 'Explain',
+      aiNoGpu: 'This tool needs a browser with WebGPU (current Chrome, Edge, Firefox or Safari on a device with GPU access). Everything else on this page works without it.', aiLoading: 'Preparing the model: ', aiFirst: 'First use downloads about 880 MB and can take several minutes.', aiNote: 'AI output can be wrong; treat it as a hint, not documentation.', aiErr: 'AI explanation failed: ',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
     ar: {
@@ -531,6 +569,8 @@
       tstat: 'عداد الكلمات وإحصائيات النص', tstatD: 'أحرف، أحرف بلا فراغات، كلمات، أسطر، جمل، وبايتات UTF-8، تُحسب مباشرة.', tstatPh: 'ألصق أو اكتب نصًا', tstatErr: '',
       jesc: 'تهريب سلاسل JSON وفكّه', jescD: 'هرّب سلسلة لتضمينها في JSON، أو فكّ جسم سلسلة JSON (دون علامتي الاقتباس).', jescPh: 'جسم السلسلة', jescBtn: 'تهريب', junesBtn: 'فك', jescErr: 'تهريب غير صالح: ',
       slug: 'مولّد السلاج', slugD: 'روابط صديقة: تُزال علامات الحروف اللاتينية وتُبقى الحروف العربية، والباقي يصير شرطات.', slugPh: 'مثال: Hello World! 2026', slugBtn: 'ولّد', slugErr: 'تعذّر التوليد: ',
+      ai: 'شارح الريجكس بالذكاء الاصطناعي (تجريبي)', aiD: 'يشرح التعبير النمطي بلغة بسيطة عبر نموذج مفتوح صغير (Llama 3.2، 1B) يعمل بالكامل داخل متصفحك بتقنية WebGPU. يُنزَّل النموذج مرة واحدة (نحو 880 ميغابايت) ويُخزَّن على جهازك، ولا يُرسَل أي شيء إلى أي مكان.', aiPh: 'النمط، مثل ^(\\w+)@(\\w+)$', aiFlags: 'الأعلام (gim)', aiBtn: 'اشرح',
+      aiNoGpu: 'تحتاج هذه الأداة إلى متصفح يدعم WebGPU (كروم أو إيدج أو فايرفوكس أو سفاري حديث على جهاز فيه معالج رسومات). كل ما عداه في هذه الصفحة يعمل دونها.', aiLoading: 'جارٍ تجهيز النموذج: ', aiFirst: 'أول استخدام ينزّل نحو 880 ميغابايت وقد يستغرق دقائق.', aiNote: 'قد يخطئ الذكاء الاصطناعي؛ اعتبر الناتج تلميحًا لا مرجعًا.', aiErr: 'فشل الشرح: ',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
   };
@@ -851,6 +891,38 @@
     ]));
     wrap.appendChild(slOut);
 
+    var aiIn = el('input', { class: 'dt', type: 'text', placeholder: S.aiPh, 'aria-label': S.ai, dir: 'ltr' });
+    var aiFl = el('input', { class: 'dt', type: 'text', placeholder: S.aiFlags, 'aria-label': S.aiFlags, dir: 'ltr', style: 'max-width:8em' });
+    var aiOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.ai }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.aiD }));
+    if (!hasWebGPU()) {
+      wrap.appendChild(el('p', { class: 'muted', text: S.aiNoGpu }));
+    } else {
+      var aiBtn = null;
+      var aiBusy = false;
+      var runAi = function () {
+        var pattern = aiIn.value.trim();
+        if (!pattern || aiBusy) return;
+        aiBusy = true; if (aiBtn) aiBtn.disabled = true;
+        aiOut.textContent = S.aiLoading + '0% (' + S.aiFirst + ')';
+        var pr = buildRegexExplainPrompt(pattern, aiFl.value, langCode === 'ar' ? 'ar' : 'en');
+        AI_EXPLAIN.ask(pr, {
+          progress: function (pct) { aiOut.textContent = S.aiLoading + pct + '% (' + S.aiFirst + ')'; },
+          token: function (txt) {
+            if (aiOut.dataset.streaming !== '1') { aiOut.textContent = ''; aiOut.dataset.streaming = '1'; }
+            aiOut.textContent += txt;
+          },
+          done: function () { aiBusy = false; if (aiBtn) aiBtn.disabled = false; aiOut.textContent += '\n\n' + S.aiNote; },
+          error: function (msg) { aiBusy = false; if (aiBtn) aiBtn.disabled = false; aiOut.textContent = S.aiErr + msg; }
+        });
+      };
+      aiBtn = el('button', { onclick: runAi, text: S.aiBtn });
+      wrap.appendChild(aiIn);
+      wrap.appendChild(el('div', { class: 'dtrow' }, [aiFl, aiBtn]));
+      wrap.appendChild(aiOut);
+    }
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -888,5 +960,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, page: page };
 });

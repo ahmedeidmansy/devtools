@@ -1,5 +1,5 @@
-const CACHE = 'devtools-v5';
-const FILES = ['./', 'index.html', 'style.css', 'devtools.js', 'boot.js'];
+const CACHE = 'devtools-v6';
+const FILES = ['./', 'index.html', 'style.css', 'devtools.js', 'boot.js', 'ai-worker.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -27,6 +27,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Text statistics: characters, words, lines, sentences, Arabic text support
 - JSON escape / unescape: ready-to-paste string literals
 - Slug generator: Latin diacritics stripped, Arabic letters preserved
+- AI regex explainer (experimental): a small open model (Llama 3.2 1B via WebLLM/WebGPU) runs entirely in the browser, downloads once (~880 MB) and is cached; needs a WebGPU browser, degrades to a clear notice otherwise
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
