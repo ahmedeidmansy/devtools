@@ -42,6 +42,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Safe-to-paste redactor: regex plus entropy detection of API keys, tokens, JWTs, private keys, URL passwords, emails, IPs and internal hostnames; stable placeholders ([KEY_1], [HOST_2]) and restore of the AI reply; fully offline, heuristic (can miss things)
 - Agent cost simulator (math only): growing context, cache modes (short and long TTL), cache breaks, idle gaps and huge tool outputs, with the turns where one event doubles the bill; dated, editable price table copied from the vendor pricing pages
 - Routing savings calculator: cheap model for easy requests, strong model for hard ones, escalation rate and break-even; arithmetic only, no proxy
+- MCP tool lockfile: paste a tools/list, canonicalise and SHA-256 each tool (name, description, input schema), export a sorted lockfile, diff a later paste against it as a pull-request-ready report, and flag hidden Unicode, instruction-like phrasing and URLs (heuristic, cannot reach stdio servers)
 - Date difference: calendar-aware years/months/days, total days, weeks, weekdays
 - chmod calculator: octal <-> symbolic, setuid/setgid/sticky
 - ASCII table: 0-127 with filter

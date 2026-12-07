@@ -1,4 +1,4 @@
-const CACHE = 'devtools-v28';
+const CACHE = 'devtools-v29';
 const FILES = ['./', 'index.html', 'style.css', 'devtools.js', 'boot.js', 'ai-worker.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('devtools-v') === 0 && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

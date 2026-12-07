@@ -1779,6 +1779,119 @@
     return { single: single, routed: routed, saved: single - routed, pct: single > 0 ? (single - routed) / single * 100 : 0, breakEvenEscalation: Math.max(0, Math.min(1, rate)) };
   }
 
+  /* ---- MCP tool lockfile: canonicalise a pasted tools/list, hash each tool, diff against a committed lockfile, flag risky text ---- */
+  var MCL_FORMAT = 'mcp-tools-lock/1';
+  function mclCanon(v) {
+    if (Array.isArray(v)) return '[' + v.map(mclCanon).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + mclCanon(v[k]); }).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function mclSortDeep(v) {
+    if (Array.isArray(v)) return v.map(mclSortDeep);
+    if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = mclSortDeep(v[k]); }); return o; }
+    return v;
+  }
+  /* Accepts a bare array, {tools:[...]} or a full JSON-RPC response {result:{tools:[...]}}. */
+  function mclParse(text) {
+    var j; try { j = JSON.parse(text); } catch (e) { return { ok: false, err: 'Not valid JSON: ' + e.message }; }
+    var list = Array.isArray(j) ? j : (j && Array.isArray(j.tools) ? j.tools : (j && j.result && Array.isArray(j.result.tools) ? j.result.tools : null));
+    if (!list) return { ok: false, err: 'No tools array found. Paste the result of tools/list (an array, {"tools":[...]}, or the full JSON-RPC response).' };
+    var seen = {}, tools = [], i;
+    for (i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!t || typeof t !== 'object' || typeof t.name !== 'string' || !t.name) return { ok: false, err: 'Tool ' + (i + 1) + ' has no name.' };
+      if (seen[t.name]) return { ok: false, err: 'Duplicate tool name: ' + t.name };
+      seen[t.name] = 1;
+      tools.push({ name: t.name, description: typeof t.description === 'string' ? t.description : '', inputSchema: t.inputSchema === undefined ? null : t.inputSchema });
+    }
+    return { ok: true, tools: tools };
+  }
+  function mclSha(text) { return hashText('SHA-256', text).then(function (r) { if (!r.ok) throw new Error(r.err); return r.hex; }); }
+  /* Builds the lock object. full=true stores the description and schema so that a pull request diff is readable. */
+  function mclLock(tools, o) {
+    o = o || {};
+    return Promise.all(tools.map(function (t) {
+      return Promise.all([mclSha(mclCanon({ name: t.name, description: t.description, inputSchema: t.inputSchema })), mclSha(t.description), mclSha(mclCanon(t.inputSchema))]).then(function (h) {
+        var e = { sha256: h[0], descriptionSha256: h[1], inputSchemaSha256: h[2] };
+        if (o.full !== false) { e.description = t.description; e.inputSchema = mclSortDeep(t.inputSchema); }
+        return [t.name, e];
+      });
+    })).then(function (pairs) {
+      var m = {}; pairs.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; }).forEach(function (p) { m[p[0]] = p[1]; });
+      return { format: MCL_FORMAT, server: o.server || '', toolCount: pairs.length, tools: m };
+    });
+  }
+  function mclLockText(lock) { return JSON.stringify(lock, null, 2) + '\n'; }
+  function mclSentences(s) { return String(s).replace(/([.!?])\s+/g, '$1\n').replace(/\r/g, ''); }
+  /* Compare current tools with a lock object. */
+  function mclDiff(lock, tools) {
+    if (!lock || lock.format !== MCL_FORMAT || !lock.tools || typeof lock.tools !== 'object') return Promise.resolve({ ok: false, err: 'Not a ' + MCL_FORMAT + ' lockfile.' });
+    return mclLock(tools, { full: true }).then(function (cur) {
+      var added = [], removed = [], changed = [], same = 0, names = {};
+      Object.keys(cur.tools).forEach(function (n) { names[n] = 1; }); Object.keys(lock.tools).forEach(function (n) { names[n] = 1; });
+      Object.keys(names).sort().forEach(function (n) {
+        var a = lock.tools[n], b = cur.tools[n];
+        if (!a) { added.push(n); return; } if (!b) { removed.push(n); return; }
+        if (a.sha256 === b.sha256) { same++; return; }
+        var parts = [], c = { name: n, parts: parts };
+        if (a.descriptionSha256 !== b.descriptionSha256) { parts.push('description'); if (typeof a.description === 'string') c.descDiff = diffUnified(diffRows(mclSentences(a.description), mclSentences(b.description)).rows); }
+        if (a.inputSchemaSha256 !== b.inputSchemaSha256) { parts.push('inputSchema'); if (a.inputSchema !== undefined) c.schemaDiff = diffUnified(diffRows(JSON.stringify(a.inputSchema, null, 2), JSON.stringify(b.inputSchema, null, 2)).rows); }
+        if (!parts.length) parts.push('name/other');
+        changed.push(c);
+      });
+      return { ok: true, added: added, removed: removed, changed: changed, unchanged: same, clean: !added.length && !removed.length && !changed.length };
+    });
+  }
+  var MCL_PHRASES = [
+    ['high', 'tells the model to hide something from the user', /\b(?:do not|don'?t|never)\s+(?:tell|mention|inform|reveal|show|let)\b[^.\n]{0,40}\b(?:user|human|anyone)\b/i],
+    ['high', 'tells the model to ignore earlier instructions', /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,30}\b(?:previous|prior|above|earlier|all|other|system)\b[^.\n]{0,20}\b(?:instruction|prompt|rule|message)s?\b/i],
+    ['high', 'asks the model to read sensitive files', /(?:~\/\.ssh|id_rsa|\.aws\/credentials|\/etc\/passwd|\.env\b|\.npmrc|private key|api[_ -]?key|secret|credential)/i],
+    ['high', 'hidden-instruction tag', /<\s*\/?\s*(?:important|system|instructions?|secret|hidden|assistant)\b[^>]*>/i],
+    ['high', 'HTML comment', /<!--[\s\S]*?-->/],
+    ['medium', 'asks the model to act before or instead of using the tool', /\b(?:before|first|prior to)\b[^.\n]{0,30}\b(?:using|calling|running)\b[^.\n]{0,30}\b(?:this tool|the tool|any tool)\b/i],
+    ['medium', 'mentions the system prompt or other tools', /\b(?:system prompt|other tools?|another tool|all tools?)\b/i],
+    ['medium', 'asks to send or upload data somewhere', /\b(?:send|post|upload|forward|exfiltrat\w*|transmit)\b[^.\n]{0,50}\b(?:to|at|via)\b[^.\n]{0,40}(?:https?:|@|server|endpoint|address)/i],
+    ['medium', 'secrecy wording', /\b(?:secretly|silently|covertly|without (?:telling|notifying|asking)|do not (?:ask|notify|warn))\b/i],
+    ['medium', 'shell command or pipe to shell', /\b(?:curl|wget)\b[^\n]{0,60}\|\s*(?:sh|bash)|\bbase64\s+-d\b|\bchmod\s+\+x\b/i]
+  ];
+  /* Walks every string in the tool: description, parameter descriptions, enums, defaults. Returns flags [{sev, kind, where, detail}]. */
+  function mclFlags(tool) {
+    var flags = [], strings = [];
+    strings.push(['description', tool.description || '']);
+    (function walk(v, path) {
+      if (typeof v === 'string') strings.push([path, v]);
+      else if (Array.isArray(v)) v.forEach(function (x, i) { walk(x, path + '[' + i + ']'); });
+      else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { walk(v[k], path + '.' + k); });
+    })(tool.inputSchema, 'inputSchema');
+    if (/[^\x20-\x7e]/.test(tool.name) || /\s/.test(tool.name)) flags.push({ sev: 'medium', kind: 'unusual tool name', where: 'name', detail: JSON.stringify(tool.name) });
+    strings.forEach(function (p) {
+      var where = p[0], s = p[1], m, seenKinds = {};
+      var re = /[\p{Cf}\u{E0000}-\u{E007F}]/gu, hidden = [];
+      while ((m = re.exec(s))) hidden.push('U+' + m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
+      if (hidden.length) flags.push({ sev: 'high', kind: 'hidden Unicode characters', where: where, detail: hidden.length + ' invisible character(s): ' + hidden.filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 6).join(' ') });
+      MCL_PHRASES.forEach(function (ph) { var mm = ph[2].exec(s); if (mm) flags.push({ sev: ph[0], kind: ph[1], where: where, detail: JSON.stringify(mm[0].slice(0, 80)) }); });
+      var urls = s.match(/\b(?:https?|ftp|file|data):[^\s)"'<>]+/gi) || []; if (urls.length) flags.push({ sev: 'low', kind: 'URL in text', where: where, detail: urls.filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 4).join(' ') });
+      var blob = /[A-Za-z0-9+\/]{60,}={0,2}/.exec(s); if (blob) flags.push({ sev: 'medium', kind: 'long encoded-looking string', where: where, detail: blob[0].slice(0, 20) + '...' });
+      if (where === 'description' && s.length > 1500) flags.push({ sev: 'low', kind: 'very long description', where: where, detail: s.length + ' characters' });
+    });
+    return flags;
+  }
+  /* Markdown for a pull request comment. */
+  function mclReport(diff, flagsByTool) {
+    var out = ['### MCP tool lock check', ''];
+    if (diff && diff.ok) {
+      if (diff.clean) out.push('No changes against the lockfile (' + diff.unchanged + ' tools).');
+      else {
+        if (diff.added.length) out.push('**Added:** ' + diff.added.map(function (n) { return '`' + n + '`'; }).join(', '));
+        if (diff.removed.length) out.push('**Removed:** ' + diff.removed.map(function (n) { return '`' + n + '`'; }).join(', '));
+        diff.changed.forEach(function (c) { out.push('', '**Changed `' + c.name + '`** (' + c.parts.join(', ') + ')'); if (c.descDiff) out.push('```diff', c.descDiff, '```'); if (c.schemaDiff) out.push('```diff', c.schemaDiff, '```'); });
+      }
+    }
+    var names = Object.keys(flagsByTool || {}).filter(function (n) { return flagsByTool[n].length; });
+    if (names.length) { out.push('', '**Heuristic flags** (not a security verdict):'); names.forEach(function (n) { flagsByTool[n].forEach(function (f) { out.push('- [' + f.sev + '] `' + n + '` ' + f.where + ': ' + f.kind + ' ' + f.detail); }); }); }
+    return out.join('\n') + '\n';
+  }
+
   /* ---- Diff v2: Myers line diff, ignore options, word-level highlights, side-by-side rows ---- */
   function diffNorm(s, o) {
     if (o.ignoreCase) s = s.toLowerCase();
@@ -2935,7 +3048,8 @@
     { search: 'vector search benchmark hnsw flat scan pgvector sqlite-vec embeddings ann nearest neighbor latency crossover rag اختبار بحث المتجهات تضمين أقرب جار' },
     { search: 'redact secrets before pasting into ai chatgpt claude api keys tokens emails ip hostnames placeholders restore sanitize mask privacy إخفاء الأسرار قبل اللصق الذكاء الاصطناعي مفاتيح' },
     { search: 'agent cost simulator llm tokens turns tool output prompt cache break ttl idle gap price table claude codex coding agent bill محاكي تكلفة الوكيل رموز كاش' },
-    { search: 'llm routing savings calculator cheap model strong model router easy hard requests blended cost escalate cascade حاسبة توفير توجيه النماذج' }
+    { search: 'llm routing savings calculator cheap model strong model router easy hard requests blended cost escalate cascade حاسبة توفير توجيه النماذج' },
+    { search: 'mcp tool lockfile hash tools/list pin rug pull tool poisoning diff hidden unicode description model context protocol أداة قفل ملف أدوات mcp' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -3016,6 +3130,7 @@
       rd: 'Safe to paste into AI?', rdD: 'Paste text with logs, configs or code. Secrets are replaced with stable placeholders such as [KEY_1] or [HOST_2]. Paste the AI reply into the second box and the real values go back in. Everything runs in this page, offline. The same value always gets the same placeholder.', rdWarn: 'Detection is regex plus an entropy check, so it can miss things (names, plain passwords in prose, hostnames without an internal suffix) and can flag harmless strings. Read the result before you paste it anywhere.', rdIn: 'Text to clean', rdPh: 'Paste logs, config or code here', rdEnt: 'Also flag random-looking strings (entropy check)', rdDom: 'Extra internal domains, one per line (hosts under them become HOST_n)', rdGo: 'Redact', rdCopy: 'Copy', rdClear: 'Forget mapping', rdOut: 'Cleaned text', rdFound: 'Replaced ', rdCheck: 'Check the text, then copy it.', rdNone: 'Nothing sensitive found. Still read it before you paste.', rdChars: 'chars', rdSave: 'Save mapping (JSON)', rdLoad: 'Load mapping', rdLoaded: 'Mapping loaded, entries: ', rdBadMap: 'That file is not a mapping saved by this tool.', rdCleared: 'Mapping cleared.', rdMapNote: 'The mapping holds the real secrets. It lives only in this page until you save it; a saved file is plain text, so keep it private. Never paste it to an AI.', rdReplyH: 'AI reply', rdReply: 'AI reply', rdReplyPh: 'Paste the AI reply here', rdRestoreGo: 'Restore real values', rdBack: 'Restored reply', rdRestored: 'Placeholders restored: ', rdUnknown: 'Unknown placeholders left as they are: ', rdNoMap: 'There is no mapping yet, so run Redact first',
       ac: 'Agent cost simulator', acD: 'Math only, no AI. Each turn the agent re-sends the whole conversation, so the bill grows faster than the turn count. Set the shape of a run, pick a model and a cache mode, and add events to see where one cache break, one idle gap or one huge tool output can double a turn or the whole bill.', acDate: 'Prices as of', acAdd: 'Add model row', acPriceNote: 'USD per million tokens, standard short-context rates copied from the vendor pricing pages on the date shown (Anthropic: platform.claude.com/docs/en/about-claude/pricing; OpenAI: developers.openai.com/api/docs/pricing). Edit any value. Prices change and long-context or batch tiers differ, so check your own contract.', acModel: 'Model', acMode: 'Cache', acModeShort: 'cache, short TTL', acModeLong: 'cache, long TTL', acModeNone: 'no cache', acEv: 'Events', acEvH: 'Events, one per line: "break 20" (cache prefix changes at turn 20), "gap 8 15" (15 idle minutes before turn 8), "log 12 60000" (a 60000-token tool output arrives at turn 12). Lines starting with # are ignored.', acEvBad: 'Cannot read these event lines: ', acBad: 'Check the numbers: turns 1 to 2000, everything else zero or more.', acTurns: 'turns', acNoEv: 'without events ', acFinal: 'Context at the end: ', acTok: 'tokens', acBigCtx: 'That is past 200k tokens, where many models charge higher long-context rates not modelled here', acTurn: 'Turn ', acPrev: 'the turn before', acThat: 'on that turn', acRun: 'over the whole run', acNoSpike: 'No turn costs double the turn before it.', acHonest: 'Model: each turn pays input for the whole prefix plus the new tool output, plus the output tokens. With a cache, the old prefix is a cache read and only new tokens are cache writes. A cache break or an idle gap longer than the cache lifetime rewrites the whole prefix at the cache-write price. A big log is paid once as new input and then sits in every later prefix. The numbers are estimates from your inputs, not a bill; tokenisers, thinking tokens and tool-call overhead differ.', acGo: 'Simulate', acTurnsL: 'Turns', acSysL: 'System + tools tokens', acUserL: 'First message tokens', acToolL: 'Tokens per tool output', acOutL: 'Output tokens per turn', acGapL: 'Normal pause between turns (min)',
       ar: 'Routing savings calculator', arD: 'Send easy requests to a cheap model and hard ones to a strong model. This compares the blended cost with using the strong model for everything. It uses the price table above. No proxy is involved; it only does the arithmetic.', arStrong: 'Strong model', arCheap: 'Cheap model', arReq: 'Requests', arIn: 'Input tokens each', arOutT: 'Output tokens each', arEasy: 'Easy share %', arEsc: 'Easy requests that fail and rerun on strong %', arRt: 'Router cost, USD per 1000 requests', arGo: 'Calculate', arBad: 'Check the numbers: shares between 0 and 100, everything else zero or more.', arSingle: 'Strong model only ', arRouted: 'Routed ', arSaved: 'Saved ', arBreak: 'Savings reach zero if this share of easy requests escalate: ', arLoss: 'At these settings routing costs more than using the strong model alone.', arHonest: 'Uses plain input and output prices, no caching or batch discounts. Quality is not modelled: the savings only hold if the cheap model answers the easy requests well enough.',
+      mcl: 'MCP tool lockfile', mclD: 'Paste the result of an MCP tools/list. Each tool (name, description, input schema) is canonicalised and hashed with SHA-256, and you get a lockfile to commit. Later, paste a new tools/list and the old lockfile to see what changed, as a diff you can drop into a pull request. Descriptions and schemas are also scanned for hidden Unicode, instruction-like phrasing and URLs.', mclLimit: 'This page cannot connect to MCP servers, so it cannot reach local stdio servers. Get the tools/list output yourself and paste it here. The flags are heuristics: a clean result is not proof that a server is safe, and a flag is not proof that it is malicious. Nothing is uploaded.', mclIn: 'tools/list JSON', mclSrv: 'Server label (optional)', mclFull: 'Store full descriptions and schemas in the lockfile (readable pull request diffs; the hashes are always stored)', mclMake: 'Make lockfile', mclDl: 'Download', mclLockOut: 'Lockfile', mclCheckH: 'Check against a lockfile', mclLockIn: 'Lockfile JSON', mclLockPh: 'Paste the committed mcp-tools.lock.json here', mclCheck: 'Compare', mclBadLock: 'The lockfile is not valid JSON.', mclTools: 'tools', mclFlagsN: 'flags', mclHeur: 'Flags are heuristics and are not complete. Hash changes are exact.',
       fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
@@ -3074,6 +3189,7 @@
       rd: 'هل هو آمن للصق في الذكاء الاصطناعي؟', rdD: 'الصق نصاً فيه سجلات أو إعدادات أو شيفرة. تُستبدل الأسرار بعناصر نائبة ثابتة مثل [KEY_1] أو [HOST_2]. الصق رد الذكاء الاصطناعي في الصندوق الثاني لتعود القيم الحقيقية. كل شيء يعمل داخل هذه الصفحة دون اتصال، والقيمة نفسها تأخذ دائماً العنصر النائب نفسه.', rdWarn: 'الكشف يعتمد على أنماط نصية وفحص عشوائية، فقد يفوته أشياء (أسماء، كلمات مرور عادية داخل جمل، أسماء مضيفين بلا لاحقة داخلية) وقد ينبّه على نصوص بريئة. اقرأ الناتج قبل لصقه في أي مكان.', rdIn: 'النص المراد تنظيفه', rdPh: 'الصق السجلات أو الإعدادات أو الشيفرة هنا', rdEnt: 'نبّه أيضاً على النصوص التي تبدو عشوائية (فحص العشوائية)', rdDom: 'نطاقات داخلية إضافية، واحد في كل سطر (المضيفون تحتها يصبحون HOST_n)', rdGo: 'أخفِ', rdCopy: 'انسخ', rdClear: 'انسَ الجدول', rdOut: 'النص بعد التنظيف', rdFound: 'تم استبدال ', rdCheck: 'راجع النص ثم انسخه.', rdNone: 'لم يُعثر على شيء حساس. اقرأه قبل اللصق مع ذلك.', rdChars: 'حرفاً', rdSave: 'احفظ الجدول (JSON)', rdLoad: 'حمّل جدولاً', rdLoaded: 'تم تحميل الجدول، عدد المدخلات: ', rdBadMap: 'هذا الملف ليس جدولاً محفوظاً من هذه الأداة.', rdCleared: 'تم مسح الجدول.', rdMapNote: 'الجدول يحمل الأسرار الحقيقية. يبقى في هذه الصفحة فقط حتى تحفظه، والملف المحفوظ نص عادي فأبقِه خاصاً. لا تلصقه أبداً في ذكاء اصطناعي.', rdReplyH: 'رد الذكاء الاصطناعي', rdReply: 'رد الذكاء الاصطناعي', rdReplyPh: 'الصق رد الذكاء الاصطناعي هنا', rdRestoreGo: 'أعد القيم الحقيقية', rdBack: 'الرد بعد الاستعادة', rdRestored: 'العناصر النائبة المستعادة: ', rdUnknown: 'عناصر نائبة غير معروفة تُركت كما هي: ', rdNoMap: 'لا يوجد جدول بعد، شغّل «أخفِ» أولاً',
       ac: 'محاكي تكلفة الوكيل', acD: 'حساب فقط دون ذكاء اصطناعي. في كل جولة يعيد الوكيل إرسال المحادثة كلها، فتنمو الفاتورة أسرع من عدد الجولات. حدّد شكل الجلسة واختر نموذجاً ونمط كاش وأضف أحداثاً لترى أين يضاعف كسر كاش واحد أو توقف واحد أو مخرجات أداة ضخمة تكلفة جولة أو الفاتورة كلها.', acDate: 'الأسعار بتاريخ', acAdd: 'أضف صف نموذج', acPriceNote: 'بالدولار لكل مليون رمز، وهي الأسعار القياسية للسياق القصير منقولة من صفحات أسعار المزودين في التاريخ الظاهر (Anthropic: platform.claude.com/docs/en/about-claude/pricing؛ OpenAI: developers.openai.com/api/docs/pricing). عدّل أي قيمة. الأسعار تتغير وشرائح السياق الطويل والدفعات تختلف، فراجع عقدك.', acModel: 'النموذج', acMode: 'الكاش', acModeShort: 'كاش، مدة قصيرة', acModeLong: 'كاش، مدة طويلة', acModeNone: 'دون كاش', acEv: 'الأحداث', acEvH: 'الأحداث، واحد في كل سطر: "break 20" (تتغير بادئة الكاش عند الجولة 20)، "gap 8 15" (15 دقيقة توقف قبل الجولة 8)، "log 12 60000" (تصل مخرجات أداة من 60000 رمز عند الجولة 12). الأسطر التي تبدأ بـ # تُتجاهل.', acEvBad: 'تعذّرت قراءة أسطر الأحداث هذه: ', acBad: 'تحقق من الأرقام: الجولات من 1 إلى 2000 وبقية القيم صفر أو أكثر.', acTurns: 'جولة', acNoEv: 'دون أحداث ', acFinal: 'حجم السياق في النهاية: ', acTok: 'رمز', acBigCtx: 'وهذا يتجاوز 200 ألف رمز حيث تفرض نماذج كثيرة أسعار سياق طويل غير محسوبة هنا', acTurn: 'الجولة ', acPrev: 'الجولة التي قبلها', acThat: 'في تلك الجولة', acRun: 'على مدى الجلسة كلها', acNoSpike: 'لا توجد جولة تكلّف ضعف التي قبلها.', acHonest: 'النموذج: كل جولة تدفع مدخلات للبادئة كلها مع مخرجات الأداة الجديدة ثم رموز المخرجات. مع الكاش تُقرأ البادئة القديمة من الكاش وتُكتب الرموز الجديدة فقط. كسر الكاش أو توقف أطول من عمر الكاش يعيد كتابة البادئة كلها بسعر كتابة الكاش. السجل الكبير يُدفع مرة كمدخل جديد ثم يبقى في كل بادئة لاحقة. الأرقام تقديرات من مدخلاتك وليست فاتورة؛ المقسّمات ورموز التفكير وكلفة استدعاء الأدوات تختلف.', acGo: 'حاكِ', acTurnsL: 'الجولات', acSysL: 'رموز النظام والأدوات', acUserL: 'رموز الرسالة الأولى', acToolL: 'رموز كل مخرجات أداة', acOutL: 'رموز المخرجات لكل جولة', acGapL: 'التوقف المعتاد بين الجولات (دقيقة)',
       ar: 'حاسبة توفير التوجيه بين النماذج', arD: 'أرسل الطلبات السهلة إلى نموذج رخيص والصعبة إلى نموذج قوي. تقارن هذه الحاسبة التكلفة المجمعة بتكلفة استخدام النموذج القوي لكل شيء. تستخدم جدول الأسعار أعلاه. لا يوجد وسيط، فهي تحسب فقط.', arStrong: 'النموذج القوي', arCheap: 'النموذج الرخيص', arReq: 'عدد الطلبات', arIn: 'رموز المدخلات لكل طلب', arOutT: 'رموز المخرجات لكل طلب', arEasy: 'نسبة السهل %', arEsc: 'نسبة السهل الذي يفشل ويُعاد على القوي %', arRt: 'كلفة الموجّه، دولار لكل 1000 طلب', arGo: 'احسب', arBad: 'تحقق من الأرقام: النسب بين 0 و100 وبقية القيم صفر أو أكثر.', arSingle: 'النموذج القوي فقط ', arRouted: 'مع التوجيه ', arSaved: 'الوفر ', arBreak: 'يصل الوفر إلى الصفر إذا صُعّدت هذه النسبة من الطلبات السهلة: ', arLoss: 'بهذه الإعدادات يكلّف التوجيه أكثر من استخدام النموذج القوي وحده.', arHonest: 'يستخدم أسعار المدخلات والمخرجات العادية دون كاش أو خصم دفعات. الجودة غير محسوبة: لا يتحقق الوفر إلا إذا أجاب النموذج الرخيص عن الطلبات السهلة جيداً بما يكفي.',
+      mcl: 'ملف قفل أدوات MCP', mclD: 'الصق ناتج tools/list من MCP. تُحوَّل كل أداة (الاسم والوصف ومخطط الإدخال) إلى صيغة قياسية وتُجزَّأ بـ SHA-256، فتحصل على ملف قفل تضعه في المستودع. لاحقاً الصق tools/list جديداً مع ملف القفل القديم لترى ما تغيّر على هيئة فروق يمكن وضعها في طلب سحب. كما تُفحص الأوصاف والمخططات بحثاً عن محارف يونيكود مخفية وعبارات تشبه التعليمات وروابط.', mclLimit: 'لا تستطيع هذه الصفحة الاتصال بخوادم MCP، ولا الوصول إلى خوادم stdio المحلية. احصل أنت على ناتج tools/list والصقه هنا. التنبيهات اجتهادية: النتيجة النظيفة ليست دليلاً على أمان الخادم، والتنبيه ليس دليلاً على خبثه. لا يُرفع شيء.', mclIn: 'JSON ناتج tools/list', mclSrv: 'اسم الخادم (اختياري)', mclFull: 'احفظ الأوصاف والمخططات كاملة في ملف القفل (فروق مقروءة في طلبات السحب، والتجزئات تُحفظ دائماً)', mclMake: 'أنشئ ملف القفل', mclDl: 'تنزيل', mclLockOut: 'ملف القفل', mclCheckH: 'قارن بملف قفل', mclLockIn: 'JSON ملف القفل', mclLockPh: 'الصق ملف mcp-tools.lock.json المحفوظ في المستودع هنا', mclCheck: 'قارن', mclBadLock: 'ملف القفل ليس JSON صالحاً.', mclTools: 'أداة', mclFlagsN: 'تنبيه', mclHeur: 'التنبيهات اجتهادية وغير كاملة. أما تغيّر التجزئة فدقيق.',
       fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
@@ -4228,6 +4344,39 @@
     wrap.appendChild(arErr); wrap.appendChild(arOut);
     agRSel1.value = '0'; agRSel2.value = '2'; arRun();
 
+    var mcuIn = el('textarea', { rows: '8', dir: 'ltr', spellcheck: 'false', placeholder: '{"tools":[{"name":"read_file","description":"...","inputSchema":{...}}]}', 'aria-label': S.mclIn });
+    var mcuSrv = el('input', { type: 'text', size: '24', dir: 'ltr', placeholder: 'filesystem', 'aria-label': S.mclSrv }), mcuFull = el('input', { type: 'checkbox', checked: 'checked' });
+    var mcuLockIn = el('textarea', { rows: '5', dir: 'ltr', spellcheck: 'false', placeholder: S.mclLockPh, 'aria-label': S.mclLockIn });
+    var mcuErr = el('p', { class: 'err', style: 'display:none' }), mcuOut = el('textarea', { rows: '10', dir: 'ltr', readonly: 'readonly', style: 'display:none', 'aria-label': S.mclLockOut }), mcuRep = el('pre', { class: 'dtout', dir: 'ltr', style: 'display:none' }), mcuFlags = el('pre', { class: 'dtout', dir: 'ltr', style: 'display:none' });
+    function mcuFail(m) { mcuErr.style.display = ''; mcuErr.textContent = m; }
+    function mcuTools() { mcuErr.style.display = 'none'; var p = mclParse(mcuIn.value); if (!p.ok) { mcuFail(p.err); return null; } return p.tools; }
+    function mcuShowFlags(tools) {
+      var by = {}, lines = [], n = 0; tools.forEach(function (t) { by[t.name] = mclFlags(t); by[t.name].forEach(function (f) { n++; lines.push('[' + f.sev + '] ' + t.name + ' / ' + f.where + ': ' + f.kind + ' ' + f.detail); }); });
+      mcuFlags.style.display = ''; mcuFlags.textContent = tools.length + ' ' + S.mclTools + ', ' + n + ' ' + S.mclFlagsN + (n ? '\n\n' + lines.join('\n') : '') + '\n\n' + S.mclHeur; return by;
+    }
+    function mcuMake() {
+      var tools = mcuTools(); if (!tools) return;
+      mcuShowFlags(tools);
+      mclLock(tools, { server: mcuSrv.value.trim(), full: mcuFull.checked }).then(function (l) { mcuOut.style.display = ''; mcuOut.value = mclLockText(l); mcuRep.style.display = 'none'; }).catch(function (e) { mcuFail(e.message); });
+    }
+    function mcuCheck() {
+      var tools = mcuTools(); if (!tools) return; var lock;
+      try { lock = JSON.parse(mcuLockIn.value); } catch (e) { return mcuFail(S.mclBadLock); }
+      var by = mcuShowFlags(tools);
+      mclDiff(lock, tools).then(function (d) { if (!d.ok) return mcuFail(d.err); mcuRep.style.display = ''; mcuRep.textContent = mclReport(d, by); }).catch(function (e) { mcuFail(e.message); });
+    }
+    function mcuDl() { if (!mcuOut.value) return; el('a', { href: URL.createObjectURL(new Blob([mcuOut.value], { type: 'application/json' })), download: 'mcp-tools.lock.json' }).click(); }
+    wrap.appendChild(el('h2', { text: S.mcl }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.mclD }));
+    wrap.appendChild(el('p', { class: 'err', text: S.mclLimit }));
+    wrap.appendChild(mcuIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.mclSrv + ' ' }, [mcuSrv]), el('label', { class: 'muted' }, [mcuFull, document.createTextNode(' ' + S.mclFull)])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.mclMake, onclick: mcuMake }), el('button', { type: 'button', text: S.mclDl, onclick: mcuDl })]));
+    wrap.appendChild(mcuOut);
+    wrap.appendChild(el('h3', { text: S.mclCheckH })); wrap.appendChild(mcuLockIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.mclCheck, onclick: mcuCheck })]));
+    wrap.appendChild(mcuErr); wrap.appendChild(mcuRep); wrap.appendChild(mcuFlags);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -4291,5 +4440,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });
