@@ -40,6 +40,9 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Date difference: calendar-aware years/months/days, total days, weeks, weekdays
 - chmod calculator: octal <-> symbolic, setuid/setgid/sticky
 - ASCII table: 0-127 with filter
+- SQL formatter: keyword case, clause breaks, subquery indent; strings and comments untouched
+- Time zone compare: Intl-based, DST-aware, flags times that do not exist
+- JSON to TypeScript: interfaces from a sample, merged arrays, optional keys
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

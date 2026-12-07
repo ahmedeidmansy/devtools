@@ -827,6 +827,162 @@
   function loadFavs() { try { var v = JSON.parse(localStorage.getItem('dtfavs') || '[]'); return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'number'; }) : []; } catch (e) { return []; } }
   function saveFavs(f) { try { localStorage.setItem('dtfavs', JSON.stringify(f)); } catch (e) {} }
 
+
+  /* --- SQL formatter: keyword case, clause line breaks, subquery indentation. Strings and comments untouched. --- */
+  var SQL_KW = {};
+  ('SELECT FROM WHERE GROUP BY ORDER HAVING LIMIT OFFSET UNION ALL INTERSECT EXCEPT INSERT INTO VALUES UPDATE SET DELETE JOIN INNER LEFT RIGHT FULL CROSS OUTER NATURAL ON AS AND OR NOT IN IS NULL LIKE BETWEEN EXISTS DISTINCT CASE WHEN THEN ELSE END ASC DESC CREATE TABLE DROP ALTER ADD INDEX PRIMARY KEY FOREIGN REFERENCES DEFAULT WITH RETURNING USING TOP').split(' ').forEach(function (w) { SQL_KW[w] = true; });
+  var SQL_MAJOR = { 'SELECT': 1, 'FROM': 1, 'WHERE': 1, 'GROUP BY': 1, 'ORDER BY': 1, 'HAVING': 1, 'LIMIT': 1, 'OFFSET': 1, 'UNION': 1, 'UNION ALL': 1, 'INTERSECT': 1, 'EXCEPT': 1, 'INSERT INTO': 1, 'VALUES': 1, 'UPDATE': 1, 'SET': 1, 'DELETE FROM': 1, 'JOIN': 1, 'INNER JOIN': 1, 'LEFT JOIN': 1, 'RIGHT JOIN': 1, 'FULL JOIN': 1, 'CROSS JOIN': 1, 'NATURAL JOIN': 1, 'LEFT OUTER JOIN': 1, 'RIGHT OUTER JOIN': 1, 'FULL OUTER JOIN': 1, 'RETURNING': 1 };
+  function sqlFormat(src) {
+    var re = /\s+|--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|\d+(?:\.\d+)?|[A-Za-z_][\w$.]*|<>|<=|>=|!=|\|\||::|[\s\S]/g;
+    var raw = String(src).match(re) || [], items = [], i;
+    for (i = 0; i < raw.length; i++) {
+      var tk = raw[i];
+      if (/^\s+$/.test(tk)) continue;
+      if (tk === "'" || tk === '"' || tk === '`' || tk === '/') {
+        if (tk !== '/') return { ok: false, err: 'unterminated quote' };
+      }
+      if (tk.slice(0, 2) === '/*' || tk.slice(0, 2) === '--') items.push({ k: 'c', v: tk });
+      else if (/^[A-Za-z_]/.test(tk)) items.push({ k: 'w', v: tk, u: tk.toUpperCase() });
+      else items.push({ k: 'o', v: tk });
+    }
+    // merge multi-word keywords
+    var m = [];
+    for (i = 0; i < items.length; i++) {
+      var it = items[i], nx = items[i + 1], n2 = items[i + 2];
+      var isW = function (x, v) { return x && x.k === 'w' && x.u === v; };
+      if (it.k === 'w') {
+        if ((it.u === 'GROUP' || it.u === 'ORDER') && isW(nx, 'BY')) { m.push({ k: 'w', v: it.u + ' BY', u: it.u + ' BY', kw: 1 }); i++; continue; }
+        if (it.u === 'INSERT' && isW(nx, 'INTO')) { m.push({ k: 'w', v: 'INSERT INTO', u: 'INSERT INTO', kw: 1 }); i++; continue; }
+        if (it.u === 'DELETE' && isW(nx, 'FROM')) { m.push({ k: 'w', v: 'DELETE FROM', u: 'DELETE FROM', kw: 1 }); i++; continue; }
+        if (it.u === 'UNION' && isW(nx, 'ALL')) { m.push({ k: 'w', v: 'UNION ALL', u: 'UNION ALL', kw: 1 }); i++; continue; }
+        if (/^(INNER|LEFT|RIGHT|FULL|CROSS|NATURAL)$/.test(it.u)) {
+          if (isW(nx, 'JOIN')) { m.push({ k: 'w', v: it.u + ' JOIN', u: it.u + ' JOIN', kw: 1 }); i++; continue; }
+          if (isW(nx, 'OUTER') && isW(n2, 'JOIN')) { m.push({ k: 'w', v: it.u + ' OUTER JOIN', u: it.u + ' OUTER JOIN', kw: 1 }); i += 2; continue; }
+        }
+        if (SQL_KW[it.u]) { m.push({ k: 'w', v: it.u, u: it.u, kw: 1 }); continue; }
+      }
+      m.push(it);
+    }
+    var out = '', stack = [], ind = 0, forceNl = false, prev = null;
+    var pad = function (n) { return new Array(n + 1).join('  '); };
+    var nl = function (n) { out = out.replace(/\s+$/, '') + '\n' + pad(n); prev = { nl: true }; };
+    for (i = 0; i < m.length; i++) {
+      var x = m[i], nxt = m[i + 1];
+      if (forceNl) { nl(ind); forceNl = false; }
+      if (x.k === 'c') {
+        if (prev && !prev.nl) out += ' ';
+        out += x.v; prev = x; if (x.v.slice(0, 2) === '--') forceNl = true; continue;
+      }
+      if (x.k === 'w' && x.kw && SQL_MAJOR[x.u]) {
+        if (out) nl(ind);
+        out += x.u; prev = x; continue;
+      }
+      if (x.k === 'w' && x.kw && (x.u === 'AND' || x.u === 'OR')) {
+        var top = stack[stack.length - 1];
+        if (!stack.length || top.sub) { nl(ind + 1); out += x.u; prev = x; continue; }
+      }
+      if (x.v === '(') {
+        var sub = !!(nxt && nxt.k === 'w' && nxt.u === 'SELECT');
+        if (prev && !prev.nl && prev.v !== '(' && !(prev.k === 'w' && !prev.kw) && prev.v !== '.') out += ' ';
+        out += '('; stack.push({ sub: sub }); if (sub) ind++; prev = x; continue;
+      }
+      if (x.v === ')') {
+        var pp = stack.pop();
+        if (pp && pp.sub) { ind--; nl(ind); }
+        out += ')'; prev = x; continue;
+      }
+      if (x.v === ',') {
+        var tp = stack[stack.length - 1];
+        if (!stack.length || tp.sub) { out += ','; nl(ind + 1); } else { out += ', '; prev = { nl: true }; }
+        continue;
+      }
+      if (x.v === ';') { out = out.replace(/ +$/, '') + ';'; forceNl = true; ind = 0; stack = []; prev = x; continue; }
+      var tight = x.v === '::' || (prev && prev.v === '::');
+      var needSpace = prev && !prev.nl && prev.v !== '(' && !tight && !(prev.v && /\.$/.test(prev.v));
+      if (needSpace) out += ' ';
+      out += x.k === 'w' && x.kw ? x.u : x.v;
+      prev = x;
+    }
+    var res = out.replace(/^\s+/, '').replace(/[ \t]+\n/g, '\n').replace(/ +$/, '');
+    return { ok: true, out: res + '\n' };
+  }
+
+  /* --- Time zone compare (Intl only, DST-aware) --- */
+  function tzOffsetMs(ms, zone) {
+    var f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    var p = {}; f.formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+    var asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    return asUTC - Math.floor(ms / 1000) * 1000;
+  }
+  function tzFormat(ms, zone) {
+    var off = tzOffsetMs(ms, zone), loc = new Date(ms + off);
+    var pd = function (n) { return ('0' + n).slice(-2); };
+    var sign = off < 0 ? '-' : '+', a = Math.abs(off) / 60000;
+    return loc.getUTCFullYear() + '-' + pd(loc.getUTCMonth() + 1) + '-' + pd(loc.getUTCDate()) + ' ' + pd(loc.getUTCHours()) + ':' + pd(loc.getUTCMinutes()) + ' (UTC' + sign + pd(Math.floor(a / 60)) + ':' + pd(a % 60) + ')';
+  }
+  function tzConvert(dt, fromZone, toZones) {
+    try {
+      var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(String(dt).trim());
+      if (!m) return { ok: false, err: 'use YYYY-MM-DD HH:MM' };
+      var guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+      var utc = guess - tzOffsetMs(guess, fromZone);
+      utc = guess - tzOffsetMs(utc, fromZone);
+      var gap = tzFormat(utc, fromZone).slice(0, 16) !== (m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5]);
+      var lines = [fromZone + ': ' + tzFormat(utc, fromZone) + (gap ? '  [this time does not exist here (clocks skip forward); shown as the next valid time]' : '')];
+      toZones.forEach(function (z) { lines.push(z + ': ' + tzFormat(utc, z)); });
+      return { ok: true, utc: new Date(utc).toISOString(), gap: gap, out: lines.join('\n') + '\nUTC: ' + new Date(utc).toISOString().slice(0, 16).replace('T', ' ') };
+    } catch (e) { return { ok: false, err: 'unknown time zone or bad input (' + String((e && e.message) || e) + ')' }; }
+  }
+
+  /* --- JSON to TypeScript interfaces --- */
+  function tsFromJSON(value, rootName) {
+    var prim = function (n) { return { k: 'p', n: n }; };
+    var infer = function (v) {
+      if (v === null) return prim('null');
+      if (Array.isArray(v)) { var el = null; v.forEach(function (x) { var t = infer(x); el = el ? merge(el, t) : t; }); return { k: 'a', el: el }; }
+      if (typeof v === 'object') { var props = {}; Object.keys(v).forEach(function (k) { props[k] = { t: infer(v[k]), opt: false }; }); return { k: 'o', props: props }; }
+      return prim(typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'boolean' : 'string');
+    };
+    var toList = function (x) { return x.k === 'u' ? x.list : [x]; };
+    var merge = function (a, b) {
+      var all = toList(a).concat(toList(b)), prims = {}, o = null, ar = null, order = [];
+      all.forEach(function (x) {
+        if (x.k === 'p') { if (!prims[x.n]) { prims[x.n] = x; order.push(x); } }
+        else if (x.k === 'o') {
+          if (!o) { o = { k: 'o', props: {} }; Object.keys(x.props).forEach(function (k) { o.props[k] = { t: x.props[k].t, opt: x.props[k].opt }; }); order.push(o); }
+          else {
+            Object.keys(x.props).forEach(function (k) {
+              if (o.props[k]) { o.props[k] = { t: merge(o.props[k].t, x.props[k].t), opt: o.props[k].opt || x.props[k].opt }; }
+              else o.props[k] = { t: x.props[k].t, opt: true };
+            });
+            Object.keys(o.props).forEach(function (k) { if (!x.props[k]) o.props[k].opt = true; });
+          }
+        } else if (x.k === 'a') {
+          if (!ar) { ar = { k: 'a', el: x.el }; order.push(ar); }
+          else ar.el = ar.el && x.el ? merge(ar.el, x.el) : (ar.el || x.el);
+        }
+      });
+      return order.length === 1 ? order[0] : { k: 'u', list: order };
+    };
+    var names = {}, ifaces = [];
+    var pascal = function (s) { var r = String(s).replace(/[^A-Za-z0-9]+(.)?/g, function (_, c) { return c ? c.toUpperCase() : ''; }); r = r.charAt(0).toUpperCase() + r.slice(1); if (!r || /^\d/.test(r)) r = 'Item' + r; return r; };
+    var uniq = function (base) { var n = base, c = 2; while (names[n]) n = base + c++; names[n] = true; return n; };
+    var key = function (k) { return /^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k); };
+    var emit = function (t, hint) {
+      if (t.k === 'p') return t.n;
+      if (t.k === 'a') { if (!t.el) return 'unknown[]'; var e = emit(t.el, hint.replace(/(?<=.{3})s$/, '')); return (t.el.k === 'u' ? '(' + e + ')' : e) + '[]'; }
+      if (t.k === 'u') return t.list.map(function (x) { return emit(x, hint); }).join(' | ');
+      var nm = uniq(pascal(hint)), slot = { name: nm, body: null }; ifaces.push(slot);
+      var lines = Object.keys(t.props).map(function (k) { return '  ' + key(k) + (t.props[k].opt ? '?' : '') + ': ' + emit(t.props[k].t, k) + ';'; });
+      slot.body = 'export interface ' + nm + ' {\n' + lines.join('\n') + '\n}';
+      return nm;
+    };
+    var rootT = infer(value), top = emit(rootT, rootName || 'Root');
+    var text = ifaces.map(function (s) { return s.body; }).join('\n\n');
+    if (rootT.k !== 'o') text = (text ? text + '\n\n' : '') + 'export type ' + uniq(pascal(rootName || 'Root')) + ' = ' + top + ';';
+    return { ok: true, out: text + '\n' };
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -858,7 +1014,10 @@
     { search: 'jsonpath json path query tester مسار استعلام جيسون' },
     { search: 'date difference days between calendar فرق تواريخ أيام بين' },
     { search: 'chmod permissions unix file octal symbolic صلاحيات ملفات لينكس' },
-    { search: 'ascii table character codes reference جدول اسكي رموز أكواد' }
+    { search: 'ascii table character codes reference جدول اسكي رموز أكواد' },
+    { search: 'sql formatter beautify query format select تنسيق استعلام قاعدة بيانات' },
+    { search: 'time zone timezone compare convert world clock meeting منطقة زمنية توقيت مقارنة تحويل' },
+    { search: 'json to typescript interface types generate ts تحويل جيسون تايب سكريبت واجهات' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -923,6 +1082,9 @@
       dd: 'Date difference', ddD: 'Calendar-aware difference between two dates: years, months, days, total days, weeks and weekdays.', ddA: 'From (YYYY-MM-DD)', ddB: 'To (YYYY-MM-DD)', ddBtn: 'Compare', ddErr: 'Bad dates: ',
       chm: 'chmod calculator', chmD: 'Octal (755, 4755) to symbolic (rwxr-xr-x) and back, including setuid, setgid and sticky.', chmPh: 'e.g. 755 or rwxr-xr-x', chmBtn: 'Convert', chmErr: 'Bad permissions: ',
       asc: 'ASCII table', ascD: 'Codes 0-127 in decimal, hex and binary. Type to filter by code, hex or character name.', ascPh: 'filter, e.g. LF or 0x41 or a', ascBtn: 'Show', ascErr: 'Nothing found: ',
+      sql: 'SQL formatter', sqlD: 'Uppercases keywords, breaks lines at clauses, indents subqueries. Strings and comments are kept as written. Dialect-neutral.', sqlPh: 'paste SQL here', sqlBtn: 'Format', sqlErr: 'Could not format: ',
+      tz: 'Time zone compare', tzD: 'Convert one local time to several zones, with daylight saving applied. Zones are IANA names such as Europe/London, one per line.', tzTime: 'Local time (YYYY-MM-DD HH:MM)', tzFrom: 'From zone, e.g. Europe/London', tzTo: 'To zones, one per line', tzBtn: 'Convert', tzErr: 'Could not convert: ',
+      ts: 'JSON to TypeScript', tsD: 'Generates interfaces from a JSON sample. Arrays of objects are merged, missing keys become optional.', tsPh: 'paste a JSON sample', tsRoot: 'Root type name', tsBtn: 'Generate', tsErr: 'Could not generate: ',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
     ar: {
@@ -963,6 +1125,9 @@
       dd: 'فرق التواريخ', ddD: 'الفرق بين تاريخين بحسب التقويم: سنوات، أشهر، أيام، إجمالي الأيام، أسابيع وأيام العمل.', ddA: 'من (YYYY-MM-DD)', ddB: 'إلى (YYYY-MM-DD)', ddBtn: 'قارن', ddErr: 'تواريخ غير صالحة: ',
       chm: 'حاسبة chmod', chmD: 'من النظام الثماني (755، 4755) إلى الرمزي (rwxr-xr-x) والعكس، مع setuid وsetgid وsticky.', chmPh: 'مثال: 755 أو rwxr-xr-x', chmBtn: 'حوّل', chmErr: 'صلاحيات غير صالحة: ',
       asc: 'جدول ASCII', ascD: 'الرموز 0-127 بالعشري والست عشري والثنائي. اكتب للتصفية بالرقم أو الست عشري أو اسم الرمز.', ascPh: 'تصفية، مثل LF أو 0x41 أو a', ascBtn: 'اعرض', ascErr: 'لا نتائج: ',
+      sql: 'منسّق SQL', sqlD: 'يكبّر الكلمات المفتاحية، ويكسر الأسطر عند العبارات، ويزيح الاستعلامات الفرعية. النصوص والتعليقات تبقى كما كُتبت. لا يرتبط بلهجة معينة.', sqlPh: 'الصق SQL هنا', sqlBtn: 'نسّق', sqlErr: 'تعذّر التنسيق: ',
+      tz: 'مقارنة المناطق الزمنية', tzD: 'حوّل وقتًا محليًا إلى عدة مناطق مع احتساب التوقيت الصيفي. المناطق بأسماء IANA مثل Europe/London، واحدة في كل سطر.', tzTime: 'الوقت المحلي (YYYY-MM-DD HH:MM)', tzFrom: 'من منطقة، مثل Europe/London', tzTo: 'إلى مناطق، واحدة في كل سطر', tzBtn: 'حوّل', tzErr: 'تعذّر التحويل: ',
+      ts: 'JSON إلى TypeScript', tsD: 'يولّد واجهات من عينة JSON. تُدمج مصفوفات الكائنات، والمفاتيح الناقصة تصير اختيارية.', tsPh: 'الصق عينة JSON', tsRoot: 'اسم النوع الجذري', tsBtn: 'ولّد', tsErr: 'تعذّر التوليد: ',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
   };
@@ -1429,6 +1594,41 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: acRun, text: S.ascBtn })]));
     wrap.appendChild(acOut);
 
+
+    var sqIn = el('textarea', { class: 'dt', placeholder: S.sqlPh, 'aria-label': S.sql, dir: 'ltr' });
+    var sqOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('h2', { text: S.sql }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.sqlD }));
+    wrap.appendChild(sqIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { show(sqOut, sqlFormat(sqIn.value), S.sqlErr); }, text: S.sqlBtn })]));
+    wrap.appendChild(sqOut);
+
+    var tzTime = el('input', { class: 'dt', type: 'text', placeholder: S.tzTime, 'aria-label': S.tzTime, dir: 'ltr' });
+    var tzFrom = el('input', { class: 'dt', type: 'text', placeholder: S.tzFrom, 'aria-label': S.tzFrom, dir: 'ltr', value: 'Europe/London' });
+    var tzTo = el('textarea', { class: 'dt', placeholder: S.tzTo, 'aria-label': S.tzTo, dir: 'ltr', style: 'min-height:70px' });
+    tzTo.value = 'America/New_York\nAsia/Dubai\nAfrica/Cairo';
+    var tzOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('h2', { text: S.tz }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.tzD }));
+    wrap.appendChild(tzTime); wrap.appendChild(tzFrom); wrap.appendChild(tzTo);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () {
+      var zs = tzTo.value.split('\n').map(function (z) { return z.trim(); }).filter(Boolean);
+      show(tzOut, tzConvert(tzTime.value, tzFrom.value.trim(), zs), S.tzErr);
+    }, text: S.tzBtn })]));
+    wrap.appendChild(tzOut);
+
+    var tsIn = el('textarea', { class: 'dt', placeholder: S.tsPh, 'aria-label': S.ts, dir: 'ltr' });
+    var tsRoot = el('input', { class: 'dt', type: 'text', placeholder: S.tsRoot, 'aria-label': S.tsRoot, dir: 'ltr', value: 'Root', style: 'max-width:14em' });
+    var tsOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('h2', { text: S.ts }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.tsD }));
+    wrap.appendChild(tsIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [tsRoot, el('button', { onclick: function () {
+      var j; try { j = JSON.parse(tsIn.value); } catch (e) { show(tsOut, { ok: false, err: e.message }, S.tsErr); return; }
+      show(tsOut, tsFromJSON(j, tsRoot.value.trim() || 'Root'), S.tsErr);
+    }, text: S.tsBtn })]));
+    wrap.appendChild(tsOut);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -1492,5 +1692,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

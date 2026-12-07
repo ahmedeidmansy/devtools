@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 30, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 33, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 30);
+assert.strictEqual(D.TOOLS_META.length, 33);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 30);
+assert.strictEqual(D.TOOLS_META.length, 33);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -366,3 +366,35 @@ assert.deepStrictEqual(D.orderSections([2, 0], 4), [0, 2, 1, 3]);
 assert.deepStrictEqual(D.orderSections([], 3), [0, 1, 2]);
 assert.deepStrictEqual(D.orderSections(undefined, 2), [0, 1]);
 console.log('devtools favourites tests passed');
+
+
+/* --- batch 3: SQL formatter, time zones, JSON to TypeScript --- */
+var sq = D.sqlFormat("select a,b from t where x=1 and y='it''s' order by a desc");
+assert.strictEqual(sq.out, "SELECT a,\n  b\nFROM t\nWHERE x = 1\n  AND y = 'it''s'\nORDER BY a DESC\n");
+sq = D.sqlFormat("select count(*), max(a) from t -- note\nwhere id in (select id from u where z>2)");
+assert.ok(sq.out.indexOf('count(*),\n  max(a)') >= 0, sq.out);
+assert.ok(sq.out.indexOf('-- note') >= 0 && sq.out.indexOf('WHERE id IN (\n') >= 0, sq.out);
+assert.ok(/\n  SELECT id\n  FROM u\n  WHERE z > 2\n\)/.test(sq.out), sq.out);
+assert.strictEqual(D.sqlFormat("select 'a;b' from t").out.indexOf("'a;b'") > 0, true);
+sq = D.sqlFormat('select a from t left outer join u on t.id=u.id');
+assert.ok(sq.out.indexOf('\nLEFT OUTER JOIN u ON t.id = u.id') >= 0, sq.out);
+assert.ok(D.sqlFormat("select 'oops from t").ok === false);
+assert.strictEqual(D.sqlFormat('select x::int, a.* from t').out, 'SELECT x::int,\n  a.*\nFROM t\n');
+var z = D.tzConvert('2026-12-07 12:00', 'Europe/London', ['America/New_York', 'Asia/Dubai']);
+assert.ok(z.out.indexOf('America/New_York: 2026-12-07 07:00 (UTC-05:00)') >= 0, z.out);
+assert.ok(z.out.indexOf('Asia/Dubai: 2026-12-07 16:00 (UTC+04:00)') >= 0, z.out);
+z = D.tzConvert('2026-07-01 12:00', 'Europe/London', ['Asia/Dubai', 'Asia/Kolkata']);
+assert.ok(z.out.indexOf('Europe/London: 2026-07-01 12:00 (UTC+01:00)') >= 0 && z.out.indexOf('Asia/Dubai: 2026-07-01 15:00') >= 0 && z.out.indexOf('Asia/Kolkata: 2026-07-01 16:30 (UTC+05:30)') >= 0, z.out);
+z = D.tzConvert('2026-03-29 01:30', 'Europe/London', ['UTC']);
+assert.strictEqual(z.gap, true);
+assert.strictEqual(D.tzConvert('2026-12-07 12:00', 'Mars/Base', []).ok, false);
+assert.strictEqual(D.tzConvert('nope', 'Europe/London', []).ok, false);
+var tsr = D.tsFromJSON({ id: 1, name: 'a', tags: ['x'], owner: { email: 'e', age: null }, items: [{ sku: 's', qty: 1 }, { sku: 't', note: 'n' }], 'odd-key': true }, 'Order');
+assert.ok(tsr.out.indexOf('export interface Order {') >= 0 && tsr.out.indexOf('  tags: string[];') >= 0, tsr.out);
+assert.ok(tsr.out.indexOf('  owner: Owner;') >= 0 && tsr.out.indexOf('  age: null;') >= 0, tsr.out);
+assert.ok(tsr.out.indexOf('  items: Item[];') >= 0 && tsr.out.indexOf('  qty?: number;') >= 0 && tsr.out.indexOf('  note?: string;') >= 0, tsr.out);
+assert.ok(tsr.out.indexOf('  "odd-key": boolean;') >= 0, tsr.out);
+assert.strictEqual(D.tsFromJSON([1, 'a']).out, 'export type Root = (number | string)[];\n');
+assert.strictEqual(D.tsFromJSON([]).out, 'export type Root = unknown[];\n');
+assert.strictEqual(D.tsFromJSON(5).out, 'export type Root = number;\n');
+console.log('devtools batch-3b tests passed');
