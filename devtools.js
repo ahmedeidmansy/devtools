@@ -906,8 +906,9 @@
         if (!pattern || aiBusy) return;
         aiBusy = true; if (aiBtn) aiBtn.disabled = true;
         aiOut.textContent = S.aiLoading + '0% (' + S.aiFirst + ')';
-        var pr = buildRegexExplainPrompt(pattern, aiFl.value, langCode === 'ar' ? 'ar' : 'en');
-        AI_EXPLAIN.ask(pr, {
+        var start = function () {
+          var pr = buildRegexExplainPrompt(pattern, aiFl.value, langCode === 'ar' ? 'ar' : 'en');
+          AI_EXPLAIN.ask(pr, {
           progress: function (pct) { aiOut.textContent = S.aiLoading + pct + '% (' + S.aiFirst + ')'; },
           token: function (txt) {
             if (aiOut.dataset.streaming !== '1') { aiOut.textContent = ''; aiOut.dataset.streaming = '1'; }
@@ -915,7 +916,13 @@
           },
           done: function () { aiBusy = false; if (aiBtn) aiBtn.disabled = false; aiOut.textContent += '\n\n' + S.aiNote; },
           error: function (msg) { aiBusy = false; if (aiBtn) aiBtn.disabled = false; aiOut.textContent = S.aiErr + msg; }
-        });
+          });
+        };
+        // Some browsers expose navigator.gpu but have no usable adapter: say so cleanly.
+        navigator.gpu.requestAdapter().then(function (a) {
+          if (!a) { aiBusy = false; if (aiBtn) aiBtn.disabled = false; aiOut.textContent = S.aiNoGpu; return; }
+          start();
+        }, function () { start(); });
       };
       aiBtn = el('button', { onclick: runAi, text: S.aiBtn });
       wrap.appendChild(aiIn);
