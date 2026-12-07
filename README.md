@@ -43,6 +43,8 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - SQL formatter: keyword case, clause breaks, subquery indent; strings and comments untouched
 - Time zone compare: Intl-based, DST-aware, flags times that do not exist
 - JSON to TypeScript: interfaces from a sample, merged arrays, optional keys
+- QR code generator: own encoder (byte mode, versions 1-40, levels L/M/Q/H), SVG download; checked against an independent decoder for every version and level
+- Mock data generator: seeded, schema lines to JSON, CSV or SQL INSERTs, up to 100000 rows
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

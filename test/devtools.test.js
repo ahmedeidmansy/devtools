@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 33, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 35, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 33);
+assert.strictEqual(D.TOOLS_META.length, 35);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 33);
+assert.strictEqual(D.TOOLS_META.length, 35);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -398,3 +398,35 @@ assert.strictEqual(D.tsFromJSON([1, 'a']).out, 'export type Root = (number | str
 assert.strictEqual(D.tsFromJSON([]).out, 'export type Root = unknown[];\n');
 assert.strictEqual(D.tsFromJSON(5).out, 'export type Root = number;\n');
 console.log('devtools batch-3b tests passed');
+
+/* QR + mock data */
+assert.deepStrictEqual(D.qrRsRemainder([32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17], D.qrRsDivisor(10)), [196, 35, 39, 119, 235, 215, 231, 226, 93, 23], 'Reed-Solomon known vector (1-M)');
+var qh = D.qrEncode('HELLO', 'M');
+assert.ok(qh.ok && qh.version === 1 && qh.size === 21);
+for (var qy = 0; qy < 7; qy++) for (var qx = 0; qx < 7; qx++) {
+  var edge = qx === 0 || qy === 0 || qx === 6 || qy === 6, core = qx >= 2 && qx <= 4 && qy >= 2 && qy <= 4;
+  assert.strictEqual(qh.modules[qy][qx], edge || core, 'finder pattern');
+}
+assert.strictEqual(D.qrEncode('x'.repeat(20), 'M').version, 2);
+assert.strictEqual(D.qrEncode('a'.repeat(2331), 'L').ok, true);
+assert.strictEqual(D.qrEncode('a'.repeat(2954), 'L').ok, false);
+assert.strictEqual(D.qrEncode('', 'M').ok, false);
+assert.strictEqual(D.qrEncode('hi', 'Z').ok, false);
+assert.ok(/^<svg[^>]+viewBox="0 0 29 29"/.test(D.qrSvg(qh, 4)));
+var m1 = D.mockGenerate('id:id\nn:int(5,5)\nb:bool', 3, 'json', 7);
+assert.ok(m1.ok && m1.rows.length === 3 && m1.rows[2].id === 3 && m1.rows[0].n === 5);
+assert.strictEqual(D.mockGenerate('a:name\nb:email', 20, 'csv', 42).out, D.mockGenerate('a:name\nb:email', 20, 'csv', 42).out, 'same seed, same data');
+assert.notStrictEqual(D.mockGenerate('a:uuid', 5, 'csv', 1).out, D.mockGenerate('a:uuid', 5, 'csv', 2).out);
+assert.ok(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(D.mockGenerate('u:uuid', 1, 'json', 3).rows[0].u));
+var ms = D.mockGenerate('id:id\nname:pick(O\'Brien,Li)', 2, 'sql', 1, 'people');
+assert.ok(ms.ok && ms.out.indexOf("INSERT INTO people (id, name) VALUES (1, '") === 0 && ms.out.split('\n').length === 3, ms.out);
+assert.strictEqual(D.mockGenerate('c:pick(a b,"x")', 1, 'csv', 1).ok, true);
+assert.strictEqual(D.mockGenerate('x:nope', 1, 'json', 1).ok, false);
+assert.strictEqual(D.mockGenerate('x:id', 0, 'json', 1).ok, false);
+assert.strictEqual(D.mockGenerate('x:id', 100001, 'json', 1).ok, false);
+assert.strictEqual(D.mockGenerate('bad line', 1, 'json', 1).ok, false);
+var dts = D.mockGenerate('d:date(2024-02-01,2024-02-03)', 30, 'json', 5).rows.map(function (r) { return r.d; });
+assert.ok(dts.every(function (x) { return x >= '2024-02-01' && x <= '2024-02-03'; }));
+var fl = D.mockGenerate('f:float(1,2,3)', 20, 'json', 9).rows;
+assert.ok(fl.every(function (r) { return r.f >= 1 && r.f <= 2; }));
+console.log('devtools qr+mock tests passed');

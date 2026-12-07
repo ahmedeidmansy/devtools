@@ -983,6 +983,263 @@
     return { ok: true, out: text + '\n' };
   }
 
+  /* ---- QR code (own implementation, byte mode, ISO/IEC 18004 versions 1-40) ---- */
+  var QR_ECC = [
+    [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+    [-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]];
+  var QR_BLK = [
+    [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+    [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+    [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+    [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81]];
+  var QR_FMT = { L: 1, M: 0, Q: 3, H: 2 };
+  var QR_LV = { L: 0, M: 1, Q: 2, H: 3 };
+
+  function qrRawModules(v) {
+    var r = (16 * v + 128) * v + 64;
+    if (v >= 2) { var na = Math.floor(v / 7) + 2; r -= (25 * na - 10) * na - 55; if (v >= 7) r -= 36; }
+    return r;
+  }
+  function qrDataCodewords(v, lv) { return Math.floor(qrRawModules(v) / 8) - QR_ECC[lv][v] * QR_BLK[lv][v]; }
+
+  function qrGfMul(x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 255; }
+  function qrRsDivisor(deg) {
+    var res = []; for (var i = 0; i < deg; i++) res.push(0); res[deg - 1] = 1;
+    var root = 1;
+    for (var k = 0; k < deg; k++) {
+      for (var j = 0; j < deg; j++) { res[j] = qrGfMul(res[j], root); if (j + 1 < deg) res[j] ^= res[j + 1]; }
+      root = qrGfMul(root, 2);
+    }
+    return res;
+  }
+  function qrRsRemainder(data, div) {
+    var res = div.map(function () { return 0; });
+    data.forEach(function (b) {
+      var f = b ^ res.shift(); res.push(0);
+      div.forEach(function (c, i) { res[i] ^= qrGfMul(c, f); });
+    });
+    return res;
+  }
+
+  function qrEncode(text, level) {
+    level = level || 'M';
+    if (!(level in QR_LV)) return { ok: false, err: 'Level must be L, M, Q or H' };
+    var lv = QR_LV[level];
+    var bytes = Array.prototype.slice.call(new TextEncoder().encode(String(text)));
+    if (!bytes.length) return { ok: false, err: 'Nothing to encode' };
+    var ver = 0;
+    for (var v = 1; v <= 40; v++) {
+      var cc = v < 10 ? 8 : 16;
+      if (4 + cc + bytes.length * 8 <= qrDataCodewords(v, lv) * 8) { ver = v; break; }
+    }
+    if (!ver) return { ok: false, err: 'Text too long for a QR code at this level' };
+    var bits = [];
+    function put(val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+    put(4, 4); put(bytes.length, ver < 10 ? 8 : 16);
+    bytes.forEach(function (b) { put(b, 8); });
+    var cap = qrDataCodewords(ver, lv) * 8;
+    put(0, Math.min(4, cap - bits.length));
+    while (bits.length % 8) bits.push(0);
+    var data = [];
+    for (var i = 0; i < bits.length; i += 8) { var x = 0; for (var j = 0; j < 8; j++) x = (x << 1) | bits[i + j]; data.push(x); }
+    for (var pad = 0xEC; data.length < cap / 8; pad ^= 0xEC ^ 0x11) data.push(pad);
+
+    var nb = QR_BLK[lv][ver], eb = QR_ECC[lv][ver], raw = Math.floor(qrRawModules(ver) / 8);
+    var short = nb - raw % nb, sl = Math.floor(raw / nb), div = qrRsDivisor(eb), blocks = [], k = 0;
+    for (var b = 0; b < nb; b++) {
+      var dl = sl - eb + (b < short ? 0 : 1);
+      var d = data.slice(k, k + dl); k += dl;
+      var e = qrRsRemainder(d, div);
+      if (b < short) d.push(0);
+      blocks.push(d.concat(e));
+    }
+    var all = [];
+    for (var c = 0; c < blocks[0].length; c++) blocks.forEach(function (bl, bi) { if (c !== sl - eb || bi >= short) all.push(bl[c]); });
+
+    var size = ver * 4 + 17, m = [], fn = [];
+    for (var y = 0; y < size; y++) { m.push([]); fn.push([]); for (var xx = 0; xx < size; xx++) { m[y].push(false); fn[y].push(false); } }
+    function setF(x, y, dark) { m[y][x] = dark; fn[y][x] = true; }
+    for (var t = 0; t < size; t++) { setF(6, t, t % 2 === 0); setF(t, 6, t % 2 === 0); }
+    function finder(cx, cy) {
+      for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+        var x2 = cx + dx, y2 = cy + dy; if (x2 < 0 || y2 < 0 || x2 >= size || y2 >= size) continue;
+        var dist = Math.max(Math.abs(dx), Math.abs(dy)); setF(x2, y2, dist !== 2 && dist !== 4);
+      }
+    }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    if (ver >= 2) {
+      var na = Math.floor(ver / 7) + 2, step = ver === 32 ? 26 : Math.ceil((ver * 4 + 4) / (na * 2 - 2)) * 2, pos = [6];
+      for (var p = ver * 4 + 10; pos.length < na; p -= step) pos.splice(1, 0, p);
+      pos.forEach(function (ax, i) { pos.forEach(function (ay, j) {
+        if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) return;
+        for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) setF(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }); });
+    }
+    function drawFormat(mask) {
+      var d = (QR_FMT[level] << 3) | mask, r = d;
+      for (var i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      var f = ((d << 10) | r) ^ 0x5412;
+      function bit(i) { return ((f >>> i) & 1) !== 0; }
+      for (var i2 = 0; i2 <= 5; i2++) setF(8, i2, bit(i2));
+      setF(8, 7, bit(6)); setF(8, 8, bit(7)); setF(7, 8, bit(8));
+      for (var i3 = 9; i3 < 15; i3++) setF(14 - i3, 8, bit(i3));
+      for (var i4 = 0; i4 < 8; i4++) setF(size - 1 - i4, 8, bit(i4));
+      for (var i5 = 8; i5 < 15; i5++) setF(8, size - 15 + i5, bit(i5));
+      setF(8, size - 8, true);
+    }
+    drawFormat(0);
+    if (ver >= 7) {
+      var rem = ver;
+      for (var q = 0; q < 12; q++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+      var vb = (ver << 12) | rem;
+      for (var q2 = 0; q2 < 18; q2++) {
+        var dk = ((vb >>> q2) & 1) !== 0, a = size - 11 + q2 % 3, bb = Math.floor(q2 / 3);
+        setF(a, bb, dk); setF(bb, a, dk);
+      }
+    }
+    var idx = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) for (var jj = 0; jj < 2; jj++) {
+        var x3 = right - jj, upward = ((right + 1) & 2) === 0, y3 = upward ? size - 1 - vert : vert;
+        if (!fn[y3][x3] && idx < all.length * 8) { m[y3][x3] = ((all[idx >>> 3] >>> (7 - (idx & 7))) & 1) !== 0; idx++; }
+      }
+    }
+    function applyMask(mask) {
+      for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+        var inv;
+        switch (mask) {
+          case 0: inv = (x + y) % 2 === 0; break; case 1: inv = y % 2 === 0; break; case 2: inv = x % 3 === 0; break;
+          case 3: inv = (x + y) % 3 === 0; break; case 4: inv = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+          case 5: inv = x * y % 2 + x * y % 3 === 0; break; case 6: inv = (x * y % 2 + x * y % 3) % 2 === 0; break;
+          default: inv = ((x + y) % 2 + x * y % 3) % 2 === 0;
+        }
+        if (!fn[y][x] && inv) m[y][x] = !m[y][x];
+      }
+    }
+    function penalty() {
+      var res = 0, x, y, run, i;
+      function lineScore(get) {
+        var s = 0, runC = get(0), n = 1, hist = [0, 0, 0, 0, 0, 0, 0];
+        function addH(len) { hist.pop(); hist.unshift(len); }
+        for (var i = 1; i <= size; i++) {
+          if (i < size && get(i) === runC) n++;
+          else {
+            if (n >= 5) s += 3 + n - 5;
+            addH(n + (hist[0] === 0 ? size : 0)); // leading run padded with light border
+            if (!runC) {
+              var core = hist[1] > 0 && hist[1] === hist[2] * 1 && hist[2] === hist[4] && hist[3] === hist[1] * 3 && hist[4] === hist[1] && hist[5] === hist[1];
+              if (core) { s += 40 * ((hist[6] >= hist[1] * 4 ? 1 : 0) + (hist[0] >= hist[1] * 4 ? 1 : 0)); }
+            }
+            runC = i < size ? get(i) : runC; n = 1;
+          }
+        }
+        return s;
+      }
+      for (y = 0; y < size; y++) res += lineScore(function (i) { return m[y][i]; });
+      for (x = 0; x < size; x++) res += lineScore(function (i) { return m[i][x]; });
+      for (y = 0; y < size - 1; y++) for (x = 0; x < size - 1; x++) { var c = m[y][x]; if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) res += 3; }
+      var dark = 0; m.forEach(function (r) { r.forEach(function (c) { if (c) dark++; }); });
+      var tot = size * size; res += (Math.ceil(Math.abs(dark * 20 - tot * 10) / tot) - 1) * 10;
+      return res;
+    }
+    var best = 0, bestP = Infinity;
+    for (var mk = 0; mk < 8; mk++) {
+      applyMask(mk); drawFormat(mk);
+      var pn = penalty(); if (pn < bestP) { bestP = pn; best = mk; }
+      applyMask(mk);
+    }
+    applyMask(best); drawFormat(best);
+    return { ok: true, version: ver, size: size, modules: m, mask: best, level: level };
+  }
+
+  function qrSvg(q, border, fg, bg) {
+    border = border == null ? 4 : border; fg = fg || '#000'; bg = bg || '#fff';
+    var n = q.size + border * 2, d = [];
+    for (var y = 0; y < q.size; y++) for (var x = 0; x < q.size; x++) if (q.modules[y][x]) d.push('M' + (x + border) + ',' + (y + border) + 'h1v1h-1z');
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="' + bg + '"/><path d="' + d.join('') + '" fill="' + fg + '"/></svg>';
+  }
+
+  /* ---- Mock data generator: seeded, schema lines "name:type(args)" ---- */
+  var MOCK_FIRST = ['Omar', 'Layla', 'Noah', 'Emma', 'Yusuf', 'Sara', 'Liam', 'Mia', 'Karim', 'Nour', 'Oliver', 'Amelia', 'Hassan', 'Maya', 'Jack', 'Zara', 'Ali', 'Lina', 'Ethan', 'Ivy', 'Tariq', 'Hana', 'Leo', 'Ruby'];
+  var MOCK_LAST = ['Hassan', 'Smith', 'Khalil', 'Jones', 'Ibrahim', 'Taylor', 'Saleh', 'Brown', 'Farouk', 'Wilson', 'Nasser', 'Davies', 'Mahmoud', 'Evans', 'Aziz', 'Thomas', 'Said', 'Roberts', 'Hamdy', 'Walker'];
+  var MOCK_CITY = ['London', 'Cairo', 'Dubai', 'Manchester', 'Riyadh', 'Leeds', 'Amman', 'Glasgow', 'Doha', 'Bristol', 'Alexandria', 'Dudley', 'Kuwait City', 'Cardiff'];
+  var MOCK_COUNTRY = ['United Kingdom', 'Egypt', 'United Arab Emirates', 'Saudi Arabia', 'Jordan', 'Qatar', 'Kuwait', 'Ireland', 'Canada', 'Germany'];
+  var MOCK_COMPANY = ['Northwind', 'Bluefin Labs', 'Acacia', 'Pyramid Works', 'Lumen', 'Tidewater', 'Oasis Digital', 'Granite', 'Kestrel', 'Delta Studio'];
+  var MOCK_WORDS = ['lorem', 'ipsum', 'dolor', 'sit', 'amet', 'consectetur', 'adipiscing', 'elit', 'sed', 'do', 'eiusmod', 'tempor', 'magna', 'aliqua', 'enim', 'minim', 'veniam', 'nostrud'];
+
+  function mockRng(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function mockParseSchema(text) {
+    var fields = [], lines = String(text).split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i].trim(); if (!ln) continue;
+      var m = /^([A-Za-z_][\w]*)\s*:\s*([a-z0-9]+)\s*(?:\(([^)]*)\))?$/.exec(ln);
+      if (!m) return { ok: false, err: 'Line ' + (i + 1) + ': expected name:type or name:type(args)' };
+      var type = m[2];
+      if (['id', 'uuid', 'first', 'last', 'name', 'email', 'int', 'float', 'bool', 'date', 'city', 'country', 'company', 'word', 'phone', 'ip', 'pick'].indexOf(type) < 0) return { ok: false, err: 'Line ' + (i + 1) + ': unknown type "' + type + '"' };
+      fields.push({ name: m[1], type: type, args: m[3] ? m[3].split(',').map(function (s) { return s.trim(); }) : [] });
+    }
+    if (!fields.length) return { ok: false, err: 'Add at least one field' };
+    return { ok: true, fields: fields };
+  }
+
+  function mockValue(f, r, row) {
+    function pickOf(a) { return a[Math.floor(r() * a.length)]; }
+    function num(i, d) { var n = parseFloat(f.args[i]); return isNaN(n) ? d : n; }
+    switch (f.type) {
+      case 'id': return row + 1;
+      case 'uuid': { var h = ''; for (var i = 0; i < 32; i++) h += Math.floor(r() * 16).toString(16); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-' + '89ab'[Math.floor(r() * 4)] + h.slice(17, 20) + '-' + h.slice(20, 32); }
+      case 'first': return pickOf(MOCK_FIRST);
+      case 'last': return pickOf(MOCK_LAST);
+      case 'name': return pickOf(MOCK_FIRST) + ' ' + pickOf(MOCK_LAST);
+      case 'email': return (pickOf(MOCK_FIRST) + '.' + pickOf(MOCK_LAST) + Math.floor(r() * 100)).toLowerCase() + '@example.com';
+      case 'int': { var lo = num(0, 0), hi = num(1, 100); if (hi < lo) { var t = lo; lo = hi; hi = t; } return lo + Math.floor(r() * (Math.floor(hi) - Math.ceil(lo) + 1)); }
+      case 'float': { var l2 = num(0, 0), h2 = num(1, 1), dp = num(2, 2); return +(l2 + r() * (h2 - l2)).toFixed(dp); }
+      case 'bool': return r() < 0.5;
+      case 'date': {
+        var a = f.args[0] ? Date.parse(f.args[0]) : Date.UTC(2020, 0, 1), b = f.args[1] ? Date.parse(f.args[1]) : Date.UTC(2025, 11, 31);
+        if (isNaN(a) || isNaN(b)) return null;
+        return new Date(a + Math.floor(r() * (b - a + 1))).toISOString().slice(0, 10);
+      }
+      case 'city': return pickOf(MOCK_CITY);
+      case 'country': return pickOf(MOCK_COUNTRY);
+      case 'company': return pickOf(MOCK_COMPANY);
+      case 'word': return pickOf(MOCK_WORDS);
+      case 'phone': return '+44 7' + (100 + Math.floor(r() * 900)) + ' ' + (100000 + Math.floor(r() * 900000));
+      case 'ip': return [10, Math.floor(r() * 256), Math.floor(r() * 256), 1 + Math.floor(r() * 254)].join('.');
+      case 'pick': return f.args.length ? pickOf(f.args) : null;
+    }
+    return null;
+  }
+
+  function mockGenerate(schemaText, rows, format, seed, table) {
+    var ps = mockParseSchema(schemaText); if (!ps.ok) return ps;
+    rows = Math.floor(Number(rows));
+    if (!(rows >= 1) || rows > 100000) return { ok: false, err: 'Rows must be 1 to 100000' };
+    var r = mockRng(seed == null || seed === '' ? 1 : Number(seed)), data = [];
+    for (var i = 0; i < rows; i++) { var o = {}; ps.fields.forEach(function (f) { o[f.name] = mockValue(f, r, i); }); data.push(o); }
+    var names = ps.fields.map(function (f) { return f.name; });
+    if (format === 'json') return { ok: true, out: JSON.stringify(data, null, 2), rows: data };
+    function csvCell(v) { var s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+    if (format === 'csv') return { ok: true, out: [names.join(',')].concat(data.map(function (o) { return names.map(function (n) { return csvCell(o[n]); }).join(','); })).join('\n') + '\n', rows: data };
+    if (format === 'sql') {
+      var tn = /^[A-Za-z_]\w*$/.test(table || '') ? table : 'mock_data';
+      function lit(v) { return v == null ? 'NULL' : typeof v === 'number' ? String(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : "'" + String(v).replace(/'/g, "''") + "'"; }
+      return { ok: true, out: data.map(function (o) { return 'INSERT INTO ' + tn + ' (' + names.join(', ') + ') VALUES (' + names.map(function (n) { return lit(o[n]); }).join(', ') + ');'; }).join('\n') + '\n', rows: data };
+    }
+    return { ok: false, err: 'Format must be json, csv or sql' };
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -1017,7 +1274,9 @@
     { search: 'ascii table character codes reference جدول اسكي رموز أكواد' },
     { search: 'sql formatter beautify query format select تنسيق استعلام قاعدة بيانات' },
     { search: 'time zone timezone compare convert world clock meeting منطقة زمنية توقيت مقارنة تحويل' },
-    { search: 'json to typescript interface types generate ts تحويل جيسون تايب سكريبت واجهات' }
+    { search: 'json to typescript interface types generate ts تحويل جيسون تايب سكريبت واجهات' },
+    { search: 'qr code generator svg barcode رمز كيو آر باركود توليد' },
+    { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -1085,6 +1344,8 @@
       sql: 'SQL formatter', sqlD: 'Uppercases keywords, breaks lines at clauses, indents subqueries. Strings and comments are kept as written. Dialect-neutral.', sqlPh: 'paste SQL here', sqlBtn: 'Format', sqlErr: 'Could not format: ',
       tz: 'Time zone compare', tzD: 'Convert one local time to several zones, with daylight saving applied. Zones are IANA names such as Europe/London, one per line.', tzTime: 'Local time (YYYY-MM-DD HH:MM)', tzFrom: 'From zone, e.g. Europe/London', tzTo: 'To zones, one per line', tzBtn: 'Convert', tzErr: 'Could not convert: ',
       ts: 'JSON to TypeScript', tsD: 'Generates interfaces from a JSON sample. Arrays of objects are merged, missing keys become optional.', tsPh: 'paste a JSON sample', tsRoot: 'Root type name', tsBtn: 'Generate', tsErr: 'Could not generate: ',
+      qr: 'QR code generator', qrD: 'Made in your browser. Download as SVG. Nothing is sent anywhere.', qrPh: 'text or link to encode', qrBtn: 'Make QR code', qrErr: 'Could not make QR code: ', qrDl: 'Download SVG', qrInfo: 'Version {v}, {n}x{n} modules, mask {m}',
+      mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
     ar: {
@@ -1128,6 +1389,8 @@
       sql: 'منسّق SQL', sqlD: 'يكبّر الكلمات المفتاحية، ويكسر الأسطر عند العبارات، ويزيح الاستعلامات الفرعية. النصوص والتعليقات تبقى كما كُتبت. لا يرتبط بلهجة معينة.', sqlPh: 'الصق SQL هنا', sqlBtn: 'نسّق', sqlErr: 'تعذّر التنسيق: ',
       tz: 'مقارنة المناطق الزمنية', tzD: 'حوّل وقتًا محليًا إلى عدة مناطق مع احتساب التوقيت الصيفي. المناطق بأسماء IANA مثل Europe/London، واحدة في كل سطر.', tzTime: 'الوقت المحلي (YYYY-MM-DD HH:MM)', tzFrom: 'من منطقة، مثل Europe/London', tzTo: 'إلى مناطق، واحدة في كل سطر', tzBtn: 'حوّل', tzErr: 'تعذّر التحويل: ',
       ts: 'JSON إلى TypeScript', tsD: 'يولّد واجهات من عينة JSON. تُدمج مصفوفات الكائنات، والمفاتيح الناقصة تصير اختيارية.', tsPh: 'الصق عينة JSON', tsRoot: 'اسم النوع الجذري', tsBtn: 'ولّد', tsErr: 'تعذّر التوليد: ',
+      qr: 'مولّد رمز QR', qrD: 'يُنشأ داخل متصفحك. نزّله بصيغة SVG. لا يُرسل شيء لأي جهة.', qrPh: 'النص أو الرابط المراد ترميزه', qrBtn: 'أنشئ الرمز', qrErr: 'تعذّر إنشاء الرمز: ', qrDl: 'تنزيل SVG', qrInfo: 'الإصدار {v}، {n}×{n} وحدة، القناع {m}',
+      mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
   };
@@ -1629,6 +1892,53 @@
     }, text: S.tsBtn })]));
     wrap.appendChild(tsOut);
 
+    var qrIn = el('textarea', { class: 'dt', placeholder: S.qrPh, 'aria-label': S.qr, dir: 'ltr', style: 'min-height:70px' });
+    var qrLevel = el('select', { class: 'dt', 'aria-label': 'ECC', style: 'max-width:6em' }, ['L', 'M', 'Q', 'H'].map(function (l) { return el('option', { value: l, text: l }); }));
+    qrLevel.value = 'M';
+    var qrBox = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var qrDl = el('button', { type: 'button', text: S.qrDl, style: 'display:none' });
+    var qrSvgText = '';
+    wrap.appendChild(el('h2', { text: S.qr }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.qrD }));
+    wrap.appendChild(qrIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [qrLevel, el('button', { onclick: function () {
+      var q = qrEncode(qrIn.value, qrLevel.value);
+      qrBox.classList.toggle('err', !q.ok);
+      if (!q.ok) { qrBox.textContent = S.qrErr + q.err; qrDl.style.display = 'none'; return; }
+      qrSvgText = qrSvg(q, 4);
+      qrBox.innerHTML = qrSvgText;
+      var sv = qrBox.firstChild; sv.setAttribute('width', '240'); sv.setAttribute('height', '240'); sv.setAttribute('role', 'img'); sv.setAttribute('aria-label', 'QR');
+      qrBox.appendChild(el('div', { class: 'muted', text: S.qrInfo.replace('{v}', q.version).replace(/\{n\}/g, q.size).replace('{m}', q.mask) }));
+      qrDl.style.display = '';
+    }, text: S.qrBtn }), qrDl]));
+    qrDl.addEventListener('click', function () {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([qrSvgText], { type: 'image/svg+xml' })); a.download = 'qr.svg'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+    wrap.appendChild(qrBox);
+
+    var mkSchema = el('textarea', { class: 'dt', 'aria-label': S.mk, dir: 'ltr' });
+    mkSchema.value = 'id:id\nname:name\nemail:email\nage:int(18,65)\ncity:city\njoined:date(2020-01-01,2025-12-31)\nactive:bool';
+    var mkRows = el('input', { class: 'dt', type: 'number', value: '10', min: '1', max: '100000', 'aria-label': S.mkRows, title: S.mkRows, style: 'max-width:7em' });
+    var mkSeed = el('input', { class: 'dt', type: 'number', value: '1', 'aria-label': S.mkSeed, title: S.mkSeed, style: 'max-width:7em' });
+    var mkFmt = el('select', { class: 'dt', 'aria-label': 'format', style: 'max-width:7em' }, ['json', 'csv', 'sql'].map(function (l) { return el('option', { value: l, text: l.toUpperCase() }); }));
+    var mkTable = el('input', { class: 'dt', type: 'text', value: 'users', 'aria-label': S.mkTable, title: S.mkTable, dir: 'ltr', style: 'max-width:9em' });
+    var mkOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr', style: 'max-height:20em;overflow:auto' });
+    var mkDl = el('button', { type: 'button', text: S.mkDl, style: 'display:none' });
+    var mkText = '';
+    wrap.appendChild(el('h2', { text: S.mk }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.mkD }));
+    wrap.appendChild(mkSchema);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [mkRows, mkSeed, mkFmt, mkTable, el('button', { onclick: function () {
+      var g = mockGenerate(mkSchema.value, mkRows.value, mkFmt.value, mkSeed.value, mkTable.value.trim());
+      mkOut.classList.toggle('err', !g.ok);
+      if (!g.ok) { mkOut.textContent = S.mkErr + g.err; mkDl.style.display = 'none'; return; }
+      mkText = g.out; mkOut.textContent = g.out.length > 60000 ? g.out.slice(0, 60000) + '\n...' : g.out; mkDl.style.display = '';
+    }, text: S.mkBtn }), mkDl]));
+    mkDl.addEventListener('click', function () {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([mkText], { type: 'text/plain' })); a.download = 'mock.' + mkFmt.value; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+    wrap.appendChild(mkOut);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -1692,5 +2002,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });
