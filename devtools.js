@@ -1493,7 +1493,18 @@
         var tb = { name: name, alias: alias, cols: [], note: tset.note || null, color: tset.headercolor || null };
         while (!isP('}')) {
           if (p >= toks.length) fail('unclosed table "' + name + '"');
-          if (isKw('indexes') && toks[p + 1] && toks[p + 1].v === '{') { p++; skipBlock(); continue; }
+          if (isKw('indexes') && toks[p + 1] && toks[p + 1].v === '{') {
+            p += 2;
+            while (!isP('}')) {
+              if (p >= toks.length) fail('unclosed indexes block');
+              var icols = [];
+              if (isP('(')) { p++; while (!isP(')')) { if (p >= toks.length) fail('unclosed index columns'); if (isP(',')) { p++; continue; } icols.push(toks[p].v); p++; } p++; } else icols.push(ident());
+              var ist = isP('[') ? settings() : {};
+              if (ist.pk || ist['primary key']) icols.forEach(function (cn) { tb.cols.forEach(function (c) { if (c.name === cn) c.pk = true; }); });
+              if (ist.unique && icols.length === 1) tb.cols.forEach(function (c) { if (c.name === icols[0]) c.unique = true; });
+            }
+            p++; continue;
+          }
           if (isKw('note') && toks[p + 1] && toks[p + 1].v === ':') { p += 2; tb.note = valueTok(); continue; }
           if (isKw('note') && toks[p + 1] && toks[p + 1].v === '{') { p += 2; tb.note = valueTok(); expectP('}'); continue; }
           var cname = ident(), type = ident();
@@ -1644,6 +1655,443 @@
     });
     return out.join('\n').replace(/\n+$/, '') + '\n';
   }
+
+  /* ---- SQL DDL (CREATE TABLE / ALTER TABLE ... FOREIGN KEY / CREATE TYPE ... ENUM) to DBML ---- */
+  function ddlStatements(sql) {
+    var out = [], cur = '', i = 0, n = sql.length;
+    while (i < n) {
+      var c = sql.charAt(i), d = sql.charAt(i + 1);
+      if (c === '-' && d === '-') { while (i < n && sql.charAt(i) !== '\n') i++; cur += ' '; continue; }
+      if (c === '/' && d === '*') { var e = sql.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; cur += ' '; continue; }
+      if (c === "'" || c === '"' || c === '`') {
+        var q = c, j = i + 1;
+        while (j < n) { if (sql.charAt(j) === q) { if (sql.charAt(j + 1) === q) { j += 2; continue; } break; } if (q === "'" && sql.charAt(j) === '\\') j++; j++; }
+        cur += sql.slice(i, j + 1); i = j + 1; continue;
+      }
+      if (c === '$' && /^\$[A-Za-z_]*\$/.test(sql.slice(i))) {
+        var tag = sql.slice(i).match(/^\$[A-Za-z_]*\$/)[0], e2 = sql.indexOf(tag, i + tag.length);
+        var endAt = e2 < 0 ? n : e2 + tag.length; cur += sql.slice(i, endAt); i = endAt; continue;
+      }
+      if (c === ';') { if (cur.trim()) out.push(cur.trim()); cur = ''; i++; continue; }
+      cur += c; i++;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+  function ddlTok(s) {
+    var toks = [], i = 0, n = s.length;
+    while (i < n) {
+      var c = s.charAt(i);
+      if (/\s/.test(c)) { i++; continue; }
+      var st = i;
+      if (c === "'") {
+        var v = ''; i++;
+        while (i < n) { var ch = s.charAt(i); if (ch === "'") { if (s.charAt(i + 1) === "'") { v += "'"; i += 2; continue; } break; } if (ch === '\\' && i + 1 < n) { v += s.charAt(i + 1); i += 2; continue; } v += ch; i++; }
+        i++; toks.push({ k: 's', v: v, a: st, b: i }); continue;
+      }
+      if (c === '"' || c === '`') {
+        var v2 = ''; i++;
+        while (i < n) { var c2 = s.charAt(i); if (c2 === c) { if (s.charAt(i + 1) === c) { v2 += c; i += 2; continue; } break; } v2 += c2; i++; }
+        i++; toks.push({ k: 'q', v: v2, a: st, b: i }); continue;
+      }
+      if (c === '[') {
+        if (s.charAt(i + 1) === ']') { toks.push({ k: 'x', v: '[]', a: st, b: i + 2 }); i += 2; continue; }
+        var e = s.indexOf(']', i); if (e < 0) e = n; toks.push({ k: 'q', v: s.slice(i + 1, e), a: st, b: e + 1 }); i = e + 1; continue;
+      }
+      if (c === '(') {
+        var depth = 1, j = i + 1;
+        while (j < n && depth) {
+          var cj = s.charAt(j);
+          if (cj === "'" || cj === '"' || cj === '`') { var q = cj; j++; while (j < n && s.charAt(j) !== q) { if (q === "'" && s.charAt(j) === '\\') j++; j++; } }
+          else if (cj === '(') depth++; else if (cj === ')') depth--;
+          j++;
+        }
+        toks.push({ k: 'p', v: s.slice(i + 1, j - 1), a: st, b: j }); i = j; continue;
+      }
+      var m = /^[A-Za-z0-9_$@#]+/.exec(s.slice(i));
+      if (m) { toks.push({ k: 'w', v: m[0], a: st, b: i + m[0].length }); i += m[0].length; continue; }
+      toks.push({ k: 'x', v: c, a: st, b: i + 1 }); i++;
+    }
+    return toks;
+  }
+  function ddlSplitTop(s) {
+    var parts = [], cur = '', depth = 0, i = 0;
+    while (i < s.length) {
+      var c = s.charAt(i);
+      if (c === "'" || c === '"' || c === '`') { var q = c, j = i + 1; while (j < s.length && s.charAt(j) !== q) { if (q === "'" && s.charAt(j) === '\\') j++; j++; } cur += s.slice(i, j + 1); i = j + 1; continue; }
+      if (c === '(') depth++; else if (c === ')') depth--;
+      if (c === ',' && depth === 0) { parts.push(cur); cur = ''; } else cur += c;
+      i++;
+    }
+    if (cur.trim()) parts.push(cur);
+    return parts;
+  }
+  function ddlToDbml(sql) {
+    try {
+      var tables = [], enums = [], refs = [], warnings = [], ignored = 0;
+      var byKey = {};
+      function key(n) { return n.toLowerCase(); }
+      function isW(t, w) { return t && t.k === 'w' && t.v.toLowerCase() === w; }
+      function idOf(t) { return t && (t.k === 'q' || t.k === 'w') ? t.v : null; }
+      function readName(toks, p) {
+        var parts = [], t = toks[p.i];
+        if (!idOf(t)) throw new Error('expected a table name near "' + (t ? t.v : 'end') + '"');
+        parts.push(t.v); p.i++;
+        while (toks[p.i] && toks[p.i].v === '.' && toks[p.i].k === 'x' && idOf(toks[p.i + 1])) { parts.push(toks[p.i + 1].v); p.i += 2; }
+        return parts.join('.');
+      }
+      function colList(inner) {
+        return ddlSplitTop(inner).map(function (x) {
+          var t = ddlTok(x.trim()); var f = t[0]; if (!idOf(f)) return null; return f.v;
+        }).filter(Boolean);
+      }
+      function addEnum(name, vals) { var ex = enums.filter(function (e) { return e.name === name; })[0]; if (!ex) enums.push({ name: name, values: vals }); }
+      function lookup(name) { return byKey[key(name)] || byKey[key(name.split('.').pop())] || null; }
+      function skipActions(toks, p) {
+        while (isW(toks[p.i], 'on') && toks[p.i + 1] && (isW(toks[p.i + 1], 'delete') || isW(toks[p.i + 1], 'update'))) {
+          p.i += 3;
+          if ((isW(toks[p.i - 1], 'set') || isW(toks[p.i - 1], 'no')) && toks[p.i]) p.i++;
+          if (toks[p.i] && toks[p.i].k === 'p') p.i++;
+        }
+        while (toks[p.i] && toks[p.i].k === 'w' && /^(match|deferrable|initially|deferred|immediate|not|full|simple|partial)$/i.test(toks[p.i].v) && !(isW(toks[p.i], 'not') && isW(toks[p.i + 1], 'null'))) p.i++;
+      }
+      function addFk(tb, cols, toks, p) {
+        var target = readName(toks, p), tcols = null;
+        if (toks[p.i] && toks[p.i].k === 'p') { tcols = colList(toks[p.i].v); p.i++; }
+        skipActions(toks, p);
+        tb.fks.push({ cols: cols, table: target, tcols: tcols });
+      }
+      function parseTable(stmt) {
+        var toks = ddlTok(stmt), p = { i: 0 };
+        while (toks[p.i] && !isW(toks[p.i], 'table')) p.i++;
+        p.i++;
+        if (isW(toks[p.i], 'if') && isW(toks[p.i + 1], 'not') && isW(toks[p.i + 2], 'exists')) p.i += 3;
+        var name = readName(toks, p);
+        if (!toks[p.i] || toks[p.i].k !== 'p') { ignored++; warnings.push('Skipped table "' + name + '": no column list (LIKE, AS SELECT or similar).'); return; }
+        var tb = { name: name, cols: [], pks: [], uniques: [], fks: [], note: null };
+        var items = ddlSplitTop(toks[p.i].v);
+        items.forEach(function (item) {
+          var t = ddlTok(item.trim()), q = { i: 0 };
+          if (!t.length) return;
+          if (isW(t[0], 'constraint')) { q.i = 2; }
+          var h = t[q.i]; if (!h) return;
+          var hv = h.k === 'w' ? h.v.toLowerCase() : '';
+          if (hv === 'primary' && isW(t[q.i + 1], 'key')) { var pp = t[q.i + 2]; if (pp && pp.k === 'p') tb.pks = tb.pks.concat(colList(pp.v)); return; }
+          if (hv === 'foreign' && isW(t[q.i + 1], 'key')) {
+            q.i += 2; if (t[q.i] && t[q.i].k !== 'p') q.i++;
+            var cp = t[q.i]; if (!cp || cp.k !== 'p') return; q.i++;
+            if (!isW(t[q.i], 'references')) return; q.i++;
+            addFk(tb, colList(cp.v), t, q); return;
+          }
+          if (hv === 'unique') { q.i++; if (isW(t[q.i], 'key') || isW(t[q.i], 'index')) q.i++; if (t[q.i] && t[q.i].k !== 'p') q.i++; if (t[q.i] && t[q.i].k === 'p') tb.uniques.push(colList(t[q.i].v)); return; }
+          if (/^(check|key|index|fulltext|spatial|exclude|like|period)$/.test(hv)) return;
+          // column
+          var cname = idOf(h); if (!cname) return;
+          q.i++;
+          var words = [], tparg = null, arr = false;
+          var STOP = /^(not|null|primary|unique|default|references|check|auto_increment|autoincrement|generated|collate|comment|constraint|on|as|key|identity|unsigned|signed|zerofill|invisible|visible|stored|virtual)$/i;
+          while (t[q.i]) {
+            var tk = t[q.i];
+            if (tk.k === 'w' && STOP.test(tk.v)) break;
+            if (tk.k === 'w' && tk.v.toLowerCase() === 'character' && isW(t[q.i + 1], 'set')) break;
+            if (tk.k === 'w') { words.push(tk.v); q.i++; continue; }
+            if (tk.k === 'q' && !words.length) { words.push(tk.v); q.i++; continue; }
+            if (tk.k === 'p' && tparg === null) { tparg = tk.v; q.i++; continue; }
+            if (tk.k === 'x' && tk.v === '[]') { arr = true; q.i++; continue; }
+            if (tk.k === 'x' && tk.v === '.' && words.length) { q.i++; if (t[q.i]) { words[words.length - 1] += '.' + t[q.i].v; q.i++; } continue; }
+            break;
+          }
+          var col = { name: cname, type: '', pk: false, notNull: false, unique: false, increment: false, def: null, note: null, fk: null };
+          var tl = words.join(' ').toLowerCase().replace(/\s+/g, ' ');
+          var typ;
+          if (/^(serial|serial4|serial2|serial8|smallserial|bigserial)$/.test(tl)) { col.increment = true; typ = tl === 'bigserial' || tl === 'serial8' ? 'bigint' : tl === 'smallserial' || tl === 'serial2' ? 'smallint' : 'int'; }
+          else if (tl === 'character varying') typ = 'varchar' + (tparg !== null ? '(' + tparg.trim() + ')' : '');
+          else if (tl === 'character') typ = 'char' + (tparg !== null ? '(' + tparg.trim() + ')' : '');
+          else if (/^timestamp with(out)? time zone$/.test(tl)) typ = tl.indexOf('without') >= 0 ? 'timestamp' : 'timestamptz';
+          else if (/^time with(out)? time zone$/.test(tl)) typ = tl.indexOf('without') >= 0 ? 'time' : 'timetz';
+          else if (tl === 'enum' || tl === 'set') {
+            if (tparg !== null && tl === 'enum') { var ev = ddlSplitTop(tparg).map(function (x) { var tt = ddlTok(x.trim())[0]; return tt ? tt.v : ''; }).filter(Boolean); var en = name.split('.').pop() + '_' + cname; addEnum(en, ev); typ = en; }
+            else typ = tl + (tparg !== null ? '(' + tparg.replace(/\s+/g, '') + ')' : '');
+          }
+          else if (tl.indexOf(' ') >= 0) typ = '"' + tl + '"' + (tparg !== null ? '' : '');
+          else typ = (words[0] || 'text') + (tparg !== null ? '(' + tparg.replace(/\s*,\s*/g, ',').trim() + ')' : '');
+          if (arr) typ += '[]';
+          col.type = typ;
+          while (t[q.i]) {
+            var m = t[q.i], mv = m.k === 'w' ? m.v.toLowerCase() : '';
+            if (mv === 'constraint') { q.i += 2; continue; }
+            if (mv === 'not' && isW(t[q.i + 1], 'null')) { col.notNull = true; q.i += 2; continue; }
+            if (mv === 'null') { q.i++; continue; }
+            if (mv === 'primary') { col.pk = true; q.i++; if (isW(t[q.i], 'key')) q.i++; continue; }
+            if (mv === 'unique') { col.unique = true; q.i++; if (isW(t[q.i], 'key')) q.i++; continue; }
+            if (mv === 'auto_increment' || mv === 'autoincrement') { col.increment = true; q.i++; continue; }
+            if (mv === 'identity') { col.increment = true; q.i++; if (t[q.i] && t[q.i].k === 'p') q.i++; continue; }
+            if (mv === 'generated') {
+              q.i++; var isId = false;
+              while (t[q.i] && !(t[q.i].k === 'w' && /^(not|null|primary|unique|default|references|constraint|comment)$/i.test(t[q.i].v))) { if (isW(t[q.i], 'identity')) isId = true; q.i++; if (isId && t[q.i] && t[q.i].k === 'p') { q.i++; break; } if (isId) break; }
+              if (isId) col.increment = true; continue;
+            }
+            if (mv === 'default') {
+              q.i++; var first = t[q.i]; if (!first) break;
+              var raw = null;
+              if (first.k === 'x' && (first.v === '-' || first.v === '+') && t[q.i + 1]) { raw = first.v + t[q.i + 1].v; q.i += 2; if (t[q.i] && t[q.i].v === '.' && t[q.i + 1] && /^\d+$/.test(t[q.i + 1].v)) { raw += '.' + t[q.i + 1].v; q.i += 2; } }
+              else if (first.k === 's') { raw = "'" + first.v.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; q.i++; }
+              else if (first.k === 'w' && t[q.i + 1] && t[q.i + 1].k === 'p' && t[q.i + 1].a === first.b) { raw = '`' + item.trim().slice(first.a, t[q.i + 1].b) + '`'; q.i += 2; }
+              else if (first.k === 'w') {
+                if (/^\d+$/.test(first.v) && t[q.i + 1] && t[q.i + 1].v === '.' && t[q.i + 2] && t[q.i + 2].k === 'w' && /^\d+$/.test(t[q.i + 2].v)) { raw = first.v + '.' + t[q.i + 2].v; q.i += 3; }
+                else { raw = /^(\d+|true|false|null)$/i.test(first.v) ? first.v : '`' + first.v + '`'; q.i++; }
+              }
+              else if (first.k === 'p') { raw = '`' + first.v + '`'; q.i++; }
+              else { q.i++; }
+              while (t[q.i] && t[q.i].k === 'x' && t[q.i].v === ':' && t[q.i + 1] && t[q.i + 1].v === ':') { q.i += 3; if (t[q.i - 1] && t[q.i] && t[q.i].k === 'p') q.i++; }
+              col.def = raw; continue;
+            }
+            if (mv === 'references') { q.i++; var fk = { cols: [cname] }; var pr = { i: q.i }; var target = readName(t, pr), tcols = null; if (t[pr.i] && t[pr.i].k === 'p') { tcols = colList(t[pr.i].v); pr.i++; } skipActions(t, pr); tb.fks.push({ cols: [cname], table: target, tcols: tcols }); q.i = pr.i; continue; }
+            if (mv === 'comment') { q.i++; if (t[q.i] && t[q.i].k === 's') { col.note = t[q.i].v; q.i++; } continue; }
+            if (mv === 'on') { var pr2 = { i: q.i }; skipActions(t, pr2); if (pr2.i === q.i) { q.i += 2; if (t[q.i] && t[q.i].k === 'p') q.i++; } else q.i = pr2.i; continue; }
+            if (mv === 'collate') { q.i += 2; continue; }
+            if (mv === 'character') { q.i += 3; continue; }
+            if (mv === 'check') { q.i++; if (t[q.i] && t[q.i].k === 'p') q.i++; continue; }
+            if (mv === 'as') { q.i++; if (t[q.i] && t[q.i].k === 'p') q.i++; continue; }
+            q.i++;
+          }
+          tb.cols.push(col);
+        });
+        if (!tb.cols.length) { warnings.push('Skipped table "' + name + '": no columns found.'); return; }
+        tables.push(tb); byKey[key(name)] = tb;
+      }
+      function parseAlter(stmt) {
+        var toks = ddlTok(stmt), p = { i: 0 };
+        while (toks[p.i] && !isW(toks[p.i], 'table')) p.i++;
+        p.i++;
+        if (isW(toks[p.i], 'only')) p.i++;
+        if (isW(toks[p.i], 'if') && isW(toks[p.i + 1], 'exists')) p.i += 2;
+        var name = readName(toks, p), tb = lookup(name);
+        if (!tb) { ignored++; return; }
+        var rest = stmt.slice(toks[p.i] ? toks[p.i].a : stmt.length);
+        ddlSplitTop(rest).forEach(function (act) {
+          var t = ddlTok(act.trim()), q = { i: 0 };
+          if (!isW(t[0], 'add')) return; q.i = 1;
+          if (isW(t[q.i], 'constraint')) q.i += 2;
+          if (isW(t[q.i], 'primary') && isW(t[q.i + 1], 'key') && t[q.i + 2] && t[q.i + 2].k === 'p') { tb.pks = tb.pks.concat(colList(t[q.i + 2].v)); return; }
+          if (isW(t[q.i], 'foreign') && isW(t[q.i + 1], 'key')) {
+            q.i += 2; if (t[q.i] && t[q.i].k !== 'p') q.i++;
+            var cp = t[q.i]; if (!cp || cp.k !== 'p') return; q.i++;
+            if (!isW(t[q.i], 'references')) return; q.i++;
+            addFk(tb, colList(cp.v), t, q); return;
+          }
+          if (isW(t[q.i], 'unique')) { q.i++; if (t[q.i] && t[q.i].k !== 'p') q.i++; if (t[q.i] && t[q.i].k === 'p') tb.uniques.push(colList(t[q.i].v)); }
+        });
+      }
+      ddlStatements(String(sql)).forEach(function (stmt) {
+        var toks = ddlTok(stmt), w = [];
+        for (var i = 0; i < toks.length && w.length < 6; i++) if (toks[i].k === 'w') w.push(toks[i].v.toLowerCase());
+        var head = w.join(' ');
+        if (/^create (or replace )?((global |local )?(temp|temporary) |unlogged )?table\b/.test(head)) parseTable(stmt);
+        else if (/^alter table\b/.test(head)) parseAlter(stmt);
+        else if (/^create type\b/.test(head)) {
+          var q = { i: 0 }; while (toks[q.i] && !isW(toks[q.i], 'type')) q.i++; q.i++;
+          var nm = readName(toks, q);
+          if (isW(toks[q.i], 'as') && isW(toks[q.i + 1], 'enum') && toks[q.i + 2] && toks[q.i + 2].k === 'p') addEnum(nm, ddlSplitTop(toks[q.i + 2].v).map(function (x) { var tt = ddlTok(x.trim())[0]; return tt ? tt.v : ''; }).filter(Boolean));
+          else ignored++;
+        } else ignored++;
+      });
+      if (!tables.length) return { ok: false, err: 'No CREATE TABLE statements found.' };
+      function dq(n) { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? n : '"' + n.replace(/"/g, '\\"') + '"'; }
+      function dqn(n) { return n.split('.').map(dq).join('.'); }
+      function str(s) { return "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
+      var out = [];
+      enums.forEach(function (e) { out.push('Enum ' + dqn(e.name) + ' {\n' + e.values.map(function (v) { return '  ' + dq(v); }).join('\n') + '\n}\n'); });
+      var refLines = [];
+      tables.forEach(function (tb) {
+        var pkSet = {}; tb.pks.forEach(function (c) { pkSet[c.toLowerCase()] = 1; });
+        var single = tb.pks.length === 1;
+        var lines = tb.cols.map(function (c) {
+          var s = [];
+          if (c.pk || (single && pkSet[c.name.toLowerCase()])) s.push('pk');
+          if (c.increment) s.push('increment');
+          if (c.notNull && !(c.pk || (single && pkSet[c.name.toLowerCase()]))) s.push('not null');
+          var uniq = c.unique || tb.uniques.some(function (u) { return u.length === 1 && u[0].toLowerCase() === c.name.toLowerCase(); });
+          if (uniq) s.push('unique');
+          if (c.def !== null) s.push('default: ' + c.def);
+          if (c.note) s.push('note: ' + str(c.note));
+          var ty = /^[A-Za-z_][A-Za-z0-9_]*(\(.*\))?(\[\])?$/.test(c.type) || c.type.charAt(0) === '"' ? c.type : '"' + c.type + '"';
+          return '  ' + dq(c.name) + ' ' + ty + (s.length ? ' [' + s.join(', ') + ']' : '');
+        });
+        var idx = [];
+        if (tb.pks.length > 1) idx.push('    (' + tb.pks.map(dq).join(', ') + ') [pk]');
+        tb.uniques.forEach(function (u) { if (u.length > 1) idx.push('    (' + u.map(dq).join(', ') + ') [unique]'); });
+        out.push('Table ' + dqn(tb.name) + ' {\n' + lines.join('\n') + (idx.length ? '\n\n  indexes {\n' + idx.join('\n') + '\n  }' : '') + '\n}\n');
+        tb.fks.forEach(function (fk) {
+          var target = lookup(fk.table);
+          if (!target) { warnings.push('Skipped a foreign key from "' + tb.name + '" to "' + fk.table + '": that table is not in the input.'); return; }
+          var tcols = fk.tcols && fk.tcols.length ? fk.tcols : (target.pks.length ? target.pks : target.cols.filter(function (c) { return c.pk; }).map(function (c) { return c.name; }));
+          if (!tcols.length || tcols.length !== fk.cols.length) { warnings.push('Skipped a foreign key from "' + tb.name + '" to "' + target.name + '": cannot match the columns.'); return; }
+          var bad = fk.cols.some(function (c) { return !tb.cols.some(function (x) { return x.name.toLowerCase() === c.toLowerCase(); }); }) || tcols.some(function (c) { return !target.cols.some(function (x) { return x.name.toLowerCase() === c.toLowerCase(); }); });
+          if (bad) { warnings.push('Skipped a foreign key from "' + tb.name + '" to "' + target.name + '": a column name does not exist.'); return; }
+          function fix(tbl, cols) { return cols.map(function (c) { return tbl.cols.filter(function (x) { return x.name.toLowerCase() === c.toLowerCase(); })[0].name; }); }
+          var fc = fix(tb, fk.cols), tc = fix(target, tcols);
+          function ep(n, cs) { return dqn(n) + '.' + (cs.length === 1 ? dq(cs[0]) : '(' + cs.map(dq).join(', ') + ')'); }
+          var oneToOne = fk.cols.length === 1 && (tb.cols.some(function (x) { return x.name.toLowerCase() === fk.cols[0].toLowerCase() && (x.unique || (tb.pks.length === 1 && pkSet[x.name.toLowerCase()]) || x.pk && tb.pks.length < 2); }) || tb.uniques.some(function (u) { return u.length === 1 && u[0].toLowerCase() === fk.cols[0].toLowerCase(); }));
+          refLines.push('Ref: ' + ep(tb.name, fc) + ' ' + (oneToOne ? '-' : '>') + ' ' + ep(target.name, tc));
+        });
+      });
+      var dbml = out.join('\n') + (refLines.length ? '\n' + refLines.join('\n') + '\n' : '');
+      if (ignored) warnings.push('Ignored ' + ignored + ' other statement' + (ignored === 1 ? '' : 's') + ' (indexes, inserts, views and so on).');
+      var chk = dbmlParse(dbml);
+      if (!chk.ok) return { ok: false, err: 'Converted, but the result did not parse: ' + chk.err, dbml: dbml };
+      return { ok: true, dbml: dbml, tables: tables.length, refs: refLines.length, warnings: warnings };
+    } catch (e) { return { ok: false, err: e.message }; }
+  }
+
+  /* ---- Database connection string parser / builder (MySQL, MariaDB, PostgreSQL) ---- */
+  function connEngine(s) {
+    s = String(s).toLowerCase();
+    if (/^(mysql|mysql2|mariadb|mysqlx)$/.test(s)) return 'mysql';
+    if (/^(postgres|postgresql|postgis|pgsql)$/.test(s)) return 'postgres';
+    return null;
+  }
+  function connDecode(s) { try { return decodeURIComponent(s); } catch (e) { throw new Error('bad percent-encoding in "' + s + '"'); } }
+  function connEnc(s) { return encodeURIComponent(String(s)).replace(/[!'()*]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); }); }
+  function connHostPort(h) {
+    h = h.trim(); var m;
+    if ((m = /^\[([^\]]+)\](?::(\d*))?$/.exec(h))) return { host: m[1], port: m[2] || '' };
+    var i = h.lastIndexOf(':');
+    if (i >= 0 && h.indexOf(':') === i) return { host: h.slice(0, i), port: h.slice(i + 1) };
+    return { host: h, port: '' };
+  }
+  function connParse(input) {
+    try {
+      var s = String(input).trim();
+      if (!s) throw new Error('Paste a connection string first.');
+      var r = { engine: null, user: '', password: '', hosts: [], db: '', params: {}, format: '' };
+      var m = /^(jdbc:)?([a-z][a-z0-9+.\-]*):\/\/(.*)$/i.exec(s);
+      if (m) {
+        var eng = connEngine(m[2]);
+        if (!eng) throw new Error('Unsupported scheme "' + m[2] + '". This tool reads MySQL, MariaDB and PostgreSQL strings.');
+        r.engine = eng; r.format = m[1] ? 'JDBC URL' : 'URL';
+        var rest = m[3], q = '', hash = rest.indexOf('#');
+        if (hash >= 0) rest = rest.slice(0, hash);
+        var qi = rest.indexOf('?'); if (qi >= 0) { q = rest.slice(qi + 1); rest = rest.slice(0, qi); }
+        var si = rest.indexOf('/'), auth = si >= 0 ? rest.slice(0, si) : rest, path = si >= 0 ? rest.slice(si + 1) : '';
+        var at = auth.lastIndexOf('@');
+        if (at >= 0) {
+          var ui = auth.slice(0, at), ci = ui.indexOf(':');
+          r.user = connDecode(ci >= 0 ? ui.slice(0, ci) : ui); r.password = ci >= 0 ? connDecode(ui.slice(ci + 1)) : '';
+          auth = auth.slice(at + 1);
+        }
+        if (auth) {
+          var hs = []; var depth = 0, cur = '';
+          for (var i = 0; i < auth.length; i++) { var c = auth.charAt(i); if (c === '[') depth++; if (c === ']') depth--; if (c === ',' && !depth) { hs.push(cur); cur = ''; } else cur += c; }
+          hs.push(cur);
+          r.hosts = hs.map(function (h) { var hp = connHostPort(connDecode(h)); return hp; }).filter(function (h) { return h.host || h.port; });
+        }
+        r.db = connDecode(path.split('/')[0] || '');
+        if (q) q.split(/[&;]/).forEach(function (kv) { if (!kv) return; var e = kv.indexOf('='); var k = connDecode((e >= 0 ? kv.slice(0, e) : kv).replace(/\+/g, ' ')), v = e >= 0 ? connDecode(kv.slice(e + 1).replace(/\+/g, ' ')) : ''; r.params[k] = v; });
+        if (m[1]) {
+          if (r.params.user !== undefined) { r.user = r.user || r.params.user; delete r.params.user; }
+          if (r.params.password !== undefined) { r.password = r.password || r.params.password; delete r.params.password; }
+        }
+      } else if (/^\s*[\w ]+\s*=/.test(s) && s.indexOf(';') >= 0 || /^\s*(server|host|data source|hostname)\s*=/i.test(s) && s.indexOf(' ') < 0 && s.indexOf(';') >= 0) {
+        r.format = 'ADO.NET style';
+        var keys = {};
+        var segs = [], sc = '', sq = '';
+        for (var si2 = 0; si2 < s.length; si2++) {
+          var ch2 = s.charAt(si2);
+          if (sq) { sc += ch2; if (ch2 === sq) sq = ''; }
+          else if (ch2 === '"' || ch2 === "'") { sc += ch2; if (/=\s*$/.test(sc.slice(0, -1))) sq = ch2; }
+          else if (ch2 === ';') { segs.push(sc); sc = ''; }
+          else sc += ch2;
+        }
+        segs.push(sc);
+        segs.forEach(function (part) {
+          if (!part.trim()) return; var e = part.indexOf('='); if (e < 0) throw new Error('Expected key=value, got "' + part.trim() + '"');
+          var k = part.slice(0, e).trim().toLowerCase(), v = part.slice(e + 1).trim();
+          if (v.charAt(0) === '"' && v.charAt(v.length - 1) === '"') v = v.slice(1, -1).replace(/""/g, '"');
+          else if (v.charAt(0) === "'" && v.charAt(v.length - 1) === "'") v = v.slice(1, -1).replace(/''/g, "'");
+          keys[k] = v;
+        });
+        var host = null, port = '';
+        ['host', 'server', 'data source', 'datasource', 'hostname', 'address', 'addr', 'network address'].forEach(function (k) { if (host === null && keys[k] !== undefined) { host = keys[k]; delete keys[k]; } });
+        ['port'].forEach(function (k) { if (keys[k] !== undefined) { port = keys[k]; delete keys[k]; } });
+        var hp = connHostPort(host || ''); if (!port) port = hp.port;
+        r.hosts = host === null ? [] : [{ host: hp.host, port: port }];
+        ['database', 'initial catalog', 'dbname'].forEach(function (k) { if (keys[k] !== undefined) { r.db = keys[k]; delete keys[k]; } });
+        var mysqlish = keys.uid !== undefined || keys.pwd !== undefined || keys['user id'] !== undefined && keys.username === undefined && false;
+        ['username', 'user id', 'uid', 'user', 'userid'].forEach(function (k) { if (keys[k] !== undefined) { if (!r.user) r.user = keys[k]; delete keys[k]; } });
+        ['password', 'pwd'].forEach(function (k) { if (keys[k] !== undefined) { if (!r.password) r.password = keys[k]; delete keys[k]; } });
+        Object.keys(keys).forEach(function (k) { r.params[k] = keys[k]; });
+        r.engine = mysqlish || r.hosts[0] && r.hosts[0].port === '3306' ? 'mysql' : 'postgres';
+        r.guessed = true;
+      } else if (/^\s*[A-Za-z_]+\s*=/.test(s)) {
+        r.format = 'libpq keywords'; r.engine = 'postgres';
+        var i2 = 0, n = s.length, kv = {};
+        while (i2 < n) {
+          while (i2 < n && /\s/.test(s.charAt(i2))) i2++;
+          if (i2 >= n) break;
+          var ks = i2; while (i2 < n && /[A-Za-z_]/.test(s.charAt(i2))) i2++;
+          var key = s.slice(ks, i2); while (i2 < n && /\s/.test(s.charAt(i2))) i2++;
+          if (!key || s.charAt(i2) !== '=') throw new Error('Expected key=value near "' + s.slice(ks, ks + 12) + '"');
+          i2++; while (i2 < n && /\s/.test(s.charAt(i2))) i2++;
+          var val = '';
+          if (s.charAt(i2) === "'") { i2++; while (i2 < n && s.charAt(i2) !== "'") { if (s.charAt(i2) === '\\' && i2 + 1 < n) i2++; val += s.charAt(i2); i2++; } if (i2 >= n) throw new Error('Unclosed quote in the connection string.'); i2++; }
+          else { while (i2 < n && !/\s/.test(s.charAt(i2))) { if (s.charAt(i2) === '\\' && i2 + 1 < n) i2++; val += s.charAt(i2); i2++; } }
+          kv[key.toLowerCase()] = val;
+        }
+        var hosts = (kv.host || kv.hostaddr || '').split(',').filter(function (x) { return x !== ''; }), ports = (kv.port || '').split(',');
+        r.hosts = hosts.map(function (h, ix) { return { host: h, port: ports[ix] !== undefined ? ports[ix] : (ports.length === 1 ? ports[0] : '') }; });
+        r.user = kv.user || ''; r.password = kv.password || ''; r.db = kv.dbname || '';
+        ['host', 'hostaddr', 'port', 'user', 'password', 'dbname'].forEach(function (k) { delete kv[k]; });
+        Object.keys(kv).forEach(function (k) { r.params[k] = kv[k]; });
+      } else throw new Error('Not a recognised connection string. Use a URL (mysql://..., postgresql://...), a JDBC URL, libpq keywords (host=... dbname=...) or key=value;key=value.');
+      for (var hi = 0; hi < r.hosts.length; hi++) {
+        var pt = r.hosts[hi].port;
+        if (pt !== '' && (!/^\d+$/.test(pt) || +pt < 1 || +pt > 65535)) throw new Error('Port "' + pt + '" is not a number from 1 to 65535.');
+      }
+      return { ok: true, conn: r };
+    } catch (e) { return { ok: false, err: e.message }; }
+  }
+  function connBuild(c, maskPassword) {
+    var eng = c.engine === 'mysql' ? 'mysql' : 'postgres';
+    var defPort = eng === 'mysql' ? '3306' : '5432';
+    var pw = c.password ? (maskPassword ? '****' : c.password) : '';
+    var hosts = (c.hosts && c.hosts.length ? c.hosts : [{ host: '', port: '' }]);
+    function hp(h, enc) { var host = h.host.indexOf(':') >= 0 && h.host.charAt(0) !== '[' ? '[' + h.host + ']' : h.host; return (enc ? host : host) + (h.port ? ':' + h.port : ''); }
+    var params = c.params || {}, pk = Object.keys(params);
+    function qs(extra) {
+      var items = (extra || []).concat(pk.map(function (k) { return [k, params[k]]; }));
+      return items.length ? '?' + items.map(function (p) { return connEnc(p[0]) + (p[1] !== '' ? '=' + connEnc(p[1]) : ''); }).join('&') : '';
+    }
+    var auth = c.user ? connEnc(c.user) + (pw ? ':' + (maskPassword ? '****' : connEnc(c.password)) : '') + '@' : '';
+    var hostPart = hosts.map(function (h) { return hp(h); }).join(',');
+    var dbPart = c.db ? '/' + connEnc(c.db) : '';
+    var out = {};
+    out.url = (eng === 'mysql' ? 'mysql' : 'postgresql') + '://' + auth + hostPart + dbPart + qs();
+    var ju = [];
+    if (c.user) ju.push(['user', c.user]); if (c.password) ju.push(['password', maskPassword ? '****' : c.password]);
+    out.jdbc = 'jdbc:' + (eng === 'mysql' ? 'mysql' : 'postgresql') + '://' + hostPart + dbPart + qs(ju).replace('%2A%2A%2A%2A', maskPassword ? '****' : '%2A%2A%2A%2A');
+    function adoV(v) { v = String(v); return /[;"'\s=]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var h0 = hosts[0];
+    var ado = eng === 'mysql'
+      ? [['Server', h0.host], ['Port', h0.port], ['Database', c.db], ['Uid', c.user], ['Pwd', pw]]
+      : [['Host', h0.host], ['Port', h0.port], ['Database', c.db], ['Username', c.user], ['Password', pw]];
+    pk.forEach(function (k) { ado.push([k, params[k]]); });
+    out.ado = ado.filter(function (p) { return p[1] !== '' && p[1] !== undefined; }).map(function (p) { return p[0] + '=' + adoV(p[1]); }).join(';') + ';';
+    if (eng === 'postgres') {
+      function lq(v) { v = String(v); return v === '' || /[\s'\\]/.test(v) ? "'" + v.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'" : v; }
+      var kv = [];
+      var hs = hosts.map(function (h) { return h.host; }).join(','), ps = hosts.some(function (h) { return h.port; }) ? hosts.map(function (h) { return h.port || defPort; }).join(',') : '';
+      if (hs) kv.push('host=' + lq(hs)); if (ps) kv.push('port=' + lq(ps)); if (c.db) kv.push('dbname=' + lq(c.db)); if (c.user) kv.push('user=' + lq(c.user)); if (c.password) kv.push('password=' + lq(pw));
+      pk.forEach(function (k) { kv.push(k + '=' + lq(params[k])); });
+      out.libpq = kv.join(' ');
+      out.cli = 'psql' + (h0.host ? ' -h ' + shq(h0.host) : '') + (h0.port ? ' -p ' + shq(h0.port) : '') + (c.user ? ' -U ' + shq(c.user) : '') + (c.db ? ' -d ' + shq(c.db) : '');
+    } else {
+      out.cli = 'mysql' + (h0.host ? ' -h ' + shq(h0.host) : '') + (h0.port ? ' -P ' + shq(h0.port) : '') + (c.user ? ' -u ' + shq(c.user) : '') + ' -p' + (c.db ? ' ' + shq(c.db) : '');
+    }
+    out.env = 'DATABASE_URL=' + shq(out.url);
+    return out;
+  }
+  function shq(v) { v = String(v); return /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(v) ? v : "'" + v.replace(/'/g, "'\\''") + "'"; }
 
   /* ---- JSON graph viewer: containers become boxes, nested containers become linked boxes ---- */
   function jgPath(parts) {
@@ -1946,10 +2394,11 @@
     { search: 'qr code generator svg barcode رمز كيو آر باركود توليد' },
     { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' },
     { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' },
-    { search: 'dbml er diagram database schema entity relationship dbdiagram مخطط علاقات قاعدة بيانات جداول' },
+    { search: 'dbml er diagram sql ddl create table import database schema entity relationship dbdiagram مخطط علاقات قاعدة بيانات جداول' },
     { search: 'json graph viewer tree visualize crack diagram nodes مخطط جيسون رسم شجرة عرض' },
     { search: 'mermaid diagram editor flowchart sequence gantt er class state live preview مخطط ميرميد محرر رسم انسيابي' },
-    { search: 'openapi swagger validator api spec yaml json endpoints docs preview تحقق واجهة برمجة مواصفات توثيق' }
+    { search: 'openapi swagger validator api spec yaml json endpoints docs preview تحقق واجهة برمجة مواصفات توثيق' },
+    { search: 'database connection string parser builder mysql postgres postgresql jdbc url libpq dsn uri سلسلة اتصال قاعدة بيانات' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -2023,6 +2472,8 @@
       jg: 'JSON graph viewer', jgD: 'Draws JSON as linked boxes. Click a box title to fold or unfold it, click a row to see its path. Runs on your device.', jgBtn: 'Draw graph', jgFold: 'Fold all', jgUnfold: 'Unfold all', jgDl: 'Download SVG', jgSearch: 'Find key or value', jgErr: 'Invalid JSON: ', jgPathLbl: 'Path: ',
       mm: 'Mermaid editor', mmD: 'Write Mermaid text, see the diagram. Flowchart, sequence, ER, Gantt, state and class diagrams. Download as SVG. The engine (Mermaid, MIT) loads on first use, then works offline. Nothing is sent anywhere.', mmBtn: 'Render', mmDl: 'Download SVG', mmErr: 'Mermaid error: ', mmLoad: 'Loading engine...', mmSample: 'Sample',
       oa: 'OpenAPI validator', oaD: 'Paste an OpenAPI 3.x or Swagger 2.0 spec (JSON or YAML). Checks structure, path parameters, responses, duplicate IDs, $ref links and security names, then lists the endpoints. Runs on your device.', oaBtn: 'Validate', oaErr: 'Cannot read spec: ', oaValid: 'Valid. ', oaInvalid: 'Not valid. ', oaCount: ' errors, ', oaWarn: ' warnings', oaEps: 'Endpoints', oaNoIssues: 'No problems found.',
+      ddD: 'Or paste SQL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM; PostgreSQL, MySQL or SQLite) and convert it to DBML. Other statements are ignored.', ddBtn: 'Convert SQL to DBML', ddErr: 'SQL import error: ', ddOk: ' tables, ', ddRefs: ' relationships.',
+      cs: 'Connection string parser', csD: 'Paste a MySQL, MariaDB or PostgreSQL connection string (URL, JDBC, libpq keywords or key=value;) to split it into fields, or fill the fields to build every format. Nothing leaves your device.', csIn: 'Connection string', csParse: 'Parse', csEngine: 'Database', csHost: 'Host (comma-separate several)', csPort: 'Port (one per host, comma-separated)', csUser: 'User', csPass: 'Password', csDb: 'Database name', csParams: 'Options, one key=value per line', csMask: 'Hide password in the output', csErr: 'Cannot read the string: ', csFmt: 'Detected format: ',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
@@ -2073,6 +2524,8 @@
       jg: 'عارض JSON كرسم', jgD: 'يرسم JSON كصناديق مترابطة. اضغط عنوان الصندوق لطيّه أو فتحه، واضغط أي صف لرؤية مساره. يعمل على جهازك.', jgBtn: 'ارسم', jgFold: 'اطوِ الكل', jgUnfold: 'افتح الكل', jgDl: 'تنزيل SVG', jgSearch: 'ابحث عن مفتاح أو قيمة', jgErr: 'JSON غير صالح: ', jgPathLbl: 'المسار: ',
       mm: 'محرر Mermaid', mmD: 'اكتب نص Mermaid وشاهد المخطط. مخططات انسيابية وتسلسلية وعلاقات وغانت وحالات وأصناف. نزّله بصيغة SVG. المحرّك (Mermaid بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال. لا يُرسل شيء لأي جهة.', mmBtn: 'ارسم', mmDl: 'تنزيل SVG', mmErr: 'خطأ في Mermaid: ', mmLoad: 'جارٍ تحميل المحرّك...', mmSample: 'مثال',
       oa: 'مدقّق OpenAPI', oaD: 'الصق مواصفات OpenAPI 3.x أو Swagger 2.0 (بصيغة JSON أو YAML). يفحص البنية ومعاملات المسار والاستجابات والمعرّفات المكررة وروابط $ref وأسماء الأمان، ثم يعرض نقاط النهاية. يعمل على جهازك.', oaBtn: 'تحقّق', oaErr: 'تعذّرت قراءة المواصفات: ', oaValid: 'صالحة. ', oaInvalid: 'غير صالحة. ', oaCount: ' أخطاء، ', oaWarn: ' تحذيرات', oaEps: 'نقاط النهاية', oaNoIssues: 'لا مشاكل.',
+      ddD: 'أو الصق SQL (‏CREATE TABLE وALTER TABLE ... FOREIGN KEY وCREATE TYPE ... ENUM، بصيغة PostgreSQL أو MySQL أو SQLite) لتحويله إلى DBML. تُتجاهل بقية الأوامر.', ddBtn: 'حوّل SQL إلى DBML', ddErr: 'خطأ في استيراد SQL: ', ddOk: ' جداول، ', ddRefs: ' علاقات.',
+      cs: 'محلّل سلسلة الاتصال', csD: 'الصق سلسلة اتصال MySQL أو MariaDB أو PostgreSQL (رابط أو JDBC أو كلمات libpq أو مفتاح=قيمة;) لتفكيكها إلى حقول، أو املأ الحقول لتوليد كل الصيغ. لا يغادر شيء جهازك.', csIn: 'سلسلة الاتصال', csParse: 'حلّل', csEngine: 'قاعدة البيانات', csHost: 'المضيف (افصل بفواصل إن تعدد)', csPort: 'المنفذ (واحد لكل مضيف، بفواصل)', csUser: 'المستخدم', csPass: 'كلمة المرور', csDb: 'اسم قاعدة البيانات', csParams: 'خيارات، مفتاح=قيمة في كل سطر', csMask: 'أخفِ كلمة المرور في الناتج', csErr: 'تعذّرت قراءة السلسلة: ', csFmt: 'الصيغة المكتشفة: ',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
@@ -2720,6 +3173,20 @@
     });
     wrap.appendChild(el('h2', { text: S.db }));
     wrap.appendChild(el('p', { class: 'muted', text: S.dbD }));
+    var ddIn = el('textarea', { class: 'dt', 'aria-label': S.ddD, dir: 'ltr', style: 'min-height:120px' });
+    ddIn.value = "CREATE TABLE authors (\n  id serial PRIMARY KEY,\n  name varchar(100) NOT NULL\n);\nCREATE TABLE books (\n  id serial PRIMARY KEY,\n  author_id int NOT NULL REFERENCES authors(id),\n  title text NOT NULL,\n  published date\n);";
+    var ddMsg = el('div', { class: 'muted', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('p', { class: 'muted', text: S.ddD }));
+    wrap.appendChild(ddIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.ddBtn, onclick: function () {
+      var r = ddlToDbml(ddIn.value);
+      if (!r.ok) { ddMsg.classList.add('err'); ddMsg.textContent = S.ddErr + r.err; return; }
+      ddMsg.classList.remove('err');
+      dbIn.value = r.dbml; dbRun('svg');
+      ddMsg.textContent = r.tables + S.ddOk + r.refs + S.ddRefs + (r.warnings.length ? '\n' + r.warnings.join('\n') : '');
+      ddMsg.style.whiteSpace = 'pre-wrap';
+    } })]));
+    wrap.appendChild(ddMsg);
     wrap.appendChild(dbIn);
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.dbBtn, onclick: function () { dbRun('svg'); } }), el('button', { type: 'button', text: S.dbSqlBtn, onclick: function () { dbRun('sql'); } }), dbDl]));
     wrap.appendChild(dbView);
@@ -2828,6 +3295,63 @@
     wrap.appendChild(oaSum);
     wrap.appendChild(oaList);
 
+    var csIn = el('textarea', { class: 'dt', 'aria-label': S.csIn, dir: 'ltr', style: 'min-height:70px' });
+    csIn.value = 'postgresql://app_user:s3cret%21@db.example.com:5432/shop?sslmode=require';
+    var csEngine = el('select', { 'aria-label': S.csEngine }, [el('option', { value: 'postgres', text: 'PostgreSQL' }), el('option', { value: 'mysql', text: 'MySQL / MariaDB' })]);
+    function csField(label, type) { var i = el('input', { class: 'dt', type: type || 'text', 'aria-label': label, placeholder: label, dir: 'ltr', autocomplete: 'off' }); return i; }
+    var csHost = csField(S.csHost), csPort = csField(S.csPort), csUser = csField(S.csUser), csPass = csField(S.csPass), csDb = csField(S.csDb);
+    var csParams = el('textarea', { class: 'dt', 'aria-label': S.csParams, placeholder: S.csParams, dir: 'ltr', style: 'min-height:50px' });
+    var csMask = el('input', { type: 'checkbox', id: 'csmask' });
+    var csFmt = el('div', { class: 'muted', dir: 'ltr' });
+    var csErr = el('div', { class: 'dtout err', style: 'display:none', dir: 'ltr' });
+    var csOuts = {}, csWrap = el('div', {});
+    ['url', 'jdbc', 'libpq', 'ado', 'cli', 'env'].forEach(function (k) {
+      var lab = { url: 'URL', jdbc: 'JDBC', libpq: 'libpq', ado: 'ADO.NET', cli: 'CLI', env: '.env' }[k];
+      var o = el('div', { class: 'dtout', dir: 'ltr' });
+      csOuts[k] = { o: o, lab: el('div', { class: 'muted', text: lab }) };
+    });
+    function csState() {
+      var hs = csHost.value.split(',').map(function (x) { return x.trim(); }), ps = csPort.value.split(',').map(function (x) { return x.trim(); });
+      var hosts = hs.filter(function (x) { return x; }).map(function (h, i) { return { host: h, port: ps.length === 1 ? ps[0] : (ps[i] || '') }; });
+      var params = {};
+      csParams.value.split('\n').forEach(function (ln) { ln = ln.trim(); if (!ln) return; var e = ln.indexOf('='); params[(e >= 0 ? ln.slice(0, e) : ln).trim()] = e >= 0 ? ln.slice(e + 1).trim() : ''; });
+      return { engine: csEngine.value, user: csUser.value, password: csPass.value, hosts: hosts, db: csDb.value, params: params };
+    }
+    function csRender() {
+      var c = csState(), out = connBuild(c, csMask.checked), bad = null;
+      c.hosts.forEach(function (h) { if (h.port !== '' && (!/^\d+$/.test(h.port) || +h.port < 1 || +h.port > 65535)) bad = h.port; });
+      csErr.style.display = bad ? '' : 'none'; if (bad) csErr.textContent = 'Port "' + bad + '"?';
+      ['url', 'jdbc', 'libpq', 'ado', 'cli', 'env'].forEach(function (k) {
+        var x = csOuts[k], show = out[k] !== undefined && c.hosts.length > 0;
+        x.o.style.display = show ? '' : 'none'; x.lab.style.display = show ? '' : 'none';
+        x.o.textContent = show ? out[k] : '';
+        if (x.o.nextSibling && x.o.nextSibling.className === 'dtcopy') x.o.nextSibling.style.display = show ? '' : 'none';
+      });
+    }
+    function csParse() {
+      var r = connParse(csIn.value);
+      csErr.style.display = r.ok ? 'none' : ''; if (!r.ok) { csErr.textContent = S.csErr + r.err; csFmt.textContent = ''; return; }
+      var c = r.conn; csEngine.value = c.engine; csHost.value = c.hosts.map(function (h) { return h.host; }).join(',');
+      csPort.value = c.hosts.some(function (h) { return h.port; }) ? c.hosts.map(function (h) { return h.port; }).join(',') : '';
+      csUser.value = c.user; csPass.value = c.password; csDb.value = c.db;
+      csParams.value = Object.keys(c.params).map(function (k) { return k + '=' + c.params[k]; }).join('\n');
+      csFmt.textContent = S.csFmt + c.format + (c.guessed ? ' (engine guessed from keys; check the Database field)' : '');
+      csRender();
+    }
+    [csEngine, csHost, csPort, csUser, csPass, csDb, csParams, csMask].forEach(function (x) { x.addEventListener('input', csRender); x.addEventListener('change', csRender); });
+    wrap.appendChild(el('h2', { text: S.cs }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.csD }));
+    wrap.appendChild(csIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.csParse, onclick: csParse })]));
+    wrap.appendChild(csFmt);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [csEngine, csHost, csPort]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [csUser, csPass, csDb]));
+    wrap.appendChild(csParams);
+    wrap.appendChild(el('label', { class: 'muted' }, [csMask, document.createTextNode(' ' + S.csMask)]));
+    wrap.appendChild(csErr);
+    ['url', 'jdbc', 'libpq', 'ado', 'cli', 'env'].forEach(function (k) { wrap.appendChild(csOuts[k].lab); wrap.appendChild(csOuts[k].o); });
+    csParse();
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -2891,5 +3415,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

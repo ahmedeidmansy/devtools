@@ -46,10 +46,11 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - QR code generator: own encoder (byte mode, versions 1-40, levels L/M/Q/H), SVG download; checked against an independent decoder for every version and level
 - Mock data generator: seeded, schema lines to JSON, CSV or SQL INSERTs, up to 100000 rows
 - SQLite viewer: open a .sqlite/.db file locally, browse tables, run SQL, export CSV or the database; engine loads on first use, then works offline
-- DBML to ER diagram: own parser (Table, Ref, Enum, settings, aliases, schemas), SVG download, PostgreSQL CREATE export
+- DBML to ER diagram: own parser (Table, Ref, Enum, settings, aliases, schemas), SVG download, PostgreSQL CREATE export; also imports SQL DDL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM) and converts it to DBML
 - JSON graph viewer: linked boxes per object/array, fold and unfold, search highlight, click a row for its path, SVG download; handles thousands of nodes
 - Mermaid editor: flowchart, sequence, ER, Gantt, state and class diagrams, live preview, SVG download; engine loads on first use, then works offline
 - OpenAPI validator: Swagger 2.0 and OpenAPI 3.0/3.1 (JSON or YAML); checks structure, path parameters, responses, duplicate operationIds, $ref links and cycles, security names; endpoint list grouped by tag
+- Connection string parser/builder: MySQL, MariaDB and PostgreSQL; reads URL, JDBC, libpq keywords and ADO.NET style; builds URL, JDBC, libpq, ADO.NET, CLI and .env forms; optional password masking
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

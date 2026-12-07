@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 40, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 41, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 40);
+assert.strictEqual(D.TOOLS_META.length, 41);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 40);
+assert.strictEqual(D.TOOLS_META.length, 41);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -594,3 +594,73 @@ console.log('devtools mermaid tests passed');
   assert.ok(D.openapiValidate(JSON.stringify({ openapi: '3.0.0', info: { title: 't', version: '1' }, paths: { '/a': { get: { responses: { '200': { $ref: 'other.yaml#/r' } } } } } })).issues.some(function (i) { return /External \$ref/.test(i.msg); }));
 })();
 console.log('devtools yaml flow and openapi tests passed');
+
+/* SQL DDL import */
+(function () {
+  var pg = "-- demo\nCREATE TYPE mood AS ENUM ('sad','ok','happy');\nCREATE TABLE public.users (\n  id serial PRIMARY KEY,\n  email character varying(255) NOT NULL UNIQUE,\n  name text DEFAULT 'it''s me',\n  created_at timestamp with time zone DEFAULT now() NOT NULL,\n  mood mood,\n  tags text[],\n  score numeric(10,2) DEFAULT 0.5\n);\nCREATE TABLE orders (\n  id bigint GENERATED ALWAYS AS IDENTITY,\n  user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,\n  total double precision,\n  PRIMARY KEY (id)\n);\nCREATE TABLE order_items (\n  order_id bigint NOT NULL,\n  sku varchar(40) NOT NULL,\n  qty int DEFAULT 1,\n  CONSTRAINT pk PRIMARY KEY (order_id, sku),\n  CONSTRAINT fk FOREIGN KEY (order_id) REFERENCES orders (id) ON UPDATE SET NULL\n);\nCREATE TABLE profile (user_id int PRIMARY KEY, bio text);\nALTER TABLE ONLY profile ADD CONSTRAINT p_fk FOREIGN KEY (user_id) REFERENCES public.users(id);\nCREATE INDEX i ON orders(user_id);\nINSERT INTO users VALUES (1,'a;b');";
+  var r = D.ddlToDbml(pg);
+  assert.ok(r.ok, r.err); assert.strictEqual(r.tables, 4); assert.strictEqual(r.refs, 3);
+  var m = D.dbmlParse(r.dbml); assert.ok(m.ok, m.err);
+  var T = {}; m.model.tables.forEach(function (t) { T[t.name] = t; });
+  var col = function (t, c) { return T[t].cols.filter(function (x) { return x.name === c; })[0]; };
+  assert.strictEqual(col('public.users', 'id').pk, true); assert.strictEqual(col('public.users', 'id').increment, true);
+  assert.strictEqual(col('public.users', 'email').type, 'varchar(255)'); assert.strictEqual(col('public.users', 'email').unique, true);
+  assert.strictEqual(col('public.users', 'name').def, "it's me");
+  assert.strictEqual(col('public.users', 'score').def, '0.5'); assert.strictEqual(col('public.users', 'created_at').type, 'timestamptz');
+  assert.strictEqual(col('public.users', 'tags').type, 'text[]'); assert.strictEqual(col('orders', 'id').increment, true); assert.strictEqual(col('orders', 'id').pk, true);
+  assert.strictEqual(col('orders', 'total').type, 'double precision');
+  assert.ok(col('order_items', 'order_id').pk && col('order_items', 'sku').pk, 'composite primary key');
+  assert.deepStrictEqual(m.model.enums[0], { name: 'mood', values: ['sad', 'ok', 'happy'] });
+  var refs = m.model.refs.map(function (x) { return x.from.table + '.' + x.from.cols + x.op + x.to.table + '.' + x.to.cols; });
+  assert.deepStrictEqual(refs, ['orders.user_id>public.users.id', 'order_items.order_id>orders.id', 'profile.user_id-public.users.id']);
+  assert.ok(r.warnings.some(function (w) { return /Ignored 2/.test(w); }));
+  var my = "CREATE TABLE `users` (\n  `id` int unsigned NOT NULL AUTO_INCREMENT,\n  `status` enum('a','b') NOT NULL DEFAULT 'a' COMMENT 'state; ok',\n  `updated` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `email` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `ue` (`email`),\n  KEY `k` (`status`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\nCREATE TABLE posts (id INT PRIMARY KEY AUTO_INCREMENT, uid INT, FOREIGN KEY (uid) REFERENCES users(id));";
+  var r2 = D.ddlToDbml(my); assert.ok(r2.ok, r2.err);
+  var m2 = D.dbmlParse(r2.dbml); assert.ok(m2.ok, m2.err);
+  assert.strictEqual(m2.model.tables[0].cols[0].increment, true); assert.strictEqual(m2.model.tables[0].cols[1].type, 'users_status');
+  assert.strictEqual(m2.model.tables[0].cols[1].note, 'state; ok'); assert.strictEqual(m2.model.tables[0].cols[3].unique, true);
+  assert.strictEqual(m2.model.refs.length, 1);
+  // FK to a table that is not in the input is dropped with a warning, not an error
+  var r3 = D.ddlToDbml('CREATE TABLE a (id int primary key, b_id int REFERENCES b(id));');
+  assert.ok(r3.ok && r3.refs === 0 && r3.warnings.some(function (w) { return /not in the input/.test(w); }));
+  // semicolons inside strings and comments do not split statements
+  var r4 = D.ddlToDbml("-- a;b\nCREATE TABLE t (x text DEFAULT 'a;b', /* c;d */ y int);");
+  assert.ok(r4.ok && D.dbmlParse(r4.dbml).model.tables[0].cols.length === 2);
+  assert.strictEqual(D.ddlToDbml('select 1').ok, false);
+  assert.strictEqual(D.ddlToDbml('').ok, false);
+  // the converted DBML draws a diagram
+  assert.ok(/<svg/.test(D.dbmlSvg(m.model)));
+  // DBML indexes block: composite pk marks columns, and an unknown block shape is still skipped safely
+  var ix = D.dbmlParse('Table t {\n a int\n b int\n c int\n indexes {\n (a, b) [pk]\n c [unique]\n }\n}');
+  assert.ok(ix.ok && ix.model.tables[0].cols[0].pk && ix.model.tables[0].cols[1].pk && !ix.model.tables[0].cols[2].pk && ix.model.tables[0].cols[2].unique);
+})();
+
+/* Connection strings */
+(function () {
+  var P = function (s) { var r = D.connParse(s); assert.ok(r.ok, s + ': ' + r.err); return r.conn; };
+  var c = P('postgresql://us%40er:p%3Aw%2Fd@[::1]:5433,db2.example.com/my%20db?sslmode=require&application_name=a+b');
+  assert.strictEqual(c.engine, 'postgres'); assert.strictEqual(c.user, 'us@er'); assert.strictEqual(c.password, 'p:w/d');
+  assert.deepStrictEqual(c.hosts, [{ host: '::1', port: '5433' }, { host: 'db2.example.com', port: '' }]);
+  assert.strictEqual(c.db, 'my db'); assert.deepStrictEqual(c.params, { sslmode: 'require', application_name: 'a b' });
+  var b = D.connBuild(c, false);
+  assert.strictEqual(b.url, 'postgresql://us%40er:p%3Aw%2Fd@[::1]:5433,db2.example.com/my%20db?sslmode=require&application_name=a%20b');
+  assert.strictEqual(P(b.url).password, 'p:w/d', 'URL round trip');
+  assert.strictEqual(P(b.libpq).password, 'p:w/d'); assert.strictEqual(P(b.libpq).db, 'my db');
+  assert.strictEqual(b.libpq, "host=::1,db2.example.com port=5433,5432 dbname='my db' user=us@er password=p:w/d sslmode=require application_name='a b'");
+  var j = P('jdbc:mysql://h:3306/shop?user=root&password=s3cr%26t&useSSL=false');
+  assert.strictEqual(j.engine, 'mysql'); assert.strictEqual(j.user, 'root'); assert.strictEqual(j.password, 's3cr&t'); assert.deepStrictEqual(j.params, { useSSL: 'false' });
+  var jb = D.connBuild(j, false); assert.strictEqual(jb.jdbc, 'jdbc:mysql://h:3306/shop?user=root&password=s3cr%26t&useSSL=false');
+  assert.strictEqual(jb.url, 'mysql://root:s3cr%26t@h:3306/shop?useSSL=false'); assert.strictEqual(jb.cli, 'mysql -h h -P 3306 -u root -p shop');
+  assert.ok(D.connBuild(j, true).jdbc.indexOf('password=****') > 0 && D.connBuild(j, true).url.indexOf(':****@') > 0 && D.connBuild(j, true).ado.indexOf('Pwd=****') > 0, 'masking');
+  assert.ok(D.connBuild(j, true).url.indexOf('s3cr') < 0 && D.connBuild(j, true).ado.indexOf('s3cr') < 0);
+  var l = P("host=db.x port=5432 dbname='my db' user=bob password='it\\'s' sslmode=require");
+  assert.strictEqual(l.password, "it's"); assert.strictEqual(l.hosts[0].host, 'db.x'); assert.strictEqual(l.db, 'my db');
+  var a = P('Server=h;Port=3307;Database=d;Uid=u;Pwd="a;b";SslMode=Required');
+  assert.strictEqual(a.password, 'a;b'); assert.strictEqual(a.hosts[0].port, '3307'); assert.strictEqual(a.user, 'u');
+  assert.strictEqual(D.connBuild({ engine: 'mysql', user: 'u', password: 'a;b', hosts: [{ host: 'h', port: '3307' }], db: 'd', params: {} }, false).ado, 'Server=h;Port=3307;Database=d;Uid=u;Pwd="a;b";');
+  assert.strictEqual(P('mysql://localhost').hosts[0].host, 'localhost'); assert.strictEqual(P('mysql://localhost').db, '');
+  assert.strictEqual(P('postgres://u@h/db').password, '');
+  ['redis://x', 'mysql://u@h:99999/d', 'hello', '', 'mysql://u%zz@h/d'].forEach(function (s) { assert.strictEqual(D.connParse(s).ok, false, s); });
+  assert.strictEqual(D.connBuild({ engine: 'postgres', user: 'a b', password: "p'!*", hosts: [{ host: 'h', port: '' }], db: '', params: {} }, false).url, 'postgresql://a%20b:p%27%21%2A@h');
+})();
+console.log('devtools ddl and connection string tests passed');
