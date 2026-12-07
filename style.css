@@ -75,3 +75,9 @@ table.fcmt th, table.fcmt td { text-align: start; padding: .25em .5em; border-bo
 table.fcmt tr[tabindex] { cursor: pointer; }
 table.fcmt tr[tabindex]:hover, table.fcmt tr[tabindex]:focus { background: #8881; }
 tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { color: #c0392b; } tr.fcm-onlyB td:nth-child(2) { color: #0b7285; } tr.fcm-same td:nth-child(2) { color: #2b8a3e; }
+.dtnav{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:8px 0}
+.dtnav a,.dtmenu summary{display:inline-block;padding:8px 14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:8px;font-size:15px;cursor:pointer;text-decoration:none}
+.dtmenu{position:relative}
+.dtmenulist{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding:6px;border:1px solid var(--bd);background:var(--card);border-radius:8px;min-width:220px}
+.dtmenulist a{border:0;padding:8px 10px}
+.dtmenulist a:hover,.dtnav a:hover{background:rgba(11,92,122,.12)}

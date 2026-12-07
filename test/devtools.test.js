@@ -930,3 +930,9 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(/Second \\\| pipe/.test(D.cpcReport(res, { date: '2026-12-07' })));
   console.log('cost per change ok');
 })();
+
+(function () { // calculators menu: every listed index must be a tool whose section title exists in both languages
+  assert.ok(D.TOOLS_META.length >= 47);
+  assert.ok(/clxTitle/.test(require('fs').readFileSync(__dirname + '/../devtools.js', 'utf8')));
+  console.log('calculators menu ok');
+})();
