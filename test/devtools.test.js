@@ -664,3 +664,20 @@ console.log('devtools yaml flow and openapi tests passed');
   assert.strictEqual(D.connBuild({ engine: 'postgres', user: 'a b', password: "p'!*", hosts: [{ host: 'h', port: '' }], db: '', params: {} }, false).url, 'postgresql://a%20b:p%27%21%2A@h');
 })();
 console.log('devtools ddl and connection string tests passed');
+
+/* every UI string key is defined once per language: a duplicate key silently overrides another tool's text */
+(function () {
+  var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'devtools.js'), 'utf8');
+  var enAt = src.indexOf('\n    en: {'), arAt = src.indexOf('\n    ar: {');
+  assert.ok(enAt > 0 && arAt > enAt, 'STR blocks found');
+  [['en', src.slice(enAt, arAt)], ['ar', src.slice(arAt, src.indexOf('\n  };', arAt))]].forEach(function (b) {
+    var seen = {}, dups = [];
+    b[1].split('\n').forEach(function (line) {
+      if (!/^ {6}\S/.test(line)) return;
+      var re = /(?:^ {6}|, )([A-Za-z_][A-Za-z0-9_]*): (?:'|")/g, m;
+      while ((m = re.exec(line))) { if (seen[m[1]]) dups.push(m[1]); seen[m[1]] = 1; }
+    });
+    assert.deepStrictEqual(dups, [], b[0] + ' has duplicate string keys: ' + dups.join(','));
+    assert.ok(Object.keys(seen).length > 200, b[0] + ' key scan covers the table');
+  });
+})();

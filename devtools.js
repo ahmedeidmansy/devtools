@@ -2472,7 +2472,7 @@
       jg: 'JSON graph viewer', jgD: 'Draws JSON as linked boxes. Click a box title to fold or unfold it, click a row to see its path. Runs on your device.', jgBtn: 'Draw graph', jgFold: 'Fold all', jgUnfold: 'Unfold all', jgDl: 'Download SVG', jgSearch: 'Find key or value', jgErr: 'Invalid JSON: ', jgPathLbl: 'Path: ',
       mm: 'Mermaid editor', mmD: 'Write Mermaid text, see the diagram. Flowchart, sequence, ER, Gantt, state and class diagrams. Download as SVG. The engine (Mermaid, MIT) loads on first use, then works offline. Nothing is sent anywhere.', mmBtn: 'Render', mmDl: 'Download SVG', mmErr: 'Mermaid error: ', mmLoad: 'Loading engine...', mmSample: 'Sample',
       oa: 'OpenAPI validator', oaD: 'Paste an OpenAPI 3.x or Swagger 2.0 spec (JSON or YAML). Checks structure, path parameters, responses, duplicate IDs, $ref links and security names, then lists the endpoints. Runs on your device.', oaBtn: 'Validate', oaErr: 'Cannot read spec: ', oaValid: 'Valid. ', oaInvalid: 'Not valid. ', oaCount: ' errors, ', oaWarn: ' warnings', oaEps: 'Endpoints', oaNoIssues: 'No problems found.',
-      ddD: 'Or paste SQL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM; PostgreSQL, MySQL or SQLite) and convert it to DBML. Other statements are ignored.', ddBtn: 'Convert SQL to DBML', ddErr: 'SQL import error: ', ddOk: ' tables, ', ddRefs: ' relationships.',
+      dlD: 'Or paste SQL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM; PostgreSQL, MySQL or SQLite) and convert it to DBML. Other statements are ignored.', dlBtn: 'Convert SQL to DBML', dlErr: 'SQL import error: ', dlOk: ' tables, ', dlRefs: ' relationships.',
       cs: 'Connection string parser', csD: 'Paste a MySQL, MariaDB or PostgreSQL connection string (URL, JDBC, libpq keywords or key=value;) to split it into fields, or fill the fields to build every format. Nothing leaves your device.', csIn: 'Connection string', csParse: 'Parse', csEngine: 'Database', csHost: 'Host (comma-separate several)', csPort: 'Port (one per host, comma-separated)', csUser: 'User', csPass: 'Password', csDb: 'Database name', csParams: 'Options, one key=value per line', csMask: 'Hide password in the output', csErr: 'Cannot read the string: ', csFmt: 'Detected format: ',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
@@ -2524,7 +2524,7 @@
       jg: 'عارض JSON كرسم', jgD: 'يرسم JSON كصناديق مترابطة. اضغط عنوان الصندوق لطيّه أو فتحه، واضغط أي صف لرؤية مساره. يعمل على جهازك.', jgBtn: 'ارسم', jgFold: 'اطوِ الكل', jgUnfold: 'افتح الكل', jgDl: 'تنزيل SVG', jgSearch: 'ابحث عن مفتاح أو قيمة', jgErr: 'JSON غير صالح: ', jgPathLbl: 'المسار: ',
       mm: 'محرر Mermaid', mmD: 'اكتب نص Mermaid وشاهد المخطط. مخططات انسيابية وتسلسلية وعلاقات وغانت وحالات وأصناف. نزّله بصيغة SVG. المحرّك (Mermaid بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال. لا يُرسل شيء لأي جهة.', mmBtn: 'ارسم', mmDl: 'تنزيل SVG', mmErr: 'خطأ في Mermaid: ', mmLoad: 'جارٍ تحميل المحرّك...', mmSample: 'مثال',
       oa: 'مدقّق OpenAPI', oaD: 'الصق مواصفات OpenAPI 3.x أو Swagger 2.0 (بصيغة JSON أو YAML). يفحص البنية ومعاملات المسار والاستجابات والمعرّفات المكررة وروابط $ref وأسماء الأمان، ثم يعرض نقاط النهاية. يعمل على جهازك.', oaBtn: 'تحقّق', oaErr: 'تعذّرت قراءة المواصفات: ', oaValid: 'صالحة. ', oaInvalid: 'غير صالحة. ', oaCount: ' أخطاء، ', oaWarn: ' تحذيرات', oaEps: 'نقاط النهاية', oaNoIssues: 'لا مشاكل.',
-      ddD: 'أو الصق SQL (‏CREATE TABLE وALTER TABLE ... FOREIGN KEY وCREATE TYPE ... ENUM، بصيغة PostgreSQL أو MySQL أو SQLite) لتحويله إلى DBML. تُتجاهل بقية الأوامر.', ddBtn: 'حوّل SQL إلى DBML', ddErr: 'خطأ في استيراد SQL: ', ddOk: ' جداول، ', ddRefs: ' علاقات.',
+      dlD: 'أو الصق SQL (‏CREATE TABLE وALTER TABLE ... FOREIGN KEY وCREATE TYPE ... ENUM، بصيغة PostgreSQL أو MySQL أو SQLite) لتحويله إلى DBML. تُتجاهل بقية الأوامر.', dlBtn: 'حوّل SQL إلى DBML', dlErr: 'خطأ في استيراد SQL: ', dlOk: ' جداول، ', dlRefs: ' علاقات.',
       cs: 'محلّل سلسلة الاتصال', csD: 'الصق سلسلة اتصال MySQL أو MariaDB أو PostgreSQL (رابط أو JDBC أو كلمات libpq أو مفتاح=قيمة;) لتفكيكها إلى حقول، أو املأ الحقول لتوليد كل الصيغ. لا يغادر شيء جهازك.', csIn: 'سلسلة الاتصال', csParse: 'حلّل', csEngine: 'قاعدة البيانات', csHost: 'المضيف (افصل بفواصل إن تعدد)', csPort: 'المنفذ (واحد لكل مضيف، بفواصل)', csUser: 'المستخدم', csPass: 'كلمة المرور', csDb: 'اسم قاعدة البيانات', csParams: 'خيارات، مفتاح=قيمة في كل سطر', csMask: 'أخفِ كلمة المرور في الناتج', csErr: 'تعذّرت قراءة السلسلة: ', csFmt: 'الصيغة المكتشفة: ',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
@@ -3173,20 +3173,20 @@
     });
     wrap.appendChild(el('h2', { text: S.db }));
     wrap.appendChild(el('p', { class: 'muted', text: S.dbD }));
-    var ddIn = el('textarea', { class: 'dt', 'aria-label': S.ddD, dir: 'ltr', style: 'min-height:120px' });
-    ddIn.value = "CREATE TABLE authors (\n  id serial PRIMARY KEY,\n  name varchar(100) NOT NULL\n);\nCREATE TABLE books (\n  id serial PRIMARY KEY,\n  author_id int NOT NULL REFERENCES authors(id),\n  title text NOT NULL,\n  published date\n);";
-    var ddMsg = el('div', { class: 'muted', 'aria-live': 'polite', dir: 'ltr' });
-    wrap.appendChild(el('p', { class: 'muted', text: S.ddD }));
-    wrap.appendChild(ddIn);
-    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.ddBtn, onclick: function () {
-      var r = ddlToDbml(ddIn.value);
-      if (!r.ok) { ddMsg.classList.add('err'); ddMsg.textContent = S.ddErr + r.err; return; }
-      ddMsg.classList.remove('err');
+    var ldIn = el('textarea', { class: 'dt', 'aria-label': S.dlD, dir: 'ltr', style: 'min-height:120px' });
+    ldIn.value = "CREATE TABLE authors (\n  id serial PRIMARY KEY,\n  name varchar(100) NOT NULL\n);\nCREATE TABLE books (\n  id serial PRIMARY KEY,\n  author_id int NOT NULL REFERENCES authors(id),\n  title text NOT NULL,\n  published date\n);";
+    var ldMsg = el('div', { class: 'muted', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('p', { class: 'muted', text: S.dlD }));
+    wrap.appendChild(ldIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.dlBtn, onclick: function () {
+      var r = ddlToDbml(ldIn.value);
+      if (!r.ok) { ldMsg.classList.add('err'); ldMsg.textContent = S.dlErr + r.err; return; }
+      ldMsg.classList.remove('err');
       dbIn.value = r.dbml; dbRun('svg');
-      ddMsg.textContent = r.tables + S.ddOk + r.refs + S.ddRefs + (r.warnings.length ? '\n' + r.warnings.join('\n') : '');
-      ddMsg.style.whiteSpace = 'pre-wrap';
+      ldMsg.textContent = r.tables + S.dlOk + r.refs + S.dlRefs + (r.warnings.length ? '\n' + r.warnings.join('\n') : '');
+      ldMsg.style.whiteSpace = 'pre-wrap';
     } })]));
-    wrap.appendChild(ddMsg);
+    wrap.appendChild(ldMsg);
     wrap.appendChild(dbIn);
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.dbBtn, onclick: function () { dbRun('svg'); } }), el('button', { type: 'button', text: S.dbSqlBtn, onclick: function () { dbRun('sql'); } }), dbDl]));
     wrap.appendChild(dbView);
@@ -3303,7 +3303,7 @@
     var csParams = el('textarea', { class: 'dt', 'aria-label': S.csParams, placeholder: S.csParams, dir: 'ltr', style: 'min-height:50px' });
     var csMask = el('input', { type: 'checkbox', id: 'csmask' });
     var csFmt = el('div', { class: 'muted', dir: 'ltr' });
-    var csErr = el('div', { class: 'dtout err', style: 'display:none', dir: 'ltr' });
+    var csErr = el('div', { class: 'err muted', style: 'display:none', dir: 'ltr' });
     var csOuts = {}, csWrap = el('div', {});
     ['url', 'jdbc', 'libpq', 'ado', 'cli', 'env'].forEach(function (k) {
       var lab = { url: 'URL', jdbc: 'JDBC', libpq: 'libpq', ado: 'ADO.NET', cli: 'CLI', env: '.env' }[k];
