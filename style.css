@@ -92,3 +92,7 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 :lang(ko){font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR","Noto Sans KR",sans-serif}
 :lang(hi){font-family:system-ui,-apple-system,"Kohinoor Devanagari","Nirmala UI","Mangal","Noto Sans Devanagari",sans-serif;line-height:1.7}
 :lang(zh) body,:lang(ko) body{line-height:1.65}
+.dtchnout{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:8px 0;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;min-height:44px;max-height:260px;overflow:auto}
+.dtchnout.err{border-color:#c0392b;color:#c0392b}
+.dtchncard{border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin:10px 0}
+.dtchncard select,.dtchncard input[type=text]{max-width:100%}

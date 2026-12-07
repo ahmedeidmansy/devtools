@@ -3337,7 +3337,8 @@
     { search: 'llm routing savings calculator cheap model strong model router easy hard requests blended cost escalate cascade حاسبة توفير توجيه النماذج' },
     { search: 'mcp tool lockfile hash tools/list pin rug pull tool poisoning diff hidden unicode description model context protocol أداة قفل ملف أدوات mcp' },
     { search: 'architecture graph dependency imports modules cycles codebase map context summary ai coding repo zip folder مخطط معمارية اعتماديات استيراد وحدات مستودع شيفرة' },
-    { search: 'cost per commit accepted change claude code session log jsonl git log tokens price estimate ai coding spend تكلفة لكل تعديل مقبول سجل جلسة كلود كود' }
+    { search: 'cost per commit accepted change claude code session log jsonl git log tokens price estimate ai coding spend تكلفة لكل تعديل مقبول سجل جلسة كلود كود' },
+    { search: 'chain pipeline several tools in a row base64 decode json format hash output feeds next share link url steps workflow سلسلة أدوات ربط خطوات تنسيق تجزئة رابط مشاركة' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -3422,7 +3423,8 @@
       fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: ',
-      hcModel: "model", hcInput: "input", hcCacheRead: "cache read", hcWShort: "write (short)", hcWLong: "write (long)", hcOutput: "output", hcTtlShort: "short TTL min", hcTtlLong: "long TTL min", hcW5: "write (5 min)", hcW1h: "write (1 h)", hcRemove: "remove", hcCommit: "commit", hcSubject: "subject", hcCalls: "calls", hcCost: "est. cost", hcMatch1: " match", hcMatchN: " matches"
+      hcModel: "model", hcInput: "input", hcCacheRead: "cache read", hcWShort: "write (short)", hcWLong: "write (long)", hcOutput: "output", hcTtlShort: "short TTL min", hcTtlLong: "long TTL min", hcW5: "write (5 min)", hcW1h: "write (1 h)", hcRemove: "remove", hcCommit: "commit", hcSubject: "subject", hcCalls: "calls", hcCost: "est. cost", hcMatch1: " match", hcMatchN: " matches",
+      chn: "Chain", chnD: "Link tools in a row. Paste text once, add steps, and the output of each step feeds the next one. Example: decode Base64, format the JSON, then hash it. Share the whole chain as a link. Nothing leaves this page, and the single tools are unchanged.", chnIn: "Input text", chnInPh: "Paste or type the text to start with", chnFile: "Load input from a file", chnAdd: "Add step", chnAddPick: "Choose a step...", chnPreset: "Start from an example", chnPresetPick: "Examples...", chnP1: "Base64 to JSON to SHA-256", chnP2: "Read a JWT", chnP3: "URL-encoded JSON to YAML", chnP4: "Clean a list of lines", chnStep: "Step", chnUp: "Move up", chnDown: "Move down", chnDel: "Remove step", chnSkipped: "Skipped because an earlier step failed.", chnChars: "characters", chnShown: "First {n} characters shown. Copy gets everything.", chnFinal: "Final output", chnShare: "Copy link to this chain", chnShareIn: "Include the input text in the link", chnShareBig: "The link is {n} characters long. Some apps cut long links, so use Save chain instead if it does not open.", chnShareDone: "Link copied", chnSave: "Save chain (file)", chnLoad: "Load chain (file)", chnBad: "That chain could not be read.", chnClear: "Clear all", chnEmpty: "No steps yet. Add one below or start from an example.", chnMs: "ms", chnCEnc: "Encoding", chnCData: "Data formats", chnCHash: "Hash and tokens", chnCText: "Text", chnCNum: "Numbers and time", chnOPath: "JSONPath", chnORoot: "Root type name", chnOAlgo: "Algorithm", chnOKey: "Secret key", chnOStyle: "Style", chnOFind: "Find", chnOWith: "Replace with", chnORegex: "Regular expression", chnODesc: "Descending", chnONum: "Numeric", chnOPat: "Pattern (regular expression)", chnOInv: "Keep the lines that do not match", chnOTo: "Convert to", chnTb64e: "Base64 encode", chnTb64d: "Base64 decode", chnTb64ue: "Base64URL encode", chnTb64ud: "Base64URL decode", chnTurle: "URL encode", chnTurld: "URL decode", chnThexe: "Text to hex", chnThexd: "Hex to text", chnThtmle: "HTML escape", chnThtmld: "HTML unescape", chnTjsone: "JSON string escape", chnTjsonu: "JSON string unescape", chnTgzip: "Gzip to Base64", chnTgunzip: "Base64 to Gzip-decoded text", chnTjsonf: "JSON format", chnTjsonm: "JSON minify", chnTjsons: "JSON sort keys", chnTjsonp: "JSONPath query", chnTy2j: "YAML to JSON", chnTj2y: "JSON to YAML", chnTc2j: "CSV to JSON", chnTj2c: "JSON to CSV", chnTj2ts: "JSON to TypeScript", chnTl2j: "Lines to JSON array", chnTj2l: "JSON array to lines", chnThash: "Hash", chnThmac: "HMAC", chnTjwt: "Decode JWT", chnTtrim: "Trim spaces", chnTlower: "Lowercase", chnTupper: "Uppercase", chnTcaseof: "Change naming style", chnTslug: "Make a slug", chnTsortl: "Sort lines", chnTuniq: "Remove duplicate lines", chnTrevl: "Reverse line order", chnTrepl: "Find and replace", chnTgrep: "Filter lines", chnTxtr: "Extract matches", chnTsqlf: "SQL format", chnTu2d: "Unix time to date", chnTd2u: "Date to Unix time", chnTbasec: "Number base"
     },
     ar: {
       title: 'أدوات المطوّر', intro: 'أدوات صغيرة للبرمجة اليومية. كل شيء يعمل على جهازك ولا يُرسل أي شيء.',
@@ -3482,7 +3484,8 @@
       fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: ',
-      hcModel: "النموذج", hcInput: "المدخلات", hcCacheRead: "قراءة الكاش", hcWShort: "كتابة (قصير)", hcWLong: "كتابة (طويل)", hcOutput: "المخرجات", hcTtlShort: "TTL القصير (د)", hcTtlLong: "TTL الطويل (د)", hcW5: "كتابة (5 د)", hcW1h: "كتابة (ساعة)", hcRemove: "إزالة", hcCommit: "الالتزام", hcSubject: "العنوان", hcCalls: "الاستدعاءات", hcCost: "التكلفة التقديرية", hcMatch1: " تطابق", hcMatchN: " تطابقات"
+      hcModel: "النموذج", hcInput: "المدخلات", hcCacheRead: "قراءة الكاش", hcWShort: "كتابة (قصير)", hcWLong: "كتابة (طويل)", hcOutput: "المخرجات", hcTtlShort: "TTL القصير (د)", hcTtlLong: "TTL الطويل (د)", hcW5: "كتابة (5 د)", hcW1h: "كتابة (ساعة)", hcRemove: "إزالة", hcCommit: "الالتزام", hcSubject: "العنوان", hcCalls: "الاستدعاءات", hcCost: "التكلفة التقديرية", hcMatch1: " تطابق", hcMatchN: " تطابقات",
+      chn: "سلسلة الأدوات", chnD: "اربط الأدوات ببعضها. الصق النص مرة واحدة وأضف الخطوات، ويصبح ناتج كل خطوة مدخلاً للتي بعدها. مثال: فك ترميز Base64 ثم تنسيق JSON ثم حساب التجزئة. شارك السلسلة كاملة برابط. لا يغادر شيء هذه الصفحة، والأدوات المنفردة كما هي.", chnIn: "نص الإدخال", chnInPh: "الصق أو اكتب النص الذي تبدأ به", chnFile: "حمّل الإدخال من ملف", chnAdd: "أضف خطوة", chnAddPick: "اختر خطوة...", chnPreset: "ابدأ من مثال", chnPresetPick: "أمثلة...", chnP1: "من Base64 إلى JSON إلى SHA-256", chnP2: "قراءة JWT", chnP3: "JSON مرمّز في الرابط إلى YAML", chnP4: "تنظيف قائمة أسطر", chnStep: "الخطوة", chnUp: "انقل لأعلى", chnDown: "انقل لأسفل", chnDel: "احذف الخطوة", chnSkipped: "تم التخطي لأن خطوة سابقة فشلت.", chnChars: "محرفاً", chnShown: "تُعرض أول {n} محرفاً. النسخ يشمل كل شيء.", chnFinal: "الناتج النهائي", chnShare: "انسخ رابط هذه السلسلة", chnShareIn: "أدرج نص الإدخال في الرابط", chnShareBig: "طول الرابط {n} محرفاً. بعض التطبيقات تقطع الروابط الطويلة، فاستخدم «احفظ السلسلة» إن لم يُفتح.", chnShareDone: "تم نسخ الرابط", chnSave: "احفظ السلسلة (ملف)", chnLoad: "حمّل سلسلة (ملف)", chnBad: "تعذرت قراءة هذه السلسلة.", chnClear: "امسح الكل", chnEmpty: "لا توجد خطوات بعد. أضف واحدة أدناه أو ابدأ من مثال.", chnMs: "مللي ثانية", chnCEnc: "الترميز", chnCData: "صيغ البيانات", chnCHash: "التجزئة والرموز", chnCText: "النص", chnCNum: "الأرقام والوقت", chnOPath: "JSONPath", chnORoot: "اسم النوع الجذر", chnOAlgo: "الخوارزمية", chnOKey: "المفتاح السري", chnOStyle: "النمط", chnOFind: "ابحث عن", chnOWith: "استبدل بـ", chnORegex: "تعبير نمطي", chnODesc: "تنازلي", chnONum: "رقمي", chnOPat: "النمط (تعبير نمطي)", chnOInv: "أبقِ الأسطر غير المطابقة", chnOTo: "حوّل إلى", chnTb64e: "ترميز Base64", chnTb64d: "فك ترميز Base64", chnTb64ue: "ترميز Base64URL", chnTb64ud: "فك ترميز Base64URL", chnTurle: "ترميز الرابط", chnTurld: "فك ترميز الرابط", chnThexe: "نص إلى hex", chnThexd: "hex إلى نص", chnThtmle: "تهريب HTML", chnThtmld: "إلغاء تهريب HTML", chnTjsone: "تهريب سلسلة JSON", chnTjsonu: "إلغاء تهريب سلسلة JSON", chnTgzip: "ضغط Gzip إلى Base64", chnTgunzip: "من Base64 إلى نص بعد فك Gzip", chnTjsonf: "تنسيق JSON", chnTjsonm: "ضغط JSON", chnTjsons: "ترتيب مفاتيح JSON", chnTjsonp: "استعلام JSONPath", chnTy2j: "من YAML إلى JSON", chnTj2y: "من JSON إلى YAML", chnTc2j: "من CSV إلى JSON", chnTj2c: "من JSON إلى CSV", chnTj2ts: "من JSON إلى TypeScript", chnTl2j: "أسطر إلى مصفوفة JSON", chnTj2l: "مصفوفة JSON إلى أسطر", chnThash: "تجزئة", chnThmac: "HMAC", chnTjwt: "فك JWT", chnTtrim: "إزالة المسافات الطرفية", chnTlower: "أحرف صغيرة", chnTupper: "أحرف كبيرة", chnTcaseof: "تغيير نمط التسمية", chnTslug: "إنشاء slug", chnTsortl: "ترتيب الأسطر", chnTuniq: "إزالة الأسطر المكررة", chnTrevl: "عكس ترتيب الأسطر", chnTrepl: "بحث واستبدال", chnTgrep: "تصفية الأسطر", chnTxtr: "استخراج المطابقات", chnTsqlf: "تنسيق SQL", chnTu2d: "وقت يونكس إلى تاريخ", chnTd2u: "تاريخ إلى وقت يونكس", chnTbasec: "نظام العد"
     }
   };
 
@@ -3500,6 +3503,175 @@
     out.classList.toggle('err', !r.ok);
     out.textContent = r.ok ? r.out : errPrefix + r.err;
   }
+
+  /* ---- Chain: several text tools in a row, each output feeds the next ---- */
+  var CHN_ALGOS = ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'];
+  var CHN_STYLES = ['camel', 'pascal', 'snake', 'kebab', 'upperSnake', 'title', 'lower'];
+  function chnBytesToB64(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function chnB64ToBytes(str) {
+    var t = String(str).replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    var bin = atob(t), b = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return b;
+  }
+  function chnStream(kind, mode, bytes) {
+    var cs = mode === 'c' ? new CompressionStream(kind) : new DecompressionStream(kind);
+    var w = cs.writable.getWriter(), nop = function () {}; w.write(bytes).catch(nop); w.close().catch(nop);
+    return new Response(cs.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  function chnParse(text) { try { return { ok: true, v: JSON.parse(text) }; } catch (e) { return { ok: false, err: 'Invalid JSON: ' + e.message }; } }
+  function chnSortKeys(v) {
+    if (Array.isArray(v)) return v.map(chnSortKeys);
+    if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = chnSortKeys(v[k]); }); return o; }
+    return v;
+  }
+  function chnLines(s) { return String(s).replace(/\r\n?/g, '\n').split('\n'); }
+  function chnRe(pat, flags, fallbackFlags) {
+    try { return { ok: true, re: new RegExp(pat, flags === undefined || flags === '' ? fallbackFlags : flags) }; }
+    catch (e) { return { ok: false, err: 'Bad pattern: ' + e.message }; }
+  }
+  function chnOut(r, field) { return r && r.ok ? { ok: true, out: String(field ? r[field] : r.out) } : { ok: false, err: (r && r.err) || 'failed' }; }
+  var CHN_CATS = ['enc', 'data', 'hash', 'text', 'num'];
+  var CHN_STEPS = [
+    { id: 'b64e', cat: 'enc', run: function (s) { return { ok: true, out: b64encode(s) }; } },
+    { id: 'b64d', cat: 'enc', run: function (s) { return chnOut(b64decode(s.trim())); } },
+    { id: 'b64ue', cat: 'enc', run: function (s) { return { ok: true, out: b64encode(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }; } },
+    { id: 'b64ud', cat: 'enc', run: function (s) { var t = s.trim().replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return chnOut(b64decode(t)); } },
+    { id: 'urle', cat: 'enc', run: function (s) { return { ok: true, out: urlEncode(s) }; } },
+    { id: 'urld', cat: 'enc', run: function (s) { return chnOut(urlDecode(s)); } },
+    { id: 'hexe', cat: 'enc', run: function (s) { var b = new TextEncoder().encode(s), o = ''; for (var i = 0; i < b.length; i++) o += ('0' + b[i].toString(16)).slice(-2); return { ok: true, out: o }; } },
+    { id: 'hexd', cat: 'enc', run: function (s) {
+      var t = s.replace(/0x/gi, '').replace(/[\s:,-]+/g, '');
+      if (!/^[0-9a-fA-F]*$/.test(t) || t.length % 2) return { ok: false, err: 'Not valid hex' };
+      var b = new Uint8Array(t.length / 2); for (var i = 0; i < b.length; i++) b[i] = parseInt(t.substr(i * 2, 2), 16);
+      try { return { ok: true, out: new TextDecoder('utf-8', { fatal: true }).decode(b) }; } catch (e) { return { ok: false, err: 'The bytes are not valid UTF-8 text' }; }
+    } },
+    { id: 'htmle', cat: 'enc', run: function (s) { return { ok: true, out: htmlEncode(s) }; } },
+    { id: 'htmld', cat: 'enc', run: function (s) { return { ok: true, out: htmlDecode(s) }; } },
+    { id: 'jsone', cat: 'enc', run: function (s) { return chnOut(jsonEscape(s)); } },
+    { id: 'jsonu', cat: 'enc', run: function (s) { return chnOut(jsonUnescape(s)); } },
+    { id: 'gzip', cat: 'enc', run: function (s) {
+      if (typeof CompressionStream === 'undefined') return { ok: false, err: 'This browser has no CompressionStream' };
+      return chnStream('gzip', 'c', new TextEncoder().encode(s)).then(function (b) { return { ok: true, out: chnBytesToB64(b) }; });
+    } },
+    { id: 'gunzip', cat: 'enc', run: function (s) {
+      if (typeof DecompressionStream === 'undefined') return { ok: false, err: 'This browser has no DecompressionStream' };
+      var b; try { b = chnB64ToBytes(s); } catch (e) { return { ok: false, err: 'Not valid Base64' }; }
+      return chnStream('gzip', 'd', b).then(function (u) { try { return { ok: true, out: new TextDecoder('utf-8', { fatal: true }).decode(u) }; } catch (e) { return { ok: false, err: 'The result is not UTF-8 text' }; } }, function () { return { ok: false, err: 'Not gzip data' }; });
+    } },
+    { id: 'jsonf', cat: 'data', run: function (s) { return chnOut(fmtJSON(s)); } },
+    { id: 'jsonm', cat: 'data', run: function (s) { return chnOut(minJSON(s)); } },
+    { id: 'jsons', cat: 'data', run: function (s) { var p = chnParse(s); return p.ok ? { ok: true, out: JSON.stringify(chnSortKeys(p.v), null, 2) } : p; } },
+    { id: 'jsonp', cat: 'data', opts: [{ k: 'path', t: 'text', def: '$', lbl: 'chnOPath' }], run: function (s, o) { var p = chnParse(s); if (!p.ok) return p; return chnOut(jsonPathQuery(p.v, o.path || '$')); } },
+    { id: 'y2j', cat: 'data', run: function (s) { var r = yamlToJSON(s); return r.ok ? { ok: true, out: JSON.stringify(r.json, null, 2) } : r; } },
+    { id: 'j2y', cat: 'data', run: function (s) { var p = chnParse(s); return p.ok ? chnOut(jsonToYAML(p.v)) : p; } },
+    { id: 'c2j', cat: 'data', run: function (s) { return chnOut(csvToJSON(s)); } },
+    { id: 'j2c', cat: 'data', run: function (s) { return chnOut(jsonToCSV(s)); } },
+    { id: 'j2ts', cat: 'data', opts: [{ k: 'root', t: 'text', def: 'Root', lbl: 'chnORoot' }], run: function (s, o) { var p = chnParse(s); return p.ok ? chnOut(tsFromJSON(p.v, o.root || 'Root')) : p; } },
+    { id: 'l2j', cat: 'data', run: function (s) { return { ok: true, out: JSON.stringify(chnLines(s).filter(function (x) { return x !== ''; }), null, 2) }; } },
+    { id: 'j2l', cat: 'data', run: function (s) { var p = chnParse(s); if (!p.ok) return p; if (!Array.isArray(p.v)) return { ok: false, err: 'Expected a JSON array' }; return { ok: true, out: p.v.map(function (x) { return typeof x === 'string' ? x : JSON.stringify(x); }).join('\n') }; } },
+    { id: 'hash', cat: 'hash', opts: [{ k: 'algo', t: 'sel', def: 'SHA-256', ch: CHN_ALGOS, lbl: 'chnOAlgo' }], run: function (s, o) { return hashText(CHN_ALGOS.indexOf(o.algo) >= 0 ? o.algo : 'SHA-256', s).then(function (r) { return chnOut(r, 'hex'); }); } },
+    { id: 'hmac', cat: 'hash', opts: [{ k: 'algo', t: 'sel', def: 'SHA-256', ch: CHN_ALGOS.slice(1), lbl: 'chnOAlgo' }, { k: 'key', t: 'text', def: '', lbl: 'chnOKey' }], run: function (s, o) { return hmacSign(CHN_ALGOS.indexOf(o.algo) > 0 ? o.algo : 'SHA-256', o.key || '', s).then(function (r) { return chnOut(r); }); } },
+    { id: 'jwt', cat: 'hash', run: function (s) { var r = jwtDecode(s.trim()); return r.ok ? { ok: true, out: JSON.stringify({ header: r.header, payload: r.payload }, null, 2) } : r; } },
+    { id: 'trim', cat: 'text', run: function (s) { return { ok: true, out: s.trim() }; } },
+    { id: 'lower', cat: 'text', run: function (s) { return { ok: true, out: s.toLowerCase() }; } },
+    { id: 'upper', cat: 'text', run: function (s) { return { ok: true, out: s.toUpperCase() }; } },
+    { id: 'caseof', cat: 'text', opts: [{ k: 'style', t: 'sel', def: 'camel', ch: CHN_STYLES, lbl: 'chnOStyle' }], run: function (s, o) { var r = caseConvert(s); if (!r.ok) return r; var k = CHN_STYLES.indexOf(o.style) >= 0 ? o.style : 'camel'; return { ok: true, out: String(r[k === 'upperSnake' ? 'upperSnake' : k]) }; } },
+    { id: 'slug', cat: 'text', run: function (s) { return chnOut(slugify(s)); } },
+    { id: 'sortl', cat: 'text', opts: [{ k: 'desc', t: 'bool', def: false, lbl: 'chnODesc' }, { k: 'num', t: 'bool', def: false, lbl: 'chnONum' }], run: function (s, o) {
+      var a = chnLines(s), cmp = o.num ? function (x, y) { return (parseFloat(x) || 0) - (parseFloat(y) || 0); } : function (x, y) { return x < y ? -1 : x > y ? 1 : 0; };
+      a.sort(cmp); if (o.desc) a.reverse(); return { ok: true, out: a.join('\n') };
+    } },
+    { id: 'uniq', cat: 'text', run: function (s) { var seen = {}, out = []; chnLines(s).forEach(function (l) { if (!Object.prototype.hasOwnProperty.call(seen, l)) { seen[l] = 1; out.push(l); } }); return { ok: true, out: out.join('\n') }; } },
+    { id: 'revl', cat: 'text', run: function (s) { return { ok: true, out: chnLines(s).reverse().join('\n') }; } },
+    { id: 'repl', cat: 'text', opts: [{ k: 'find', t: 'text', def: '', lbl: 'chnOFind' }, { k: 'with', t: 'text', def: '', lbl: 'chnOWith' }, { k: 'regex', t: 'bool', def: false, lbl: 'chnORegex' }], run: function (s, o) {
+      var f = o.find === undefined ? '' : String(o.find); if (!f) return { ok: true, out: s };
+      if (o.regex) { var r = chnRe(f, 'g', 'g'); return r.ok ? { ok: true, out: s.replace(r.re, String(o['with'] || '')) } : r; }
+      return { ok: true, out: s.split(f).join(String(o['with'] || '')) };
+    } },
+    { id: 'grep', cat: 'text', opts: [{ k: 'pat', t: 'text', def: '', lbl: 'chnOPat' }, { k: 'inv', t: 'bool', def: false, lbl: 'chnOInv' }], run: function (s, o) {
+      var r = chnRe(o.pat || '', '', ''); if (!r.ok) return r;
+      return { ok: true, out: chnLines(s).filter(function (l) { return r.re.test(l) !== !!o.inv; }).join('\n') };
+    } },
+    { id: 'xtr', cat: 'text', opts: [{ k: 'pat', t: 'text', def: '', lbl: 'chnOPat' }], run: function (s, o) {
+      if (!o.pat) return { ok: false, err: 'Pattern is empty' };
+      var r = chnRe(o.pat, 'g', 'g'); if (!r.ok) return r;
+      var out = [], m, n = 0;
+      while ((m = r.re.exec(s)) !== null && n < 1000000) { out.push(m[1] !== undefined ? m[1] : m[0]); n++; if (m[0] === '') r.re.lastIndex++; }
+      return { ok: true, out: out.join('\n') };
+    } },
+    { id: 'sqlf', cat: 'text', run: function (s) { return chnOut(sqlFormat(s)); } },
+    { id: 'u2d', cat: 'num', run: function (s) { var r = tsToDate(s.trim()); return r.ok ? { ok: true, out: r.iso } : r; } },
+    { id: 'd2u', cat: 'num', run: function (s) { var r = dateToTs(s.trim()); return r.ok ? { ok: true, out: String(r.s) } : r; } },
+    { id: 'basec', cat: 'num', opts: [{ k: 'to', t: 'sel', def: 'hex', ch: ['dec', 'hex', 'bin', 'oct'], lbl: 'chnOTo' }], run: function (s, o) { var r = convertBase(s); if (!r.ok) return r; var k = ['dec', 'hex', 'bin', 'oct'].indexOf(o.to) >= 0 ? o.to : 'hex'; return { ok: true, out: String(r[k]) }; } }
+  ];
+  var CHN_BY_ID = {}; CHN_STEPS.forEach(function (s) { CHN_BY_ID[s.id] = s; });
+  function chnDefaults(id) { var o = {}, d = CHN_BY_ID[id]; if (d && d.opts) d.opts.forEach(function (x) { o[x.k] = x.def; }); return o; }
+  /* Make a step object out of untrusted data (a link, a file): only known ids and options, right types. */
+  function chnCleanStep(x) {
+    if (!x || typeof x !== 'object' || !Object.prototype.hasOwnProperty.call(CHN_BY_ID, x.t)) return null;
+    var o = chnDefaults(x.t), def = CHN_BY_ID[x.t], src = x.o && typeof x.o === 'object' ? x.o : {};
+    (def.opts || []).forEach(function (op) {
+      var v = src[op.k]; if (v === undefined) return;
+      if (op.t === 'bool') o[op.k] = !!v;
+      else if (op.t === 'sel') { if (op.ch.indexOf(v) >= 0) o[op.k] = v; }
+      else o[op.k] = String(v);
+    });
+    return { t: x.t, o: o };
+  }
+  function chnCleanState(st) {
+    if (!st || typeof st !== 'object' || !Array.isArray(st.s)) return null;
+    var steps = []; for (var i = 0; i < st.s.length; i++) { var c = chnCleanStep(st.s[i]); if (!c) return null; steps.push(c); }
+    return { i: typeof st.i === 'string' ? st.i : '', s: steps };
+  }
+  /* Run the whole chain. Resolves to one result per step; after a failure the rest are marked skipped. */
+  function chnRun(input, steps) {
+    var res = [], cur = String(input);
+    var p = Promise.resolve();
+    steps.forEach(function (st, i) {
+      p = p.then(function () {
+        if (i > 0 && !res[i - 1].ok) { res.push({ ok: false, skipped: true, out: '' }); return; }
+        var def = CHN_BY_ID[st.t], t0 = Date.now(), o = Object.assign(chnDefaults(st.t), st.o || {});
+        var r;
+        try { r = def.run(cur, o); } catch (e) { r = { ok: false, err: String((e && e.message) || e) }; }
+        return Promise.resolve(r).then(function (v) { return v; }, function (e) { return { ok: false, err: String((e && e.message) || e) }; }).then(function (v) {
+          var item = v && v.ok ? { ok: true, out: String(v.out), ms: Date.now() - t0 } : { ok: false, err: (v && v.err) || 'failed', out: '', ms: Date.now() - t0 };
+          res.push(item); if (item.ok) cur = item.out;
+        });
+      });
+    });
+    return p.then(function () { return res; });
+  }
+  /* Share state: JSON, deflate-raw when the browser can, then base64url. 'z' or 'p' says which. */
+  function chnEncode(state) {
+    var json = JSON.stringify({ v: 1, i: state.i || '', s: state.s.map(function (x) { return { t: x.t, o: x.o }; }) });
+    var bytes = new TextEncoder().encode(json);
+    var urlsafe = function (b, tag) { return tag + chnBytesToB64(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+    if (typeof CompressionStream === 'undefined') return Promise.resolve(urlsafe(bytes, 'p'));
+    return chnStream('deflate-raw', 'c', bytes).then(function (b) { return urlsafe(b, 'z'); });
+  }
+  function chnDecode(str) {
+    var tag = String(str).charAt(0), body = String(str).slice(1);
+    var bad = function () { return null; };
+    try {
+      var bytes = chnB64ToBytes(body);
+      var toState = function (b) { var o = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); return o && o.v === 1 ? chnCleanState(o) : null; };
+      if (tag === 'p') return Promise.resolve(toState(bytes));
+      if (tag === 'z' && typeof DecompressionStream !== 'undefined') return chnStream('deflate-raw', 'd', bytes).then(toState, bad);
+    } catch (e) { return Promise.resolve(null); }
+    return Promise.resolve(null);
+  }
+  var CHN_PRESETS = [
+    { i: 'eyJuYW1lIjoiQWhtZWQiLCJ0YWdzIjpbImEiLCJiIl19', s: ['b64d', 'jsonf', 'hash'] },
+    { i: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NSIsIm5hbWUiOiJBIiwiaWF0IjoxNzAwMDAwMDAwfQ.sig', s: ['jwt'] },
+    { i: '%7B%22id%22%3A7%2C%22ok%22%3Atrue%7D', s: ['urld', 'jsonf', 'j2y'] },
+    { i: 'banana\napple\ncherry\napple', s: ['uniq', 'sortl', 'l2j'] }
+  ];
 
   function page(langCode) {
     var LX = (typeof window !== 'undefined' && window.OrthoDevLangs) || {};
@@ -4792,6 +4964,149 @@
 
 
 
+    /* Chain: several tools in a row. */
+    var chnUState = { i: '', s: [] }, chnUTimer = null, chnUTok = 0, chnULast = [], chnURefs = [], chnUMax = 3000, chnUHashed = '';
+    var chnUIn = el('textarea', { class: 'dt', placeholder: S.chnInPh, 'aria-label': S.chnIn });
+    var chnUFile = el('input', { type: 'file', 'aria-label': S.chnFile });
+    var chnULoadFile = el('input', { type: 'file', accept: '.json,application/json', 'aria-label': S.chnLoad });
+    var chnUPreset = el('select', { 'aria-label': S.chnPreset });
+    var chnUAdd = el('select', { 'aria-label': S.chnAdd });
+    var chnUList = el('div'), chnUEmpty = el('p', { class: 'muted', text: S.chnEmpty });
+    var chnUFinal = el('div', { class: 'dtchnout', 'aria-live': 'polite' }), chnUFinalNote = el('p', { class: 'muted' });
+    var chnUMsg = el('p', { class: 'muted', 'aria-live': 'polite' });
+    var chnUInc = el('input', { type: 'checkbox', id: 'chnUInc' });
+    function chnUCopy(text, btn) {
+      var done = function () { var o = btn.textContent; btn.textContent = S.copied; setTimeout(function () { btn.textContent = o; }, 1200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () {});
+      else { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta); }
+    }
+    function chnUShowText(box, note, text) {
+      box.textContent = text.length > chnUMax ? text.slice(0, chnUMax) : text;
+      note.textContent = text.length + ' ' + S.chnChars + (text.length > chnUMax ? ' \u00b7 ' + S.chnShown.replace('{n}', String(chnUMax)) : '');
+    }
+    function chnUSchedule() { clearTimeout(chnUTimer); chnUTimer = setTimeout(chnUExec, 250); }
+    function chnUExec() {
+      var tok = ++chnUTok, steps = chnUState.s;
+      chnRun(chnUState.i, steps).then(function (res) {
+        if (tok !== chnUTok) return;
+        chnULast = res;
+        res.forEach(function (r, i) {
+          var ref = chnURefs[i]; if (!ref) return;
+          ref.box.classList.toggle('err', !r.ok);
+          if (r.skipped) { ref.box.textContent = S.chnSkipped; ref.note.textContent = ''; }
+          else if (!r.ok) { ref.box.textContent = r.err; ref.note.textContent = ''; }
+          else { chnUShowText(ref.box, ref.note, r.out); ref.note.textContent += ' \u00b7 ' + r.ms + ' ' + S.chnMs; }
+          ref.copy.style.display = r.ok ? '' : 'none';
+        });
+        var last = res.length ? res[res.length - 1] : { ok: true, out: chnUState.i };
+        chnUFinal.classList.toggle('err', !last.ok);
+        if (last.ok) chnUShowText(chnUFinal, chnUFinalNote, last.out);
+        else { chnUFinal.textContent = last.skipped ? S.chnSkipped : last.err; chnUFinalNote.textContent = ''; }
+        chnUFinalCopy.style.display = last.ok ? '' : 'none';
+        chnUHash();
+      });
+    }
+    var chnUFinalCopy = el('button', { type: 'button', text: S.copy, onclick: function () { var l = chnULast.length ? chnULast[chnULast.length - 1] : { out: chnUState.i }; chnUCopy(l.out, chnUFinalCopy); } });
+    function chnUCard(st, i) {
+      var def = CHN_STEPS.filter(function (d) { return d.id === st.t; })[0];
+      var card = el('div', { class: 'dtchncard' });
+      var head = el('div', { class: 'dtrow' });
+      head.appendChild(el('strong', { text: S.chnStep + ' ' + (i + 1) + ': ' + S['chnT' + st.t] }));
+      head.appendChild(el('button', { type: 'button', text: '\u2191', title: S.chnUp, 'aria-label': S.chnUp, onclick: function () { chnUMove(i, -1); } }));
+      head.appendChild(el('button', { type: 'button', text: '\u2193', title: S.chnDown, 'aria-label': S.chnDown, onclick: function () { chnUMove(i, 1); } }));
+      head.appendChild(el('button', { type: 'button', text: '\u2715', title: S.chnDel, 'aria-label': S.chnDel, onclick: function () { chnUState.s.splice(i, 1); chnURender(); chnUSchedule(); } }));
+      card.appendChild(head);
+      (def.opts || []).forEach(function (op) {
+        var c;
+        if (op.t === 'sel') { c = el('select', { 'aria-label': S[op.lbl] }); op.ch.forEach(function (v) { var o = el('option', { value: v, text: v }); if (st.o[op.k] === v) o.selected = true; c.appendChild(o); }); c.addEventListener('change', function () { st.o[op.k] = c.value; chnUSchedule(); }); }
+        else if (op.t === 'bool') { c = el('input', { type: 'checkbox' }); c.checked = !!st.o[op.k]; c.addEventListener('change', function () { st.o[op.k] = c.checked; chnUSchedule(); }); }
+        else { c = el('input', { type: 'text', dir: 'ltr', value: st.o[op.k] === undefined ? '' : String(st.o[op.k]), 'aria-label': S[op.lbl] }); c.addEventListener('input', function () { st.o[op.k] = c.value; chnUSchedule(); }); }
+        card.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S[op.lbl] + ' ' }, [c])]));
+      });
+      var box = el('div', { class: 'dtchnout', dir: 'ltr' }), note = el('span', { class: 'muted' });
+      var cp = el('button', { type: 'button', text: S.copy, onclick: function () { var r = chnULast[i]; if (r && r.ok) chnUCopy(r.out, cp); } });
+      card.appendChild(box); card.appendChild(el('div', { class: 'dtrow' }, [cp, note]));
+      chnURefs[i] = { box: box, note: note, copy: cp };
+      return card;
+    }
+    function chnUMove(i, d) { var j = i + d, s = chnUState.s; if (j < 0 || j >= s.length) return; var t = s[i]; s[i] = s[j]; s[j] = t; chnURender(); chnUSchedule(); }
+    function chnURender() {
+      chnUList.innerHTML = ''; chnURefs = []; chnULast = [];
+      chnUState.s.forEach(function (st, i) { chnUList.appendChild(chnUCard(st, i)); });
+      chnUEmpty.style.display = chnUState.s.length ? 'none' : '';
+    }
+    function chnULoad(st) { chnUState = { i: st.i !== '' ? st.i : chnUState.i, s: st.s }; chnUIn.value = chnUState.i; chnURender(); chnUExec(); }
+    function chnUBad() { chnUMsg.textContent = S.chnBad; chnUMsg.classList.add('err'); }
+    function chnUPayload() { return chnEncode({ i: chnUInc.checked ? chnUState.i : '', s: chnUState.s }); }
+    function chnUHash() {
+      if (!/^#chain/.test(location.hash || '')) return;
+      chnUPayload().then(function (p) {
+        if (p.length > 60000) return;
+        chnUHashed = '#chain=' + p;
+        try { history.replaceState(null, '', location.pathname + location.search + chnUHashed); } catch (e) {}
+      });
+    }
+    chnUIn.addEventListener('input', function () { chnUState.i = chnUIn.value; chnUSchedule(); });
+    chnUFile.addEventListener('change', function () {
+      var f = chnUFile.files && chnUFile.files[0]; if (!f) return;
+      var fr = new FileReader(); fr.onload = function () { chnUState.i = String(fr.result); chnUIn.value = chnUState.i; chnUSchedule(); }; fr.readAsText(f);
+    });
+    var po = el('option', { value: '', text: S.chnPresetPick }); chnUPreset.appendChild(po);
+    CHN_PRESETS.forEach(function (p, i) { chnUPreset.appendChild(el('option', { value: String(i), text: S['chnP' + (i + 1)] })); });
+    chnUPreset.addEventListener('change', function () {
+      var p = CHN_PRESETS[+chnUPreset.value]; if (!p) return;
+      chnUMsg.textContent = ''; chnUMsg.classList.remove('err');
+      chnULoad({ i: p.i, s: p.s.map(function (id) { return { t: id, o: chnDefaults(id) }; }) }); chnUPreset.value = '';
+    });
+    chnUAdd.appendChild(el('option', { value: '', text: S.chnAddPick }));
+    CHN_CATS.forEach(function (c) {
+      var g = el('optgroup', { label: S['chnC' + c.charAt(0).toUpperCase() + c.slice(1)] });
+      CHN_STEPS.filter(function (d) { return d.cat === c; }).forEach(function (d) { g.appendChild(el('option', { value: d.id, text: S['chnT' + d.id] })); });
+      chnUAdd.appendChild(g);
+    });
+    chnUAdd.addEventListener('change', function () {
+      if (!chnUAdd.value) return;
+      chnUState.s.push({ t: chnUAdd.value, o: chnDefaults(chnUAdd.value) }); chnUAdd.value = ''; chnURender(); chnUSchedule();
+    });
+    var chnUShareBtn = el('button', { type: 'button', text: S.chnShare, onclick: function () {
+      chnUPayload().then(function (p) {
+        var url = location.origin + location.pathname + location.search + '#chain=' + p;
+        chnUCopy(url, chnUShareBtn);
+        chnUMsg.classList.remove('err');
+        chnUMsg.textContent = S.chnShareDone + ' (' + url.length + ' ' + S.chnChars + ')' + (url.length > 2000 ? ' ' + S.chnShareBig.replace('{n}', String(url.length)) : '');
+      });
+    } });
+    var chnUSaveBtn = el('button', { type: 'button', text: S.chnSave, onclick: function () {
+      var txt = JSON.stringify({ v: 1, i: chnUInc.checked ? chnUState.i : '', s: chnUState.s }, null, 1);
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = 'chain.json'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    } });
+    chnULoadFile.addEventListener('change', function () {
+      var f = chnULoadFile.files && chnULoadFile.files[0]; if (!f) return;
+      var fr = new FileReader(); fr.onload = function () {
+        try { var o = JSON.parse(String(fr.result)), st = o && o.v === 1 ? chnCleanState(o) : null; if (!st) return chnUBad(); chnUMsg.textContent = ''; chnULoad(st); } catch (e) { chnUBad(); }
+      }; fr.readAsText(f);
+    });
+    function chnUFromHash() {
+      var m = /^#chain=(.+)$/.exec(location.hash || ''); if (!m || location.hash === chnUHashed) return;
+      chnUHashed = location.hash;
+      chnDecode(m[1]).then(function (st) { if (st) { chnUMsg.textContent = ''; chnULoad(st); } else chnUBad(); });
+    }
+    wrap.appendChild(el('h2', { text: S.chn }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.chnD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.chnPreset + ' ' }, [chnUPreset])]));
+    wrap.appendChild(chnUIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.chnFile + ' ' }, [chnUFile])]));
+    wrap.appendChild(chnUEmpty); wrap.appendChild(chnUList);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.chnAdd + ' ' }, [chnUAdd]), el('button', { type: 'button', text: S.chnClear, onclick: function () { chnUState = { i: '', s: [] }; chnUIn.value = ''; chnURender(); chnUExec(); } })]));
+    wrap.appendChild(el('h3', { text: S.chnFinal }));
+    wrap.appendChild(chnUFinal);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [chnUFinalCopy, chnUFinalNote]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.chnShareIn + ' ' }, [chnUInc])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [chnUShareBtn, chnUSaveBtn, el('label', { class: 'muted', text: S.chnLoad + ' ' }, [chnULoadFile])]));
+    wrap.appendChild(chnUMsg);
+    chnURender(); chnUExec();
+    window.addEventListener('hashchange', chnUFromHash);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -4813,7 +5128,7 @@
     clxMenu.appendChild(el('summary', { text: S.clxTitle + ' \u25be' }));
     var clxList = el('div', { class: 'dtmenulist' }); clxList.appendChild(el('a', { href: '#calculators', text: S.clxAll }));
     clxMenu.appendChild(clxList); clxNav.appendChild(clxMenu);
-    wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
+    clxNav.appendChild(el('a', { href: '#chain', text: S.chn })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
     wrap.appendChild(searchIn); wrap.appendChild(noRes);
     var secDivs = [];
     var favs = loadFavs();
@@ -4853,6 +5168,7 @@
       var tm = /^#tool-(\d+)$/.exec(location.hash || '');
       var m = /^#calculators(?:\/(\d+))?$/.exec(location.hash || ''), one = m && m[1] !== undefined ? +m[1] : -1;
       clxMode = m ? (one >= 0 && clxIdx.indexOf(one) >= 0 ? { kind: 'one', i: one } : { kind: 'calcs', i: -1 }) : { kind: 'all', i: -1 };
+      if (/^#chain/.test(location.hash || '')) { m = true; clxMode = { kind: 'one', i: secDivs.length - 1 }; }
       var calcPage = clxMode.kind !== 'all';
       clxHead.style.display = calcPage ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
       clxHead.textContent = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2').firstChild.textContent : S.clxTitle;
@@ -4872,7 +5188,7 @@
       noRes.style.display = (clxMode.kind === 'all' && !vis && normalizeSearch(searchIn.value)) ? '' : 'none';
     }
     searchIn.addEventListener('input', applyFilter);
-    window.addEventListener('hashchange', clxRoute); clxRoute();
+    window.addEventListener('hashchange', clxRoute); clxRoute(); chnUFromHash();
     searchIn.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { searchIn.value = ''; applyFilter(); }
     });
@@ -4881,5 +5197,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults };
 });

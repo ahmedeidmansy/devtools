@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 50, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 51, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 50);
+assert.strictEqual(D.TOOLS_META.length, 51);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 50);
+assert.strictEqual(D.TOOLS_META.length, 51);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -953,3 +953,55 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   });
   console.log('languages ok');
 })();
+
+// Chain: steps feed each other, errors stop the chain, state round-trips safely
+(async function () {
+  const run = (inp, ids, opts) => D.chnRun(inp, ids.map((t, i) => ({ t, o: (opts && opts[i]) || {} })));
+  // Base64 decode -> JSON format -> SHA-256 equals doing it by hand
+  const raw = Buffer.from('{"name":"Ahmed","tags":["a","b"]}').toString('base64');
+  let r = await run(raw, ['b64d', 'jsonf', 'hash']);
+  assert.ok(r.every(x => x.ok), 'preset chain ok');
+  assert.strictEqual(r[1].out, JSON.stringify({ name: 'Ahmed', tags: ['a', 'b'] }, null, 2));
+  assert.strictEqual(r[2].out, require('crypto').createHash('sha256').update(r[1].out).digest('hex'));
+  // error stops the chain, later steps are skipped
+  r = await run('not json', ['jsonf', 'hash', 'upper']);
+  assert.strictEqual(r[0].ok, false); assert.ok(r[0].err.length > 0);
+  assert.strictEqual(r[1].skipped, true); assert.strictEqual(r[2].skipped, true);
+  // encoders round trip, including non-ASCII
+  const txt = 'héllo \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u{1F600}';
+  for (const pair of [['b64e', 'b64d'], ['b64ue', 'b64ud'], ['urle', 'urld'], ['hexe', 'hexd'], ['jsone', 'jsonu'], ['gzip', 'gunzip']]) {
+    r = await run(txt, pair); assert.ok(r.every(x => x.ok), pair.join() + ' ok'); assert.strictEqual(r[1].out, txt, pair.join());
+  }
+  // large input flows through whole (no size limit in the engine)
+  const big = 'line\n'.repeat(200000);
+  r = await run(big, ['gzip', 'gunzip', 'uniq']); assert.ok(r.every(x => x.ok)); assert.strictEqual(r[1].out, big); assert.strictEqual(r[2].out, 'line\n');
+  // text steps
+  r = await run('b\na\nb\n10\n9', ['uniq', 'sortl', 'l2j']); assert.deepStrictEqual(JSON.parse(r[2].out), ['10', '9', 'a', 'b']);
+  r = await run('b\n10\n9', ['sortl'], [{ num: true, desc: true }]); assert.strictEqual(r[0].out, '10\n9\nb'.split('\n').sort((x, y) => (parseFloat(y) || 0) - (parseFloat(x) || 0)).join('\n'));
+  r = await run('a1b22c333', ['xtr'], [{ pat: '(\\d+)' }]); assert.strictEqual(r[0].out, '1\n22\n333');
+  r = await run('x.y.z', ['repl'], [{ find: '.', with: '-' }]); assert.strictEqual(r[0].out, 'x-y-z');
+  r = await run('x.y.z', ['repl'], [{ find: '\\.', with: '-', regex: true }]); assert.strictEqual(r[0].out, 'x-y-z');
+  r = await run('x', ['repl'], [{ find: '(', with: '-', regex: true }]); assert.strictEqual(r[0].ok, false);
+  r = await run('keep\ndrop\nkeep2', ['grep'], [{ pat: 'keep' }]); assert.strictEqual(r[0].out, 'keep\nkeep2');
+  r = await run('keep\ndrop', ['grep'], [{ pat: 'keep', inv: true }]); assert.strictEqual(r[0].out, 'drop');
+  r = await run('hello world', ['caseof'], [{ style: 'snake' }]); assert.strictEqual(r[0].out, 'hello_world');
+  r = await run('255', ['basec'], [{ to: 'bin' }]); assert.strictEqual(r[0].out, '0b11111111');
+  r = await run('{"b":1,"a":{"d":1,"c":2}}', ['jsons', 'jsonm']); assert.strictEqual(r[1].out, '{"a":{"c":2,"d":1},"b":1}');
+  r = await run('{"a":[1,2]}', ['jsonp'], [{ path: '$.a[*]' }]); assert.deepStrictEqual(JSON.parse(r[0].out), [1, 2]);
+  r = await run('a: 1\nb: [1, 2]', ['y2j', 'j2y']); assert.ok(r.every(x => x.ok));
+  r = await run('abc', ['hmac'], [{ algo: 'SHA-256', key: 'k' }]);
+  assert.strictEqual(r[0].out, require('crypto').createHmac('sha256', 'k').update('abc').digest('hex'));
+  // every step id has a runnable definition and unique id
+  const ids = D.CHN_STEPS.map(s => s.id); assert.strictEqual(new Set(ids).size, ids.length);
+  for (const p of D.CHN_PRESETS) { const rr = await D.chnRun(p.i, p.s.map(t => ({ t, o: D.chnDefaults(t) }))); assert.ok(rr.every(x => x.ok), 'preset ' + p.s.join()); }
+  // share state: round trip (compressed), and hostile input is rejected or cleaned
+  const state = { i: txt + big.slice(0, 5000), s: [{ t: 'b64e', o: {} }, { t: 'hash', o: { algo: 'SHA-512' } }] };
+  const enc = await D.chnEncode(state); assert.ok(/^[zp][A-Za-z0-9_-]+$/.test(enc));
+  const dec = await D.chnDecode(enc); assert.deepStrictEqual(dec, { i: state.i, s: [{ t: 'b64e', o: {} }, { t: 'hash', o: { algo: 'SHA-512' } }] });
+  assert.strictEqual(await D.chnDecode('zzzz'), null); assert.strictEqual(await D.chnDecode(''), null); assert.strictEqual(await D.chnDecode('p!!!'), null);
+  const evil = D.chnCleanState({ i: 'x', s: [{ t: 'hash', o: { algo: 'MD5', __proto__: { x: 1 }, extra: 'y' } }] });
+  assert.deepStrictEqual(evil.s[0].o, { algo: 'SHA-256' });
+  assert.strictEqual(D.chnCleanState({ i: '', s: [{ t: '__proto__' }] }), null);
+  assert.strictEqual(D.chnCleanState({ i: '', s: [{ t: 'constructor' }] }), null);
+  console.log('chain ok');
+})().catch(e => { console.error(e); process.exit(1); });
