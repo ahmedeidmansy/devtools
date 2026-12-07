@@ -1687,6 +1687,98 @@
     return { out: out, used: used, unknown: Object.keys(unknown), unused: Object.keys(map).filter(function (k) { return !used[k]; }) };
   }
 
+  /* ---- Agent cost simulator (math only): growing context, prompt cache modes, cache breaks, idle gaps, big tool outputs ---- */
+  var AC_PRICES_DATE = '2026-12-07';
+  /* USD per million tokens, standard short-context rates from the vendor pricing pages on AC_PRICES_DATE.
+     Anthropic: platform.claude.com/docs/en/about-claude/pricing (5 min and 1 h cache writes; Opus 5.5 and Sonnet 5.5 cache reads are 0.05x input).
+     OpenAI: developers.openai.com/api/docs/pricing (30 min and 12 h cache writes). */
+  var AC_PRICES = [
+    { name: 'Claude Opus 5.5', inp: 4, out: 20, read: 0.2, wShort: 5, wLong: 8, ttlShort: 5, ttlLong: 60 },
+    { name: 'Claude Sonnet 5.5', inp: 2, out: 10, read: 0.1, wShort: 2.5, wLong: 4, ttlShort: 5, ttlLong: 60 },
+    { name: 'Claude Haiku 5.5 (up to 100k prompt)', inp: 0.1, out: 0.5, read: 0.01, wShort: 0.125, wLong: 0.2, ttlShort: 5, ttlLong: 60 },
+    { name: 'Claude Sonnet 4.6', inp: 3, out: 15, read: 0.3, wShort: 3.75, wLong: 6, ttlShort: 5, ttlLong: 60 },
+    { name: 'GPT-6.2 Sol', inp: 2, out: 10, read: 0.1, wShort: 2.5, wLong: 5, ttlShort: 30, ttlLong: 720 },
+    { name: 'GPT-6.1 Terra', inp: 1, out: 5, read: 0.05, wShort: 1.25, wLong: 2.5, ttlShort: 30, ttlLong: 720 },
+    { name: 'GPT-5.6 Sol', inp: 5, out: 30, read: 0.5, wShort: 6.25, wLong: 12.5, ttlShort: 30, ttlLong: 720 }
+  ];
+  /* Event lines: "break 12" (cache prefix changes at turn 12), "gap 8 15" (15 idle minutes before turn 8), "log 20 50000" (50000-token tool output arrives at turn 20). */
+  function acParseEvents(text) {
+    var ev = [], errs = [];
+    String(text || '').split('\n').forEach(function (line, i) {
+      line = line.trim(); if (!line || line[0] === '#') return;
+      var p = line.split(/[\s,]+/), t = p[0].toLowerCase(), turn = +p[1], v = +p[2];
+      if (t === 'break' && turn >= 1 && p.length === 2) ev.push({ type: 'break', turn: Math.floor(turn) });
+      else if (t === 'gap' && turn >= 1 && v > 0 && p.length === 3) ev.push({ type: 'gap', turn: Math.floor(turn), value: v });
+      else if (t === 'log' && turn >= 1 && v > 0 && p.length === 3) ev.push({ type: 'log', turn: Math.floor(turn), value: v });
+      else errs.push((i + 1) + ': ' + line);
+    });
+    return { events: ev, errors: errs };
+  }
+  /* mode: 'none' | 'short' | 'long'. Returns per-turn rows and the total in USD. */
+  function acSim(o, price, mode, events) {
+    var rows = [], H = 0, total = 0, t, M = 1e6;
+    var wr = mode === 'long' ? price.wLong : price.wShort, ttl = mode === 'long' ? price.ttlLong : price.ttlShort;
+    for (t = 1; t <= o.turns; t++) {
+      var neu = t === 1 ? o.user : o.toolOut, why = [], gap = o.gapMin || 0;
+      (events || []).forEach(function (e) {
+        if (e.turn !== t) return;
+        if (e.type === 'log') { neu += e.value; why.push('log'); }
+        if (e.type === 'gap') gap = Math.max(gap, e.value);
+      });
+      var brk = (events || []).some(function (e) { return e.type === 'break' && e.turn === t; });
+      if (brk) why.push('break');
+      var expired = mode !== 'none' && t > 1 && gap > ttl; if (expired) why.push('gap');
+      var prefix = o.sys + H, c;
+      if (mode === 'none') c = (prefix + neu) * price.inp / M;
+      else if (t === 1 || brk || expired) c = (prefix + neu) * wr / M;
+      else c = (prefix * price.read + neu * wr) / M;
+      c += o.outTok * price.out / M;
+      rows.push({ t: t, prefix: prefix, neu: neu, cost: c, why: why });
+      total += c; H += neu + o.outTok;
+    }
+    return { rows: rows, total: total, context: o.sys + H };
+  }
+  /* Turns whose cost is at least double the previous turn, with the extra caused by each event (cost with the event minus cost without it). */
+  function acSpikes(o, price, mode, events) {
+    var full = acSim(o, price, mode, events), out = [];
+    full.rows.forEach(function (r, i) {
+      if (i === 0 || !r.why.length || r.cost < 2 * full.rows[i - 1].cost) return;
+      var wo = acSim(o, price, mode, events.filter(function (e) { return e.turn !== r.t; })), without = wo.rows[i].cost;
+      out.push({ t: r.t, why: r.why, cost: r.cost, prev: full.rows[i - 1].cost, extra: r.cost - without, runExtra: full.total - wo.total, factor: r.cost / full.rows[i - 1].cost });
+    });
+    return out;
+  }
+  function acMoney(x) { return x >= 100 ? '$' + x.toFixed(0) : x >= 1 ? '$' + x.toFixed(2) : '$' + x.toFixed(3); }
+  /* Two SVG charts: per-turn cost bars (spikes red) and cumulative cost for the three cache modes. */
+  function acChartSvg(sim, sims) {
+    var W = 560, H = 230, L = 52, B = 26, T = 8, R = 10, n = sim.rows.length, i, max = 0, s;
+    sim.rows.forEach(function (r) { max = Math.max(max, r.cost); }); max = max || 1;
+    var bw = (W - L - R) / n;
+    s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:600px;background:#fff"><rect width="' + W + '" height="' + H + '" fill="#fff"/>';
+    s += '<text x="' + L + '" y="' + (T + 8) + '" font-size="10" fill="#444">cost per turn (max ' + acMoney(max) + ')</text>';
+    sim.rows.forEach(function (r, k) { var h = r.cost / max * (H - T - B - 14); s += '<rect x="' + (L + k * bw + 0.5).toFixed(1) + '" y="' + (H - B - h).toFixed(1) + '" width="' + Math.max(1, bw - 1).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (r.why.length ? '#c0392b' : '#1f6feb') + '"/>'; });
+    s += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - R) + '" y2="' + (H - B) + '" stroke="#888"/><text x="' + L + '" y="' + (H - 8) + '" font-size="10" fill="#444">turn 1</text><text x="' + (W - R) + '" y="' + (H - 8) + '" font-size="10" text-anchor="end" fill="#444">turn ' + n + '</text></svg>';
+    var cmax = 0; sims.forEach(function (x) { cmax = Math.max(cmax, x.sim.total); }); cmax = cmax || 1;
+    s += '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:600px;background:#fff"><rect width="' + W + '" height="' + H + '" fill="#fff"/>';
+    s += '<text x="' + L + '" y="' + (T + 8) + '" font-size="10" fill="#444">cumulative cost (max ' + acMoney(cmax) + ')</text>';
+    sims.forEach(function (x, k) {
+      var cum = 0, p = x.sim.rows.map(function (r, j) { cum += r.cost; return (L + (n > 1 ? j / (n - 1) : 0) * (W - L - R)).toFixed(1) + ',' + (H - B - cum / cmax * (H - T - B - 14)).toFixed(1); });
+      s += '<polyline fill="none" stroke="' + x.color + '" stroke-width="2" points="' + p.join(' ') + '"/><text x="' + (L + 6 + k * 110) + '" y="' + (T + 22) + '" font-size="10" fill="' + x.color + '">' + x.label + '</text>';
+    });
+    s += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - R) + '" y2="' + (H - B) + '" stroke="#888"/></svg>';
+    return s;
+  }
+
+  /* Routing: easy requests go to a cheap model, hard ones to a strong model; some easy ones escalate and are paid twice. Prices are USD per million tokens. */
+  function acRouting(o, strong, cheap) {
+    var M = 1e6, one = function (m) { return (o.inTok * m.inp + o.outTok * m.out) / M; };
+    var single = o.requests * one(strong);
+    var easy = o.requests * o.easyShare, hard = o.requests - easy;
+    var routed = easy * one(cheap) + easy * o.escalate * one(strong) + hard * one(strong) + o.requests * o.routerPer1k / 1000;
+    var perEasySave = one(strong) - one(cheap), rate = one(strong) > 0 && easy > 0 ? (easy * perEasySave - o.requests * o.routerPer1k / 1000) / (easy * one(strong)) : 0;
+    return { single: single, routed: routed, saved: single - routed, pct: single > 0 ? (single - routed) / single * 100 : 0, breakEvenEscalation: Math.max(0, Math.min(1, rate)) };
+  }
+
   /* ---- Diff v2: Myers line diff, ignore options, word-level highlights, side-by-side rows ---- */
   function diffNorm(s, o) {
     if (o.ignoreCase) s = s.toLowerCase();
@@ -2841,7 +2933,9 @@
     { search: 'folder compare directory diff sync beyond compare ultracompare winmerge مقارنة مجلدات اختلاف ملفات' },
     { search: 'disassembler disassemble capstone elf pe header viewer x86 arm arm64 thumb mips riscv assembly machine code hex objdump ida binary مفكك تجميع ثنائي رأس ملف' },
     { search: 'vector search benchmark hnsw flat scan pgvector sqlite-vec embeddings ann nearest neighbor latency crossover rag اختبار بحث المتجهات تضمين أقرب جار' },
-    { search: 'redact secrets before pasting into ai chatgpt claude api keys tokens emails ip hostnames placeholders restore sanitize mask privacy إخفاء الأسرار قبل اللصق الذكاء الاصطناعي مفاتيح' }
+    { search: 'redact secrets before pasting into ai chatgpt claude api keys tokens emails ip hostnames placeholders restore sanitize mask privacy إخفاء الأسرار قبل اللصق الذكاء الاصطناعي مفاتيح' },
+    { search: 'agent cost simulator llm tokens turns tool output prompt cache break ttl idle gap price table claude codex coding agent bill محاكي تكلفة الوكيل رموز كاش' },
+    { search: 'llm routing savings calculator cheap model strong model router easy hard requests blended cost escalate cascade حاسبة توفير توجيه النماذج' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -2920,6 +3014,8 @@
       dsm: 'Disassembler and ELF/PE viewer', dsmD: 'Paste machine code as hex, or open an ELF or PE file. Shows the headers, then disassembles with Capstone (compiled to WebAssembly, runs offline). Raw hex needs the right architecture selected; a file sets it for you.', dsmHex: 'Hex bytes', dsmFile: 'ELF or PE file', dsmArch: 'Architecture', dsmSyn: 'Syntax', dsmBase: 'Base address (hex)', dsmFrom: 'Disassemble from', dsmRaw: 'Start of file / pasted bytes', dsmEntry: 'Entry point', dsmGo: 'Disassemble', dsmNeed: 'Paste hex bytes or open a file first.', dsmBadHex: 'Hex problem: ', dsmNone: 'Nothing decoded. Check the architecture and the start offset.', dsmErr: 'Could not load the engine: ', dsmLoading: 'Loading the engine...', dsmCount: ' instructions (stops at 5000; file input reads 4096 bytes at most).', dsmNoArch: 'This machine type is not supported by the disassembler. Headers are shown only.',
       vb: 'Vector search benchmark', vbDesc: 'Enter your embedding size and how many vectors you will store. A real benchmark runs here in a Web Worker: an exact flat scan against a small HNSW index, both in plain JavaScript. It reports query latency, an estimated memory use, where HNSW starts to win, and whether to use a flat scan (sqlite-vec, or pgvector without an index) or an ANN index (pgvector HNSW).', vbWarn: 'These numbers describe this browser and this device, not a server. Use them to compare the two methods and to see the shape of the curves, not as latency promises for production.', vbD1: 'Dimensions', vbN: 'Vector count (target)', vbBud: 'Latency budget per query (ms, on your server)', vbTime: 'Max benchmark time (seconds)', vbGo: 'Run benchmark', vbStop: 'Stop', vbAt: 'At ', vbVec: ' vectors, ', vbDim: 'dimensions', vbFlat: 'flat scan', vbExtra: 'extrapolated', vbMem: 'Memory: ', vbMemV: 'vectors', vbMemG: 'HNSW graph', vbMemNote: 'computed for float32 and M=16, not measured', vbCross: 'Crossover (HNSW faster than flat): about ', vbVecs: 'vectors', vbMeasured: 'measured', vbNoCross: 'not reached in the tested range', vbRecall: 'HNSW recall@10: ', vbRecallAt: 'at n=', vbRecallNote: ' (ef=100, M=16, random data, which is harder for HNSW than real embeddings)', vbPickFlat: 'A flat (exact) scan is estimated to fit your %b ms budget at this size. sqlite-vec (brute force only, it has no ANN index yet) or pgvector without an index is enough, with exact results.', vbPickAnn: 'A flat scan is estimated to be over your %b ms budget at this size. Use an ANN index: pgvector with HNSW. sqlite-vec has no ANN index yet, so it would stay a full scan.', vbBuild: 'HNSW build', vbHonest: 'Method: synthetic random unit vectors, cosine similarity, 30 queries per size (median), top-10. Sizes double until the time limit; larger sizes are extrapolated (flat: linear in n, HNSW: logarithmic). A server with SIMD, parallel scans or quantisation will be faster; the shape of the comparison is what carries over. sqlite-vec is brute-force only and pgvector is exact by default with optional HNSW and IVFFlat indexes, per their own documentation.', vbBad: 'Check the inputs: dimensions 2 to 4096, count at least 1000, positive budget, time at least 5 seconds.', vbNoWorker: 'This browser has no Web Worker support.', vbRunning: 'Running...', vbFew: 'Too little time for two sizes. Raise the time limit or lower the dimensions.', vbCutMsg: 'Done. Stopped doubling at the time limit; the rest is extrapolated.', vbDone: 'Done.', vbStopped: 'Stopped.', vbErr: 'Benchmark error: ',
       rd: 'Safe to paste into AI?', rdD: 'Paste text with logs, configs or code. Secrets are replaced with stable placeholders such as [KEY_1] or [HOST_2]. Paste the AI reply into the second box and the real values go back in. Everything runs in this page, offline. The same value always gets the same placeholder.', rdWarn: 'Detection is regex plus an entropy check, so it can miss things (names, plain passwords in prose, hostnames without an internal suffix) and can flag harmless strings. Read the result before you paste it anywhere.', rdIn: 'Text to clean', rdPh: 'Paste logs, config or code here', rdEnt: 'Also flag random-looking strings (entropy check)', rdDom: 'Extra internal domains, one per line (hosts under them become HOST_n)', rdGo: 'Redact', rdCopy: 'Copy', rdClear: 'Forget mapping', rdOut: 'Cleaned text', rdFound: 'Replaced ', rdCheck: 'Check the text, then copy it.', rdNone: 'Nothing sensitive found. Still read it before you paste.', rdChars: 'chars', rdSave: 'Save mapping (JSON)', rdLoad: 'Load mapping', rdLoaded: 'Mapping loaded, entries: ', rdBadMap: 'That file is not a mapping saved by this tool.', rdCleared: 'Mapping cleared.', rdMapNote: 'The mapping holds the real secrets. It lives only in this page until you save it; a saved file is plain text, so keep it private. Never paste it to an AI.', rdReplyH: 'AI reply', rdReply: 'AI reply', rdReplyPh: 'Paste the AI reply here', rdRestoreGo: 'Restore real values', rdBack: 'Restored reply', rdRestored: 'Placeholders restored: ', rdUnknown: 'Unknown placeholders left as they are: ', rdNoMap: 'There is no mapping yet, so run Redact first',
+      ac: 'Agent cost simulator', acD: 'Math only, no AI. Each turn the agent re-sends the whole conversation, so the bill grows faster than the turn count. Set the shape of a run, pick a model and a cache mode, and add events to see where one cache break, one idle gap or one huge tool output can double a turn or the whole bill.', acDate: 'Prices as of', acAdd: 'Add model row', acPriceNote: 'USD per million tokens, standard short-context rates copied from the vendor pricing pages on the date shown (Anthropic: platform.claude.com/docs/en/about-claude/pricing; OpenAI: developers.openai.com/api/docs/pricing). Edit any value. Prices change and long-context or batch tiers differ, so check your own contract.', acModel: 'Model', acMode: 'Cache', acModeShort: 'cache, short TTL', acModeLong: 'cache, long TTL', acModeNone: 'no cache', acEv: 'Events', acEvH: 'Events, one per line: "break 20" (cache prefix changes at turn 20), "gap 8 15" (15 idle minutes before turn 8), "log 12 60000" (a 60000-token tool output arrives at turn 12). Lines starting with # are ignored.', acEvBad: 'Cannot read these event lines: ', acBad: 'Check the numbers: turns 1 to 2000, everything else zero or more.', acTurns: 'turns', acNoEv: 'without events ', acFinal: 'Context at the end: ', acTok: 'tokens', acBigCtx: 'That is past 200k tokens, where many models charge higher long-context rates not modelled here', acTurn: 'Turn ', acPrev: 'the turn before', acThat: 'on that turn', acRun: 'over the whole run', acNoSpike: 'No turn costs double the turn before it.', acHonest: 'Model: each turn pays input for the whole prefix plus the new tool output, plus the output tokens. With a cache, the old prefix is a cache read and only new tokens are cache writes. A cache break or an idle gap longer than the cache lifetime rewrites the whole prefix at the cache-write price. A big log is paid once as new input and then sits in every later prefix. The numbers are estimates from your inputs, not a bill; tokenisers, thinking tokens and tool-call overhead differ.', acGo: 'Simulate', acTurnsL: 'Turns', acSysL: 'System + tools tokens', acUserL: 'First message tokens', acToolL: 'Tokens per tool output', acOutL: 'Output tokens per turn', acGapL: 'Normal pause between turns (min)',
+      ar: 'Routing savings calculator', arD: 'Send easy requests to a cheap model and hard ones to a strong model. This compares the blended cost with using the strong model for everything. It uses the price table above. No proxy is involved; it only does the arithmetic.', arStrong: 'Strong model', arCheap: 'Cheap model', arReq: 'Requests', arIn: 'Input tokens each', arOutT: 'Output tokens each', arEasy: 'Easy share %', arEsc: 'Easy requests that fail and rerun on strong %', arRt: 'Router cost, USD per 1000 requests', arGo: 'Calculate', arBad: 'Check the numbers: shares between 0 and 100, everything else zero or more.', arSingle: 'Strong model only ', arRouted: 'Routed ', arSaved: 'Saved ', arBreak: 'Savings reach zero if this share of easy requests escalate: ', arLoss: 'At these settings routing costs more than using the strong model alone.', arHonest: 'Uses plain input and output prices, no caching or batch discounts. Quality is not modelled: the savings only hold if the cheap model answers the easy requests well enough.',
       fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
@@ -2976,6 +3072,8 @@
       dsm: 'مفكّك الشيفرة وعارض ترويسة ELF/PE', dsmD: 'الصق شيفرة الآلة بصيغة هيكس أو افتح ملف ELF أو PE. يعرض الترويسات ثم يفككها بمكتبة Capstone (مترجمة إلى WebAssembly وتعمل دون اتصال). للهيكس الخام اختر المعمارية الصحيحة، أما الملف فيضبطها تلقائياً.', dsmHex: 'بايتات هيكس', dsmFile: 'ملف ELF أو PE', dsmArch: 'المعمارية', dsmSyn: 'الصيغة', dsmBase: 'العنوان الأساسي (هيكس)', dsmFrom: 'فكّك من', dsmRaw: 'بداية الملف أو البايتات الملصقة', dsmEntry: 'نقطة الدخول', dsmGo: 'فكّك', dsmNeed: 'الصق بايتات هيكس أو افتح ملفاً أولاً.', dsmBadHex: 'مشكلة في الهيكس: ', dsmNone: 'لم يُفكّ شيء. تحقق من المعمارية ومن موضع البداية.', dsmErr: 'تعذّر تحميل المحرك: ', dsmLoading: 'جارٍ تحميل المحرك...', dsmCount: ' تعليمة (يتوقف عند 5000، والملف يُقرأ منه 4096 بايت كحد أقصى).', dsmNoArch: 'نوع الجهاز هذا غير مدعوم في المفكك. تُعرض الترويسات فقط.',
       vb: 'اختبار أداء البحث بالمتجهات', vbDesc: 'أدخل حجم التضمين وعدد المتجهات التي ستخزنها. يجري هنا اختبار حقيقي داخل Web Worker: مسح كامل دقيق مقابل فهرس HNSW صغير، وكلاهما بجافاسكربت صرفة. يعرض زمن الاستعلام وتقدير الذاكرة ونقطة التقاطع التي يبدأ عندها HNSW بالتفوق، وهل تناسبك المقارنة الكاملة (sqlite-vec أو pgvector بلا فهرس) أم فهرس تقريبي (pgvector مع HNSW).', vbWarn: 'هذه الأرقام تخص هذا المتصفح وهذا الجهاز، لا الخادم. استخدمها للمقارنة بين الطريقتين ولرؤية شكل المنحنيات، وليس كوعود بزمن الاستجابة في الإنتاج.', vbD1: 'الأبعاد', vbN: 'عدد المتجهات (الهدف)', vbBud: 'الحد الأقصى لزمن الاستعلام (مللي ثانية، على خادمك)', vbTime: 'أقصى مدة للاختبار (ثوانٍ)', vbGo: 'شغّل الاختبار', vbStop: 'إيقاف', vbAt: 'عند ', vbVec: ' متجه، ', vbDim: 'بُعد', vbFlat: 'المسح الكامل', vbExtra: 'تقدير بالاستقراء', vbMem: 'الذاكرة: ', vbMemV: 'متجهات', vbMemG: 'رسم HNSW', vbMemNote: 'محسوبة لـ float32 وM=16 وليست مقيسة', vbCross: 'نقطة التقاطع (HNSW أسرع من المسح الكامل): نحو ', vbVecs: 'متجه', vbMeasured: 'مقيسة', vbNoCross: 'لم تُبلغ ضمن النطاق المختبر', vbRecall: 'استرجاع HNSW@10: ', vbRecallAt: 'عند n=', vbRecallNote: ' (ef=100، M=16، بيانات عشوائية وهي أصعب على HNSW من التضمينات الحقيقية)', vbPickFlat: 'يُقدَّر أن المسح الكامل (الدقيق) يناسب حدّك البالغ %b مللي ثانية عند هذا الحجم. يكفي sqlite-vec (مسح كامل فقط، ولا يملك فهرساً تقريبياً بعد) أو pgvector بلا فهرس، بنتائج دقيقة.', vbPickAnn: 'يُقدَّر أن المسح الكامل يتجاوز حدّك البالغ %b مللي ثانية عند هذا الحجم. استخدم فهرساً تقريبياً: pgvector مع HNSW. لا يملك sqlite-vec فهرساً تقريبياً بعد، فيبقى مسحاً كاملاً.', vbBuild: 'بناء HNSW', vbHonest: 'الطريقة: متجهات وحدة عشوائية اصطناعية، تشابه جيب التمام، 30 استعلاماً لكل حجم (الوسيط)، أفضل 10. تتضاعف الأحجام حتى حد الوقت، وما فوق ذلك يُستقرأ (المسح الكامل خطي في n، وHNSW لوغاريتمي). الخادم الذي يستخدم SIMD أو مسحاً متوازياً أو ضغطاً سيكون أسرع، والذي ينتقل هو شكل المقارنة. وفق توثيقهما: sqlite-vec مسح كامل فقط، وpgvector دقيق افتراضياً مع فهرسي HNSW وIVFFlat اختيارياً.', vbBad: 'تحقق من المدخلات: الأبعاد من 2 إلى 4096، العدد 1000 على الأقل، حد زمن موجب، ومدة 5 ثوانٍ على الأقل.', vbNoWorker: 'هذا المتصفح لا يدعم Web Worker.', vbRunning: 'جارٍ التشغيل...', vbFew: 'الوقت لا يكفي لحجمين. ارفع حد الوقت أو قلّل الأبعاد.', vbCutMsg: 'انتهى. توقفت المضاعفة عند حد الوقت والباقي مستقرأ.', vbDone: 'انتهى.', vbStopped: 'أُوقف.', vbErr: 'خطأ في الاختبار: ',
       rd: 'هل هو آمن للصق في الذكاء الاصطناعي؟', rdD: 'الصق نصاً فيه سجلات أو إعدادات أو شيفرة. تُستبدل الأسرار بعناصر نائبة ثابتة مثل [KEY_1] أو [HOST_2]. الصق رد الذكاء الاصطناعي في الصندوق الثاني لتعود القيم الحقيقية. كل شيء يعمل داخل هذه الصفحة دون اتصال، والقيمة نفسها تأخذ دائماً العنصر النائب نفسه.', rdWarn: 'الكشف يعتمد على أنماط نصية وفحص عشوائية، فقد يفوته أشياء (أسماء، كلمات مرور عادية داخل جمل، أسماء مضيفين بلا لاحقة داخلية) وقد ينبّه على نصوص بريئة. اقرأ الناتج قبل لصقه في أي مكان.', rdIn: 'النص المراد تنظيفه', rdPh: 'الصق السجلات أو الإعدادات أو الشيفرة هنا', rdEnt: 'نبّه أيضاً على النصوص التي تبدو عشوائية (فحص العشوائية)', rdDom: 'نطاقات داخلية إضافية، واحد في كل سطر (المضيفون تحتها يصبحون HOST_n)', rdGo: 'أخفِ', rdCopy: 'انسخ', rdClear: 'انسَ الجدول', rdOut: 'النص بعد التنظيف', rdFound: 'تم استبدال ', rdCheck: 'راجع النص ثم انسخه.', rdNone: 'لم يُعثر على شيء حساس. اقرأه قبل اللصق مع ذلك.', rdChars: 'حرفاً', rdSave: 'احفظ الجدول (JSON)', rdLoad: 'حمّل جدولاً', rdLoaded: 'تم تحميل الجدول، عدد المدخلات: ', rdBadMap: 'هذا الملف ليس جدولاً محفوظاً من هذه الأداة.', rdCleared: 'تم مسح الجدول.', rdMapNote: 'الجدول يحمل الأسرار الحقيقية. يبقى في هذه الصفحة فقط حتى تحفظه، والملف المحفوظ نص عادي فأبقِه خاصاً. لا تلصقه أبداً في ذكاء اصطناعي.', rdReplyH: 'رد الذكاء الاصطناعي', rdReply: 'رد الذكاء الاصطناعي', rdReplyPh: 'الصق رد الذكاء الاصطناعي هنا', rdRestoreGo: 'أعد القيم الحقيقية', rdBack: 'الرد بعد الاستعادة', rdRestored: 'العناصر النائبة المستعادة: ', rdUnknown: 'عناصر نائبة غير معروفة تُركت كما هي: ', rdNoMap: 'لا يوجد جدول بعد، شغّل «أخفِ» أولاً',
+      ac: 'محاكي تكلفة الوكيل', acD: 'حساب فقط دون ذكاء اصطناعي. في كل جولة يعيد الوكيل إرسال المحادثة كلها، فتنمو الفاتورة أسرع من عدد الجولات. حدّد شكل الجلسة واختر نموذجاً ونمط كاش وأضف أحداثاً لترى أين يضاعف كسر كاش واحد أو توقف واحد أو مخرجات أداة ضخمة تكلفة جولة أو الفاتورة كلها.', acDate: 'الأسعار بتاريخ', acAdd: 'أضف صف نموذج', acPriceNote: 'بالدولار لكل مليون رمز، وهي الأسعار القياسية للسياق القصير منقولة من صفحات أسعار المزودين في التاريخ الظاهر (Anthropic: platform.claude.com/docs/en/about-claude/pricing؛ OpenAI: developers.openai.com/api/docs/pricing). عدّل أي قيمة. الأسعار تتغير وشرائح السياق الطويل والدفعات تختلف، فراجع عقدك.', acModel: 'النموذج', acMode: 'الكاش', acModeShort: 'كاش، مدة قصيرة', acModeLong: 'كاش، مدة طويلة', acModeNone: 'دون كاش', acEv: 'الأحداث', acEvH: 'الأحداث، واحد في كل سطر: "break 20" (تتغير بادئة الكاش عند الجولة 20)، "gap 8 15" (15 دقيقة توقف قبل الجولة 8)، "log 12 60000" (تصل مخرجات أداة من 60000 رمز عند الجولة 12). الأسطر التي تبدأ بـ # تُتجاهل.', acEvBad: 'تعذّرت قراءة أسطر الأحداث هذه: ', acBad: 'تحقق من الأرقام: الجولات من 1 إلى 2000 وبقية القيم صفر أو أكثر.', acTurns: 'جولة', acNoEv: 'دون أحداث ', acFinal: 'حجم السياق في النهاية: ', acTok: 'رمز', acBigCtx: 'وهذا يتجاوز 200 ألف رمز حيث تفرض نماذج كثيرة أسعار سياق طويل غير محسوبة هنا', acTurn: 'الجولة ', acPrev: 'الجولة التي قبلها', acThat: 'في تلك الجولة', acRun: 'على مدى الجلسة كلها', acNoSpike: 'لا توجد جولة تكلّف ضعف التي قبلها.', acHonest: 'النموذج: كل جولة تدفع مدخلات للبادئة كلها مع مخرجات الأداة الجديدة ثم رموز المخرجات. مع الكاش تُقرأ البادئة القديمة من الكاش وتُكتب الرموز الجديدة فقط. كسر الكاش أو توقف أطول من عمر الكاش يعيد كتابة البادئة كلها بسعر كتابة الكاش. السجل الكبير يُدفع مرة كمدخل جديد ثم يبقى في كل بادئة لاحقة. الأرقام تقديرات من مدخلاتك وليست فاتورة؛ المقسّمات ورموز التفكير وكلفة استدعاء الأدوات تختلف.', acGo: 'حاكِ', acTurnsL: 'الجولات', acSysL: 'رموز النظام والأدوات', acUserL: 'رموز الرسالة الأولى', acToolL: 'رموز كل مخرجات أداة', acOutL: 'رموز المخرجات لكل جولة', acGapL: 'التوقف المعتاد بين الجولات (دقيقة)',
+      ar: 'حاسبة توفير التوجيه بين النماذج', arD: 'أرسل الطلبات السهلة إلى نموذج رخيص والصعبة إلى نموذج قوي. تقارن هذه الحاسبة التكلفة المجمعة بتكلفة استخدام النموذج القوي لكل شيء. تستخدم جدول الأسعار أعلاه. لا يوجد وسيط، فهي تحسب فقط.', arStrong: 'النموذج القوي', arCheap: 'النموذج الرخيص', arReq: 'عدد الطلبات', arIn: 'رموز المدخلات لكل طلب', arOutT: 'رموز المخرجات لكل طلب', arEasy: 'نسبة السهل %', arEsc: 'نسبة السهل الذي يفشل ويُعاد على القوي %', arRt: 'كلفة الموجّه، دولار لكل 1000 طلب', arGo: 'احسب', arBad: 'تحقق من الأرقام: النسب بين 0 و100 وبقية القيم صفر أو أكثر.', arSingle: 'النموذج القوي فقط ', arRouted: 'مع التوجيه ', arSaved: 'الوفر ', arBreak: 'يصل الوفر إلى الصفر إذا صُعّدت هذه النسبة من الطلبات السهلة: ', arLoss: 'بهذه الإعدادات يكلّف التوجيه أكثر من استخدام النموذج القوي وحده.', arHonest: 'يستخدم أسعار المدخلات والمخرجات العادية دون كاش أو خصم دفعات. الجودة غير محسوبة: لا يتحقق الوفر إلا إذا أجاب النموذج الرخيص عن الطلبات السهلة جيداً بما يكفي.',
       fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
@@ -4059,6 +4157,77 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.rdRestoreGo, onclick: rdRestoreRun }), el('button', { type: 'button', text: S.rdCopy, onclick: function () { rdCopy(rdBack); } })]));
     wrap.appendChild(rdBackStat); wrap.appendChild(rdBack);
 
+    var acTable = AC_PRICES.map(function (x) { return Object.assign({}, x); }), acDate = el('input', { type: 'text', value: AC_PRICES_DATE, size: '12', dir: 'ltr', 'aria-label': S.acDate });
+    var acTbl = el('table', { class: 'dttable', dir: 'ltr' }), acSel = el('select', { 'aria-label': S.acModel }), acMode = el('select', { 'aria-label': S.acMode }, [el('option', { value: 'short', text: S.acModeShort }), el('option', { value: 'long', text: S.acModeLong }), el('option', { value: 'none', text: S.acModeNone })]);
+    var acCols = [['name', 'model', 'text'], ['inp', 'input', 'number'], ['read', 'cache read', 'number'], ['wShort', 'write (short)', 'number'], ['wLong', 'write (long)', 'number'], ['out', 'output', 'number'], ['ttlShort', 'short TTL min', 'number'], ['ttlLong', 'long TTL min', 'number']];
+    function acNum(id, v, w) { return el('input', { type: 'number', id: id, value: String(v), min: '0', step: 'any', style: 'width:' + (w || 90) + 'px', dir: 'ltr' }); }
+    var acF = { turns: acNum('acT', 40), sys: acNum('acS', 8000), user: acNum('acU', 1000), toolOut: acNum('acO', 1500), outTok: acNum('acP', 400), gap: acNum('acG', 0.5) };
+    var acEv = el('textarea', { rows: '3', dir: 'ltr', spellcheck: 'false', placeholder: 'break 20\ngap 8 15\nlog 12 60000', 'aria-label': S.acEv });
+    var acOut = el('div'), acErr = el('p', { class: 'err', style: 'display:none' });
+    function acTableRender() {
+      var cur = acSel.value; acTbl.innerHTML = '';
+      acTbl.appendChild(el('tr', {}, acCols.map(function (c) { return el('th', { text: c[1] }); }).concat([el('th', { text: '' })])));
+      acTable.forEach(function (row, i) {
+        acTbl.appendChild(el('tr', {}, acCols.map(function (c) {
+          var inp = el('input', { type: c[2], value: String(row[c[0]]), 'aria-label': c[1] + ' ' + row.name, dir: 'ltr', style: 'width:' + (c[0] === 'name' ? 190 : 62) + 'px', step: 'any', min: '0' });
+          inp.addEventListener('input', function () { row[c[0]] = c[2] === 'number' ? +inp.value : inp.value; if (c[0] === 'name') acSelRefresh(); });
+          return el('td', {}, [inp]);
+        }).concat([el('td', {}, [el('button', { type: 'button', text: '\u00d7', 'aria-label': 'remove', onclick: function () { if (acTable.length > 1) { acTable.splice(i, 1); acTableRender(); acSelRefresh(); } } })])])));
+      });
+      acSelRefresh(cur);
+    }
+    function acSelRefresh(keep) { var cur = keep !== undefined ? keep : acSel.value; acSel.innerHTML = ''; acTable.forEach(function (r, i) { acSel.appendChild(el('option', { value: String(i), text: r.name })); }); if (cur && +cur < acTable.length) acSel.value = cur; acRSel1.innerHTML = acSel.innerHTML; acRSel2.innerHTML = acSel.innerHTML; acRSel1.value = acRKeep1; acRSel2.value = acRKeep2; }
+    var acRSel1 = el('select', { 'aria-label': S.arStrong }), acRSel2 = el('select', { 'aria-label': S.arCheap }), acRKeep1 = '0', acRKeep2 = '2';
+    function acRun() {
+      acErr.style.display = 'none';
+      var o = { turns: Math.floor(+acF.turns.value), sys: +acF.sys.value, user: +acF.user.value, toolOut: +acF.toolOut.value, outTok: +acF.outTok.value, gapMin: +acF.gap.value };
+      if (!(o.turns >= 1 && o.turns <= 2000) || [o.sys, o.user, o.toolOut, o.outTok, o.gapMin].some(function (x) { return !(x >= 0); })) { acErr.style.display = ''; acErr.textContent = S.acBad; return; }
+      var pe = acParseEvents(acEv.value); if (pe.errors.length) { acErr.style.display = ''; acErr.textContent = S.acEvBad + pe.errors.join(' | '); return; }
+      var price = acTable[+acSel.value], mode = acMode.value, sim = acSim(o, price, mode, pe.events), base = acSim(o, price, mode, []);
+      var sims = [{ sim: acSim(o, price, 'none', pe.events), label: S.acModeNone, color: '#7f8c8d' }, { sim: acSim(o, price, 'short', pe.events), label: S.acModeShort, color: '#1f6feb' }, { sim: acSim(o, price, 'long', pe.events), label: S.acModeLong, color: '#8e44ad' }];
+      acOut.innerHTML = '';
+      acOut.appendChild(el('p', { style: 'font-weight:600', text: price.name + ': ' + acMoney(sim.total) + ' / ' + o.turns + ' ' + S.acTurns + (pe.events.length ? ' (' + S.acNoEv + acMoney(base.total) + ')' : '') }));
+      acOut.appendChild(el('p', { class: 'muted', text: S.acFinal + sim.context.toLocaleString() + ' ' + S.acTok + (sim.context > 200000 ? '. ' + S.acBigCtx : '') }));
+      acOut.appendChild(el('p', { class: 'muted', text: sims.map(function (x) { return x.label + ' ' + acMoney(x.sim.total); }).join('   |   ') }));
+      var sp = acSpikes(o, price, mode, pe.events);
+      if (sp.length) sp.forEach(function (x) { acOut.appendChild(el('p', { text: S.acTurn + x.t + ': ' + x.why.join(' + ') + ' \u2192 ' + acMoney(x.cost) + ' (' + x.factor.toFixed(1) + '\u00d7 ' + S.acPrev + '), +' + acMoney(x.extra) + ' ' + S.acThat + ', +' + acMoney(x.runExtra) + ' ' + S.acRun })); });
+      else acOut.appendChild(el('p', { class: 'muted', text: S.acNoSpike }));
+      var ch = el('div', { dir: 'ltr' }); ch.innerHTML = acChartSvg(sim, sims); acOut.appendChild(ch);
+      acOut.appendChild(el('p', { class: 'muted', text: S.acHonest }));
+    }
+    function acAddRow() { acTable.push({ name: 'My model', inp: 1, out: 5, read: 0.1, wShort: 1.25, wLong: 2, ttlShort: 5, ttlLong: 60 }); acTableRender(); }
+    wrap.appendChild(el('h2', { text: S.ac }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.acD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.acDate + ' ' }, [acDate]), el('button', { type: 'button', text: S.acAdd, onclick: acAddRow })]));
+    wrap.appendChild(el('p', { class: 'muted', text: S.acPriceNote }));
+    wrap.appendChild(acTbl);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.acModel + ' ' }, [acSel]), el('label', { class: 'muted', text: S.acMode + ' ' }, [acMode])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [['acTurnsL', 'turns'], ['acSysL', 'sys'], ['acUserL', 'user'], ['acToolL', 'toolOut'], ['acOutL', 'outTok'], ['acGapL', 'gap']].map(function (k) { return el('label', { class: 'muted', text: S[k[0]] + ' ' }, [acF[k[1]]]); })));
+    wrap.appendChild(el('p', { class: 'muted', text: S.acEvH })); wrap.appendChild(acEv);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.acGo, onclick: acRun })]));
+    wrap.appendChild(acErr); wrap.appendChild(acOut);
+    acTableRender(); acRun();
+
+    var arF = { req: acNum('arR', 100000, 100), inT: acNum('arI', 3000), outT: acNum('arO', 500), easy: acNum('arE', 60, 60), esc: acNum('arX', 10, 60), rt: acNum('arK', 0, 70) }, arOut = el('div'), arErr = el('p', { class: 'err', style: 'display:none' });
+    function arRun() {
+      arErr.style.display = 'none'; acRKeep1 = acRSel1.value; acRKeep2 = acRSel2.value;
+      var o = { requests: +arF.req.value, inTok: +arF.inT.value, outTok: +arF.outT.value, easyShare: +arF.easy.value / 100, escalate: +arF.esc.value / 100, routerPer1k: +arF.rt.value };
+      if (!(o.requests >= 0 && o.inTok >= 0 && o.outTok >= 0 && o.easyShare >= 0 && o.easyShare <= 1 && o.escalate >= 0 && o.escalate <= 1 && o.routerPer1k >= 0)) { arErr.style.display = ''; arErr.textContent = S.arBad; return; }
+      var st = acTable[+acRSel1.value], ch = acTable[+acRSel2.value], r = acRouting(o, st, ch);
+      arOut.innerHTML = '';
+      arOut.appendChild(el('p', { style: 'font-weight:600', text: S.arSingle + acMoney(r.single) + '  |  ' + S.arRouted + acMoney(r.routed) + '  |  ' + S.arSaved + acMoney(r.saved) + ' (' + r.pct.toFixed(1) + '%)' }));
+      arOut.appendChild(el('p', { class: 'muted', text: S.arBreak + (r.breakEvenEscalation * 100).toFixed(0) + '%' }));
+      if (r.saved < 0) arOut.appendChild(el('p', { class: 'err', text: S.arLoss }));
+      arOut.appendChild(el('p', { class: 'muted', text: S.arHonest }));
+    }
+    wrap.appendChild(el('h2', { text: S.ar }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.arD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted', text: S.arStrong + ' ' }, [acRSel1]), el('label', { class: 'muted', text: S.arCheap + ' ' }, [acRSel2])]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [['arReq', 'req'], ['arIn', 'inT'], ['arOutT', 'outT'], ['arEasy', 'easy'], ['arEsc', 'esc'], ['arRt', 'rt']].map(function (k) { return el('label', { class: 'muted', text: S[k[0]] + ' ' }, [arF[k[1]]]); })));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.arGo, onclick: arRun })]));
+    wrap.appendChild(arErr); wrap.appendChild(arOut);
+    acRSel1.value = '0'; acRSel2.value = '2'; arRun();
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -4122,5 +4291,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

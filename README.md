@@ -40,6 +40,8 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Disassembler and ELF/PE header viewer: Capstone (x86-16/32/64, ARM, Thumb, ARM64, MIPS, RISC-V), Intel or AT&T syntax, entry point and executable sections of ELF and PE files; runs offline
 - Vector search benchmark: flat scan vs a small HNSW in a Web Worker (pure JS), latency, computed memory, crossover point and a flat vs sqlite-vec / pgvector / ANN recommendation; results describe the browser and device, not a server
 - Safe-to-paste redactor: regex plus entropy detection of API keys, tokens, JWTs, private keys, URL passwords, emails, IPs and internal hostnames; stable placeholders ([KEY_1], [HOST_2]) and restore of the AI reply; fully offline, heuristic (can miss things)
+- Agent cost simulator (math only): growing context, cache modes (short and long TTL), cache breaks, idle gaps and huge tool outputs, with the turns where one event doubles the bill; dated, editable price table copied from the vendor pricing pages
+- Routing savings calculator: cheap model for easy requests, strong model for hard ones, escalation rate and break-even; arithmetic only, no proxy
 - Date difference: calendar-aware years/months/days, total days, weeks, weekdays
 - chmod calculator: octal <-> symbolic, setuid/setgid/sticky
 - ASCII table: 0-127 with filter

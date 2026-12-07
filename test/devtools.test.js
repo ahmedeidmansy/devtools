@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 45, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 47, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 45);
+assert.strictEqual(D.TOOLS_META.length, 47);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 45);
+assert.strictEqual(D.TOOLS_META.length, 47);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -805,4 +805,32 @@ console.log('devtools ddl and connection string tests passed');
   var r5 = D.rdRedact('pw: x', { map: { '[EMAIL_1]': 'a$&b@x.io' } }); assert.strictEqual(D.rdRestore('[EMAIL_1]', { '[EMAIL_1]': 'a$&b@x.io' }).out, 'a$&b@x.io', 'restore treats $ literally');
   assert.ok(D.rdEntropy('aaaa') === 0 && D.rdEntropy('abcd') === 2);
   console.log('redactor ok');
+})();
+
+/* Agent cost simulator and routing calculator: hand-computed values */
+(function () {
+  var p = { name: 'x', inp: 2, out: 10, read: 0.2, wShort: 2.5, wLong: 4, ttlShort: 5, ttlLong: 60 };
+  var o = { turns: 3, sys: 1000, user: 500, toolOut: 2000, outTok: 100, gapMin: 0.5 };
+  var near = function (a, b) { assert.ok(Math.abs(a - b) < 1e-9, a + ' vs ' + b); };
+  var n = D.acSim(o, p, 'none', []); near(n.rows[0].cost, 0.004); near(n.rows[1].cost, 0.0082); near(n.rows[2].cost, 0.0124); near(n.total, 0.0246); assert.strictEqual(n.context, 1000 + 500 + 2000 * 2 + 300);
+  var s = D.acSim(o, p, 'short', []); near(s.rows[0].cost, 0.00475); near(s.rows[1].cost, 0.00632); near(s.rows[2].cost, 0.00674);
+  near(D.acSim(o, p, 'short', [{ type: 'break', turn: 3 }]).rows[2].cost, 0.01525);
+  assert.deepStrictEqual(D.acSim(o, p, 'short', [{ type: 'gap', turn: 2, value: 6 }]).rows[1].why, ['gap']);
+  assert.deepStrictEqual(D.acSim(o, p, 'long', [{ type: 'gap', turn: 2, value: 6 }]).rows[1].why, [], 'long TTL survives a 6 min gap');
+  assert.deepStrictEqual(D.acSim(o, p, 'none', [{ type: 'gap', turn: 2, value: 600 }]).rows[1].why, [], 'no cache, nothing to expire');
+  near(D.acSim(o, p, 'short', [{ type: 'log', turn: 2, value: 10000 }]).rows[1].cost, (1600 * 0.2 + 12000 * 2.5) / 1e6 + 0.001);
+  var big = Object.assign({}, o, { turns: 30 });
+  var sp = D.acSpikes(big, p, 'short', [{ type: 'break', turn: 20 }, { type: 'log', turn: 10, value: 80000 }]);
+  assert.deepStrictEqual(sp.map(function (x) { return x.t; }), [10, 20]); assert.ok(sp[0].factor > 2 && sp[0].runExtra > sp[0].extra, 'a big log keeps costing on later turns');
+  assert.strictEqual(D.acSpikes(big, p, 'short', []).length, 0);
+  var pe = D.acParseEvents('break 3\ngap 4 10\nlog 5 9000\nbad\n# c\nbreak 0'); assert.strictEqual(pe.events.length, 3); assert.deepStrictEqual(pe.errors, ['4: bad', '6: break 0']);
+  var svg = D.acChartSvg(s, [{ sim: n, label: 'a', color: '#000' }, { sim: s, label: 'b', color: '#111' }]); assert.ok(svg.indexOf('NaN') < 0 && svg.split('<svg').length === 3);
+  assert.strictEqual(D.acMoney(0.0246), '$0.025'); assert.strictEqual(D.acMoney(12.345), '$12.35');
+  assert.ok(D.AC_PRICES.length >= 5 && D.AC_PRICES.every(function (x) { return x.read < x.inp && x.wShort >= x.inp && x.wLong >= x.wShort && x.out > x.inp; }), 'price table is internally sane');
+  var strong = { inp: 4, out: 20 }, cheap = { inp: 0.1, out: 0.5 };
+  var r = D.acRouting({ requests: 1000, inTok: 1000, outTok: 100, easyShare: 0.5, escalate: 0, routerPer1k: 0 }, strong, cheap);
+  near(r.single, 1000 * (1000 * 4 + 100 * 20) / 1e6); near(r.routed, 500 * (1000 * 0.1 + 100 * 0.5) / 1e6 + 500 * 0.006); near(r.pct, (r.single - r.routed) / r.single * 100);
+  var r2 = D.acRouting({ requests: 1000, inTok: 1000, outTok: 100, easyShare: 0.5, escalate: 1, routerPer1k: 0 }, strong, cheap); assert.ok(r2.saved < 0, 'escalating everything costs more');
+  near(D.acRouting({ requests: 1000, inTok: 1000, outTok: 100, easyShare: 0.5, escalate: 0, routerPer1k: 0 }, strong, cheap).breakEvenEscalation, (0.006 - 0.00015) / 0.006);
+  console.log('cost simulator ok');
 })();
