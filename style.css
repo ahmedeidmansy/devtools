@@ -44,3 +44,12 @@ input.dt{min-height:0}
 .dtrow button{padding:8px 14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:8px;font-size:15px;cursor:pointer}
 .diffadd{color:#0a7d2c}
 .diffdel{color:#c0392b}
+.mdprev{font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif;white-space:normal;word-break:break-word}
+.mdprev h1,.mdprev h2,.mdprev h3{margin:.5em 0 .3em}
+.mdprev h4,.mdprev h5,.mdprev h6{margin:.4em 0 .2em;font-size:1em}
+.mdprev p{margin:.4em 0}
+.mdprev pre{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:rgba(127,127,127,.14);padding:8px 10px;border-radius:8px;overflow:auto;white-space:pre}
+.mdprev code{font-family:ui-monospace,Menlo,Consolas,monospace}
+.mdprev blockquote{border-inline-start:3px solid var(--bd);margin:.4em 0;padding-inline-start:10px}
+.mdprev ul,.mdprev ol{margin:.3em 0;padding-inline-start:22px}
+select.dtsel{padding:8px 10px;font:14px system-ui,sans-serif;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg)}

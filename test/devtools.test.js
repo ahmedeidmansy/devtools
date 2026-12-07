@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 21, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 25, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,45 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 21);
+assert.strictEqual(D.TOOLS_META.length, 25);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
+
+/* --- tier-2: markdown, YAML<->JSON, HMAC, ULID/nanoid --- */
+var mdx = D.mdRender('<script>alert(1)</script>');
+assert.ok(mdx.indexOf('<script') === -1 && mdx.indexOf('&lt;script&gt;') >= 0);
+assert.strictEqual(D.mdRender('# Hi'), '<h1>Hi</h1>');
+assert.ok(D.mdRender('**b** and *i* and `c`').indexOf('<strong>b</strong>') >= 0);
+assert.ok(D.mdRender('[x](javascript:alert(1))').indexOf('href') === -1);
+assert.ok(D.mdRender('[ok](https://example.com)').indexOf('href="https://example.com"') >= 0);
+assert.ok(D.mdRender('```\n<b>\n```').indexOf('&lt;b&gt;') >= 0);
+assert.ok(D.mdRender('- a\n- b').indexOf('<li>a</li><li>b</li>') >= 0);
+assert.ok(D.mdRender('> q1').indexOf('<blockquote>q1</blockquote>') >= 0);
+var y = D.yamlToJSON('name: ahmed\naddr:\n  city: dudley\n  zip: null\ntags:\n  - a\n  - b\nn: 3\nf: 2.5\nb: true\ns: "hi # kept"\n# comment');
+assert.ok(y.ok, y.err);
+assert.deepStrictEqual(y.json, { name: 'ahmed', addr: { city: 'dudley', zip: null }, tags: ['a', 'b'], n: 3, f: 2.5, b: true, s: 'hi # kept' });
+y = D.yamlToJSON('- name: a\n  age: 3\n- name: b\n  age: 4');
+assert.deepStrictEqual(y.json, [{ name: 'a', age: 3 }, { name: 'b', age: 4 }]);
+y = D.yamlToJSON('k: http://example.com/#frag');
+assert.strictEqual(y.json.k, 'http://example.com/#frag');
+assert.strictEqual(D.yamlToJSON('\tbad: indent').ok, false);
+var yrt = { a: 1, b: 'two', c: [true, null, 'x y'], d: { e: '2026' }, f: 'plain' };
+assert.deepStrictEqual(D.yamlToJSON(D.jsonToYAML(yrt).out).json, yrt);
+assert.strictEqual(D.jsonToYAML({ n: Infinity }).out, 'n: null\n');
+var u1 = D.ulid(0), u2 = D.ulid();
+assert.ok(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(u1.out) && u1.out.slice(0, 10) === '0000000000');
+assert.ok(/^[0-9A-HJKMNP-TV-Z]{26}$/.test(u2.out) && u2.out !== D.ulid().out);
+assert.strictEqual(D.ulid(-1).ok, false);
+var nid = D.nanoid();
+assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
+assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
+assert.strictEqual(D.TOOLS_META.length, 25);
+console.log('devtools tier-2 tests passed');
+(async () => {
+  let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
+  assert.strictEqual(hm.hex || hm.out, 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8');
+  hm = await D.hmacSign('SHA-512', 'k', 'm');
+  assert.ok(/^[0-9a-f]{128}$/.test(hm.out));
+  console.log('devtools hmac tests passed');
+})().catch(e => { console.error(e); process.exit(1); });

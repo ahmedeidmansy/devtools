@@ -462,6 +462,225 @@
     return { system: lang === 'ar' ? sysAr : sysEn, user: user };
   }
 
+
+  /* --- Markdown preview (safe subset): raw HTML is escaped BEFORE any markdown transform, so no markup injection. --- */
+  function mdRender(src) {
+    var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var inline = function (s) {
+      s = esc(s);
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, txt, u) {
+        if (!/^(https?:\/\/|mailto:|#|\/)/i.test(u)) return txt; // block javascript: and other schemes
+        return '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + txt + '</a>';
+      });
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+      return s;
+    };
+    var lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+    var out = [], para = [], i = 0;
+    var flush = function () { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
+    while (i < lines.length) {
+      var ln = lines[i];
+      if (/^```/.test(ln)) {
+        flush();
+        var buf = []; i++;
+        while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        i++;
+        out.push('<pre><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (/^\s*$/.test(ln)) { flush(); i++; continue; }
+      var h = /^(#{1,6})\s+(.*)$/.exec(ln);
+      if (h) { flush(); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); i++; continue; }
+      if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(ln)) { flush(); out.push('<hr>'); i++; continue; }
+      if (/^>\s?/.test(ln)) {
+        flush();
+        var q = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { q.push(lines[i].replace(/^>\s?/, '')); i++; }
+        out.push('<blockquote>' + q.map(inline).join('<br>') + '</blockquote>');
+        continue;
+      }
+      if (/^\s*[-*+]\s+/.test(ln)) {
+        flush();
+        var items = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*+]\s+/, '')); i++; }
+        out.push('<ul>' + items.map(function (it) { return '<li>' + inline(it) + '</li>'; }).join('') + '</ul>');
+        continue;
+      }
+      if (/^\s*\d+[.)]\s+/.test(ln)) {
+        flush();
+        var oi = [];
+        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { oi.push(lines[i].replace(/^\s*\d+[.)]\s+/, '')); i++; }
+        out.push('<ol>' + oi.map(function (it) { return '<li>' + inline(it) + '</li>'; }).join('') + '</ol>');
+        continue;
+      }
+      para.push(ln); i++;
+    }
+    flush();
+    return out.join('\n');
+  }
+
+  /* --- YAML subset: indentation maps/lists, scalars, quoted strings, full-line and trailing comments. No flow style, anchors, or multi-document. --- */
+  function yamlToJSON(text) {
+    try {
+      var rows = [];
+      var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        var raw = lines[i];
+        if (/^\s*(#|$)/.test(raw)) continue;
+        if (/^\t/.test(raw)) return { ok: false, err: 'tabs are not valid YAML indentation (line ' + (i + 1) + ')' };
+        var indent = (raw.match(/^ */) || [''])[0].length;
+        rows.push({ indent: indent, text: raw.slice(indent), line: i + 1 });
+      }
+      if (!rows.length) return { ok: false, err: 'empty document' };
+      var pos = 0;
+      var isItem = function (tx) { return tx === '-' || /^- /.test(tx); };
+      var splitKV = function (tx) {
+        var m = /^((?:"[^"]*"|'[^']*'|[^:'"][^:]*?)):(?:\s+(.*))?$/.exec(tx);
+        if (!m) return null;
+        var key = m[1].trim();
+        if (key[0] === '"' && key[key.length - 1] === '"') { try { key = JSON.parse(key); } catch (e) { key = key.slice(1, -1); } }
+        else if (key[0] === "'" && key[key.length - 1] === "'") key = key.slice(1, -1).replace(/''/g, "'");
+        return { key: key, value: m[2] };
+      };
+      var scalar = function (s) {
+        s = String(s).trim();
+        if (s === '') return '';
+        if (s[0] === '"' && s[s.length - 1] === '"' && s.length > 1) {
+          try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); }
+        }
+        if (s[0] === "'" && s[s.length - 1] === "'" && s.length > 1) return s.slice(1, -1).replace(/''/g, "'");
+        var cut = s.indexOf(' #');
+        if (cut >= 0) s = s.slice(0, cut).trim();
+        if (/^(null|~)$/i.test(s)) return null;
+        if (/^true$/i.test(s)) return true;
+        if (/^false$/i.test(s)) return false;
+        if (/^-?\d+$/.test(s)) { var n = Number(s); if (Number.isSafeInteger(n)) return n; return s; }
+        if (/^-?(\d+\.\d*|\.\d+|\d+)[eE][+-]?\d+$|^-?(\d+\.\d*|\.\d+)$/.test(s)) { var f = Number(s); if (isFinite(f)) return f; }
+        return s;
+      };
+      var parseBlock, parseMap;
+      parseBlock = function () {
+        var indent = rows[pos].indent;
+        if (isItem(rows[pos].text)) {
+          var arr = [];
+          while (pos < rows.length && rows[pos].indent === indent && isItem(rows[pos].text)) {
+            var rest = rows[pos].text === '-' ? '' : rows[pos].text.slice(2);
+            if (rest === '') {
+              pos++;
+              if (pos < rows.length && rows[pos].indent > indent) arr.push(parseBlock());
+              else arr.push(null);
+            } else if (splitKV(rest)) {
+              rows[pos] = { indent: indent + 2, text: rest, line: rows[pos].line };
+              arr.push(parseMap(indent + 2));
+            } else { arr.push(scalar(rest)); pos++; }
+          }
+          return arr;
+        }
+        return parseMap(indent);
+      };
+      parseMap = function (indent) {
+        var obj = {};
+        while (pos < rows.length && rows[pos].indent === indent && !isItem(rows[pos].text)) {
+          var kv = splitKV(rows[pos].text);
+          if (!kv) throw new Error('line ' + rows[pos].line + ': expected "key: value"');
+          pos++;
+          if (kv.value !== undefined && kv.value !== '') obj[kv.key] = scalar(kv.value);
+          else if (pos < rows.length && rows[pos].indent > indent) obj[kv.key] = parseBlock();
+          else obj[kv.key] = null;
+        }
+        return obj;
+      };
+      var out = parseBlock();
+      if (pos < rows.length) throw new Error('line ' + rows[pos].line + ': unexpected indentation');
+      return { ok: true, json: out };
+    } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  }
+
+  function jsonToYAML(v) {
+    try {
+      var scalarOut = function (x) {
+        if (x === null || x === undefined) return 'null';
+        if (typeof x === 'number') { if (!isFinite(x)) return 'null'; return String(x); }
+        if (typeof x === 'boolean') return String(x);
+        var s = String(x);
+        if (s === '' || s !== s.trim() || /^(null|true|false|~)$/i.test(s) || /^-?[\d.]+([eE][+-]?\d+)?$/.test(s) || /[\s:#\[\]{}&*!|>'"%@`,]/.test(s) || s[0] === '-') return JSON.stringify(s);
+        return s;
+      };
+      var emit = function (val, indent) {
+        var pad = new Array(indent + 1).join(' ');
+        if (Array.isArray(val)) {
+          if (!val.length) return pad + '[]';
+          return val.map(function (it) {
+            if (it !== null && typeof it === 'object') return pad + '- ' + emit(it, indent + 2).slice(indent + 2);
+            return pad + '- ' + scalarOut(it);
+          }).join('\n');
+        }
+        if (val !== null && typeof val === 'object') {
+          var ks = Object.keys(val);
+          if (!ks.length) return pad + '{}';
+          return ks.map(function (k) {
+            var key = scalarOut(k), vv = val[k];
+            if (vv !== null && typeof vv === 'object' && (Array.isArray(vv) ? vv.length : Object.keys(vv).length)) {
+              return pad + key + ':\n' + emit(vv, indent + 2);
+            }
+            return pad + key + ': ' + (vv !== null && typeof vv === 'object' ? (Array.isArray(vv) ? '[]' : '{}') : scalarOut(vv));
+          }).join('\n');
+        }
+        return pad + scalarOut(val);
+      };
+      return { ok: true, out: emit(v, 0) + '\n' };
+    } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  }
+
+  /* --- HMAC via WebCrypto --- */
+  function hmacSign(algo, key, text) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    var enc = new TextEncoder();
+    return subtle.importKey('raw', enc.encode(String(key)), { name: 'HMAC', hash: algo }, false, ['sign']).then(function (k) {
+      return subtle.sign('HMAC', k, enc.encode(String(text)));
+    }).then(function (buf) {
+      var b = new Uint8Array(buf), out = '';
+      for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+      return { ok: true, algo: algo, out: out };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+  }
+
+  /* --- ULID (Crockford base32, 48-bit ms time + 80-bit random) and nanoid (URL-safe) --- */
+  var CROCK = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  function ulid(now) {
+    var tt = (now === undefined ? Date.now() : Math.floor(Number(now)));
+    if (!isFinite(tt) || tt < 0 || tt > 281474976710655) return { ok: false, err: 'time out of ULID range' };
+    var subtle = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto : null;
+    if (!subtle) return { ok: false, err: 'crypto unavailable' };
+    var s = '';
+    for (var i = 0; i < 10; i++) { s = CROCK[tt % 32] + s; tt = Math.floor(tt / 32); }
+    var bytes = new Uint8Array(10);
+    subtle.getRandomValues(bytes);
+    for (var j = 0; j < 16; j++) {
+      var bit = j * 5, bi = bit >> 3, off = bit & 7;
+      var v = (((bytes[bi] << 8) | (bi + 1 < 10 ? bytes[bi + 1] : 0)) >>> (16 - 5 - off)) & 31;
+      s += CROCK[v];
+    }
+    return { ok: true, out: s };
+  }
+
+  var NID = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+  function nanoid(len) {
+    var n = (len === undefined || len === '' ? 21 : Math.floor(Number(len)));
+    if (!isFinite(n) || n < 1 || n > 256) return { ok: false, err: 'length must be 1-256' };
+    var subtle = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto : null;
+    if (!subtle) return { ok: false, err: 'crypto unavailable' };
+    var bytes = new Uint8Array(n);
+    subtle.getRandomValues(bytes);
+    var s = '';
+    for (var i = 0; i < n; i++) s += NID[bytes[i] & 63];
+    return { ok: true, out: s };
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -484,7 +703,11 @@
     { search: 'word counter string length text statistics عداد كلمات إحصائيات نص طول' },
     { search: 'json escape unescape string تهريب سلسلة جيسون فك' },
     { search: 'slug url friendly slugify سلاج رابط صديق' },
-    { search: 'ai regex explainer artificial intelligence llm webgpu model ذكاء اصطناعي شارح ريجكس نموذج لاما' }
+    { search: 'ai regex explainer artificial intelligence llm webgpu model ذكاء اصطناعي شارح ريجكس نموذج لاما' },
+    { search: 'markdown preview md render markup معاينة ماركداون عرض' },
+    { search: 'yaml json converter yml parser يامل تحويل جيسون' },
+    { search: 'hmac keyed hash sha signature secret بصمة مفتاح توقيع هاش اتش ماك' },
+    { search: 'ulid nanoid generator random id unique معرف فريد توليد عشوائي نانو' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -540,6 +763,10 @@
       slug: 'Slug generator', slugD: 'URL-friendly slugs: Latin diacritics stripped, Arabic letters kept, everything else becomes dashes.', slugPh: 'e.g. Hello World! 2026', slugBtn: 'Generate', slugErr: 'Could not slugify: ',
       ai: 'AI regex explainer (experimental)', aiD: 'Explains a regular expression in plain language with a small open model (Llama 3.2, 1B) running entirely in your browser over WebGPU. The model downloads once (about 880 MB) and is cached on your device; nothing is sent anywhere.', aiPh: 'pattern, e.g. ^(\\w+)@(\\w+)$', aiFlags: 'flags (gim)', aiBtn: 'Explain',
       aiNoGpu: 'This tool needs a browser with WebGPU (current Chrome, Edge, Firefox or Safari on a device with GPU access). Everything else on this page works without it.', aiLoading: 'Preparing the model: ', aiFirst: 'First use downloads about 880 MB and can take several minutes.', aiNote: 'AI output can be wrong; treat it as a hint, not documentation.', aiErr: 'AI explanation failed: ',
+      md: 'Markdown preview', mdD: 'Live preview of a safe Markdown subset: headings, bold, italic, strikethrough, code, fenced blocks, links, lists, quotes and horizontal rules. Raw HTML is always escaped, so nothing here can inject markup.', mdPh: '# type Markdown here',
+      yml: 'YAML \u2194 JSON converter', ymlD: 'Converts a YAML subset (maps and lists by indentation, scalars, quoted strings, comments) to JSON, and any JSON to YAML. No flow style, anchors or multi-document files.', ymlPh: 'YAML here, or a JSON value', ymlToJSON: 'YAML to JSON', ymlToYAML: 'JSON to YAML', ymlErr: 'Convert failed: ',
+      hmac: 'HMAC generator', hmacD: 'Keyed hash (HMAC) with SHA-256, SHA-384 or SHA-512, from the browser crypto module. Keys never leave your device.', hmacKey: 'secret key', hmacPh: 'message', hmacBtn: 'Compute HMAC', hmacErr: 'HMAC failed: ',
+      ids: 'ULID and nanoid generator', idsD: 'ULID: 26 characters, time-sortable, Crockford base32. nanoid: URL-safe random ID, 21 characters by default.', idsULID: 'New ULID', idsNano: 'New nanoid', idsLen: 'length (1-256)', idsErr: 'Could not generate: ',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
     ar: {
@@ -571,6 +798,10 @@
       slug: 'مولّد السلاج', slugD: 'روابط صديقة: تُزال علامات الحروف اللاتينية وتُبقى الحروف العربية، والباقي يصير شرطات.', slugPh: 'مثال: Hello World! 2026', slugBtn: 'ولّد', slugErr: 'تعذّر التوليد: ',
       ai: 'شارح الريجكس بالذكاء الاصطناعي (تجريبي)', aiD: 'يشرح التعبير النمطي بلغة بسيطة عبر نموذج مفتوح صغير (Llama 3.2، 1B) يعمل بالكامل داخل متصفحك بتقنية WebGPU. يُنزَّل النموذج مرة واحدة (نحو 880 ميغابايت) ويُخزَّن على جهازك، ولا يُرسَل أي شيء إلى أي مكان.', aiPh: 'النمط، مثل ^(\\w+)@(\\w+)$', aiFlags: 'الأعلام (gim)', aiBtn: 'اشرح',
       aiNoGpu: 'تحتاج هذه الأداة إلى متصفح يدعم WebGPU (كروم أو إيدج أو فايرفوكس أو سفاري حديث على جهاز فيه معالج رسومات). كل ما عداه في هذه الصفحة يعمل دونها.', aiLoading: 'جارٍ تجهيز النموذج: ', aiFirst: 'أول استخدام ينزّل نحو 880 ميغابايت وقد يستغرق دقائق.', aiNote: 'قد يخطئ الذكاء الاصطناعي؛ اعتبر الناتج تلميحًا لا مرجعًا.', aiErr: 'فشل الشرح: ',
+      md: 'معاينة ماركداون', mdD: 'معاينة مباشرة لمجموعة آمنة من ماركداون: عناوين، غامق، مائل، يتوسطه خط، شيفرة، كتل شيفرة، روابط، قوائم، اقتباسات وخطوط فاصلة. أي HTML خام يُهرَّب دائمًا فلا يمكن حقن أي وسوم.', mdPh: '# اكتب ماركداون هنا',
+      yml: 'محوّل YAML \u2194 JSON', ymlD: 'يحوّل مجموعة من YAML (خرائط وقوائم بالمسافات البادئة، قيم مفردة، سلاسل مقتبسة، تعليقات) إلى JSON، وأي JSON إلى YAML. لا يدعم النمط الانسيابي أو المرتكزات أو الملفات متعددة المستندات.', ymlPh: 'YAML هنا، أو قيمة JSON', ymlToJSON: 'YAML إلى JSON', ymlToYAML: 'JSON إلى YAML', ymlErr: 'فشل التحويل: ',
+      hmac: 'مولّد HMAC', hmacD: 'بصمة بمفتاح (HMAC) بخوارزمية SHA-256 أو SHA-384 أو SHA-512، من وحدة التشفير في المتصفح. المفاتيح لا تغادر جهازك أبدًا.', hmacKey: 'المفتاح السري', hmacPh: 'الرسالة', hmacBtn: 'احسب HMAC', hmacErr: 'فشل HMAC: ',
+      ids: 'مولّد ULID ونانوآيدي', idsD: 'ULID: ٢٦ حرفًا، قابل للترتيب زمنيًا، بترميز Crockford base32. نانوآيدي: معرّف عشوائي صالح للروابط، ٢١ حرفًا افتراضيًا.', idsULID: 'ULID جديد', idsNano: 'نانوآيدي جديد', idsLen: 'الطول (1-256)', idsErr: 'تعذّر التوليد: ',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
   };
@@ -930,6 +1161,63 @@
       wrap.appendChild(aiOut);
     }
 
+
+    var mdIn = el('textarea', { class: 'dt', placeholder: S.mdPh, 'aria-label': S.md, dir: 'ltr' });
+    var mdOut = el('div', { class: 'dtout mdprev', 'aria-live': 'polite' });
+    mdIn.addEventListener('input', function () { mdOut.innerHTML = mdRender(mdIn.value); });
+    wrap.appendChild(el('h2', { text: S.md }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.mdD }));
+    wrap.appendChild(mdIn);
+    wrap.appendChild(mdOut);
+
+    var yIn = el('textarea', { class: 'dt', placeholder: S.ymlPh, 'aria-label': S.yml, dir: 'ltr' });
+    var yOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.yml }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ymlD }));
+    wrap.appendChild(yIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = yamlToJSON(yIn.value);
+        show(yOut, r.ok ? { ok: true, out: JSON.stringify(r.json, null, 2) } : r, S.ymlErr);
+      }, text: S.ymlToJSON }),
+      el('button', { onclick: function () {
+        var j;
+        try { j = JSON.parse(yIn.value); } catch (e) { show(yOut, { ok: false, err: e.message }, S.ymlErr); return; }
+        show(yOut, jsonToYAML(j), S.ymlErr);
+      }, text: S.ymlToYAML })
+    ]));
+    wrap.appendChild(yOut);
+
+    var hmKey = el('input', { class: 'dt', type: 'text', placeholder: S.hmacKey, 'aria-label': S.hmacKey, dir: 'ltr' });
+    var hmIn = el('textarea', { class: 'dt', placeholder: S.hmacPh, 'aria-label': S.hmac, dir: 'ltr' });
+    var hmAlgo = el('select', { class: 'dtsel', 'aria-label': 'algorithm', dir: 'ltr' }, [
+      el('option', { value: 'SHA-256', text: 'SHA-256' }),
+      el('option', { value: 'SHA-384', text: 'SHA-384' }),
+      el('option', { value: 'SHA-512', text: 'SHA-512' })
+    ]);
+    var hmOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.hmac }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.hmacD }));
+    wrap.appendChild(hmKey);
+    wrap.appendChild(hmIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [hmAlgo,
+      el('button', { onclick: function () {
+        hmacSign(hmAlgo.value, hmKey.value, hmIn.value).then(function (r) { show(hmOut, r, S.hmacErr); });
+      }, text: S.hmacBtn })
+    ]));
+    wrap.appendChild(hmOut);
+
+    var idLen = el('input', { class: 'dt', type: 'number', placeholder: S.idsLen, 'aria-label': S.idsLen, dir: 'ltr', style: 'max-width:9em', value: '21' });
+    var idOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.ids }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.idsD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { show(idOut, ulid(), S.idsErr); }, text: S.idsULID }),
+      idLen,
+      el('button', { onclick: function () { show(idOut, nanoid(idLen.value), S.idsErr); }, text: S.idsNano })
+    ]));
+    wrap.appendChild(idOut);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -967,5 +1255,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, page: page };
 });
