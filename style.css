@@ -53,3 +53,6 @@ input.dt{min-height:0}
 .mdprev blockquote{border-inline-start:3px solid var(--bd);margin:.4em 0;padding-inline-start:10px}
 .mdprev ul,.mdprev ol{margin:.3em 0;padding-inline-start:22px}
 select.dtsel{padding:8px 10px;font:14px system-ui,sans-serif;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg)}
+button.dtcopy{margin:-10px 0 18px;padding:4px 10px;font:12px system-ui,sans-serif;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.dtpin{margin-inline-start:10px;padding:2px 8px;font:12px system-ui,sans-serif;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer;vertical-align:middle}
+button.dtpin[aria-pressed=true]{border-color:#d4a017}

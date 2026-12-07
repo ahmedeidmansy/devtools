@@ -6,6 +6,9 @@ Live: https://ahmedeidmansy.github.io/devtools/
 
 Live search at the top filters the tools as you type, in English or Arabic.
 
+## Site features
+- Copy button on every output, pin your favourite tools to the top (saved on your device), bilingual live search, works offline
+
 ## Tools
 - JSON formatter, minifier and validator
 - Base64 encode/decode (UTF-8 safe, strict)

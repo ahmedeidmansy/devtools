@@ -817,6 +817,16 @@
     return { ok: rows.length > 0, err: 'no match', out: rows.join('\n') };
   }
 
+  /* Favourites first (in original order), then the rest. Pure, so it is unit-tested. */
+  function orderSections(favs, n) {
+    var set = {}; (favs || []).forEach(function (i) { set[i] = true; });
+    var a = [], b = [];
+    for (var i = 0; i < n; i++) (set[i] ? a : b).push(i);
+    return a.concat(b);
+  }
+  function loadFavs() { try { var v = JSON.parse(localStorage.getItem('dtfavs') || '[]'); return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'number'; }) : []; } catch (e) { return []; } }
+  function saveFavs(f) { try { localStorage.setItem('dtfavs', JSON.stringify(f)); } catch (e) {} }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -889,7 +899,7 @@
       re: 'Regex tester', reD: 'Test a JavaScript regular expression against text. Up to 100 matches shown.', rePh: 'pattern, e.g. (\\d+)-(\\d+)', reFlags: 'flags (gim)', test: 'Test', reErr: 'Bad pattern: ', reNone: 'No matches.', reMore: 'first 100 shown',
       col: 'Colour converter', colD: 'Accepts #rgb, #rrggbb, rgb(r,g,b) or hsl(h,s%,l%); shows hex, RGB and HSL.', colPh: 'e.g. #0b5c7a or rgb(11,92,122)', conv: 'Convert', colErr: 'Unrecognised colour: ',
       dif: 'Line diff', difD: 'Compare two texts line by line. Lines only in the first text are red (-), only in the second green (+).', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
-      search: 'Search tools', noMatch: 'No matching tools.',
+      search: 'Search tools', noMatch: 'No matching tools.', copy: 'Copy', copied: 'Copied', fav: 'Pin', unfav: 'Unpin',
       added: 'added', removed: 'removed',
       jwt: 'JWT decoder', jwtD: 'Decodes the header and payload of a JSON Web Token and shows the time claims as dates. The signature is NOT verified: decoded does not mean trusted.', jwtPh: 'paste a JWT', dec2: 'Decode', jwtErr: 'Not a JWT: ', jwtSigned: 'signature present (not verified)', jwtUnsigned: 'no signature segment', jwtHeader: 'Header', jwtPayload: 'Payload',
       hash: 'Hash generator', hashD: 'SHA-1, SHA-256, SHA-384 and SHA-512 of any text, from the browser crypto module.', hashPh: 'text to hash', hashBtn: 'Hash', hashErr: 'Hash failed: ',
@@ -929,7 +939,7 @@
       re: 'مختبر التعابير النمطية', reD: 'جرّب تعبيرًا نمطيًا بجافاسكربت على نص. تُعرض حتى 100 مطابقة.', rePh: 'النمط، مثل (\\d+)-(\\d+)', reFlags: 'الأعلام (gim)', test: 'اختبر', reErr: 'نمط غير صالح: ', reNone: 'لا مطابقات.', reMore: 'تُعرض أول 100',
       col: 'محوّل الألوان', colD: 'يقبل #rgb أو #rrggbb أو rgb(r,g,b) أو hsl(h,s%,l%) ويعرض hex وRGB وHSL.', colPh: 'مثال: #0b5c7a أو rgb(11,92,122)', conv: 'حوّل', colErr: 'لون غير معروف: ',
       dif: 'مقارنة الأسطر', difD: 'قارن نصّين سطرًا بسطر. الأسطر الموجودة في النص الأول فقط حمراء (-) وفي الثاني فقط خضراء (+).', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
-      search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.',
+      search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.', copy: 'نسخ', copied: 'تم النسخ', fav: 'تثبيت', unfav: 'إلغاء التثبيت',
       added: 'مضافة', removed: 'محذوفة',
       jwt: 'فاكّ رموز JWT', jwtD: 'يفكّ ترويسة الرمز وحمولته ويعرض حقول الوقت كتواريخ. التوقيع لا يُتحقق منه: الفكّ لا يعني الثقة.', jwtPh: 'ألصق رمز JWT', dec2: 'فكّ', jwtErr: 'ليس رمز JWT: ', jwtSigned: 'التوقيع موجود (غير متحقق منه)', jwtUnsigned: 'لا مقطع توقيع', jwtHeader: 'الترويسة', jwtPayload: 'الحمولة',
       hash: 'مولّد البصمات', hashD: 'SHA-1 وSHA-256 وSHA-384 وSHA-512 لأي نص، من وحدة التشفير في المتصفح.', hashPh: 'النص المراد بصمته', hashBtn: 'ابصم', hashErr: 'فشلت البصمة: ',
@@ -1433,11 +1443,37 @@
     var searchIn = el('input', { type: 'search', placeholder: S.search, 'aria-label': S.search });
     wrap.appendChild(searchIn); wrap.appendChild(noRes);
     var secDivs = [];
+    var favs = loadFavs();
     secs.forEach(function (nodes, i) {
       var d = el('div', { class: 'dtsec', 'data-search': (TOOLS_META[i] || {}).search || '' });
       nodes.forEach(function (x) { d.appendChild(x); });
+      // copy button after every output box
+      Array.prototype.slice.call(d.querySelectorAll('.dtout')).forEach(function (o) {
+        var cb = el('button', { class: 'dtcopy', type: 'button', text: S.copy });
+        cb.addEventListener('click', function () {
+          var txt = o.innerText || o.textContent || '';
+          var done = function () { cb.textContent = S.copied; setTimeout(function () { cb.textContent = S.copy; }, 1200); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () {});
+          else { var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta); }
+        });
+        o.parentNode.insertBefore(cb, o.nextSibling);
+      });
+      // pin button in the heading
+      var h = d.querySelector('h2');
+      var pb = el('button', { class: 'dtpin', type: 'button', 'aria-pressed': favs.indexOf(i) >= 0 ? 'true' : 'false', text: favs.indexOf(i) >= 0 ? '\u2605 ' + S.unfav : '\u2606 ' + S.fav });
+      pb.addEventListener('click', function () {
+        var k = favs.indexOf(i);
+        if (k >= 0) favs.splice(k, 1); else favs.push(i);
+        saveFavs(favs);
+        pb.setAttribute('aria-pressed', k >= 0 ? 'false' : 'true');
+        pb.textContent = k >= 0 ? '\u2606 ' + S.fav : '\u2605 ' + S.unfav;
+        reorder();
+      });
+      if (h) h.appendChild(pb);
       secDivs.push(d); wrap.appendChild(d);
     });
+    function reorder() { orderSections(favs, secDivs.length).forEach(function (ix) { wrap.appendChild(secDivs[ix]); }); }
+    reorder();
     function applyFilter() {
       var vis = 0;
       secDivs.forEach(function (d) {
@@ -1456,5 +1492,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

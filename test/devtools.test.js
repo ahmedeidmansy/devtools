@@ -360,3 +360,9 @@ assert.ok(D.asciiTable('').out.split('\n').length === 128);
 assert.ok(D.asciiTable('lf').out.indexOf(' 10  0x0A  0b0001010  LF') === 0);
 assert.ok(D.asciiTable('0x41').out.indexOf('  A') >= 0); assert.strictEqual(D.asciiTable('zzzz').ok, false);
 console.log('devtools tier-2 batch-2 tests passed');
+
+/* --- favourites ordering --- */
+assert.deepStrictEqual(D.orderSections([2, 0], 4), [0, 2, 1, 3]);
+assert.deepStrictEqual(D.orderSections([], 3), [0, 1, 2]);
+assert.deepStrictEqual(D.orderSections(undefined, 2), [0, 1]);
+console.log('devtools favourites tests passed');
