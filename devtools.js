@@ -4804,7 +4804,9 @@
     var clxIdx = [4, 6, 10, 25, 27, 28, 43, 45, 46], clxMode = { kind: 'all', i: -1 };
     var clxHead = el('h1', { text: S.clxTitle, style: 'display:none;font-size:1.4rem;margin:.6em 0 .2em' }), clxBack = el('a', { href: '#', text: '\u2190 ' + S.clxBack, style: 'display:none' });
     var clxMenu = el('details', { class: 'dtmenu' }), clxNav = el('nav', { class: 'dtnav', 'aria-label': S.clxTitle });
-    clxNav.appendChild(el('a', { href: '#', text: S.clxBack, class: 'dtnavlink' }));
+    var clxAllMenu = el('details', { class: 'dtmenu' }), clxAllList = el('div', { class: 'dtmenulist' });
+    clxAllMenu.appendChild(el('summary', { text: S.clxBack + ' \u25be' })); clxAllMenu.appendChild(clxAllList); clxNav.appendChild(clxAllMenu);
+    [clxAllMenu, clxMenu].forEach(function (m, mi) { m.addEventListener('toggle', function () { if (m.open) (mi ? clxAllMenu : clxMenu).removeAttribute('open'); }); });
     clxMenu.appendChild(el('summary', { text: S.clxTitle + ' \u25be' }));
     var clxList = el('div', { class: 'dtmenulist' }); clxList.appendChild(el('a', { href: '#calculators', text: S.clxAll }));
     clxMenu.appendChild(clxList); clxNav.appendChild(clxMenu);
@@ -4842,13 +4844,18 @@
     });
     function reorder() { orderSections(favs, secDivs.length).forEach(function (ix) { wrap.appendChild(secDivs[ix]); }); }
     clxIdx.forEach(function (ix) { var h = secDivs[ix].querySelector('h2'); clxList.appendChild(el('a', { href: '#calculators/' + ix, text: h.firstChild.textContent })); });
+    secDivs.forEach(function (d, di) { d.id = 'dttool-' + di; clxAllList.appendChild(el('a', { href: '#tool-' + di, text: d.querySelector('h2').firstChild.textContent })); });
+    [clxAllList, clxList].forEach(function (l) { l.addEventListener('click', function () { setTimeout(clxRoute, 0); }); });
     function clxRoute() {
+      var tm = /^#tool-(\d+)$/.exec(location.hash || '');
       var m = /^#calculators(?:\/(\d+))?$/.exec(location.hash || ''), one = m && m[1] !== undefined ? +m[1] : -1;
       clxMode = m ? (one >= 0 && clxIdx.indexOf(one) >= 0 ? { kind: 'one', i: one } : { kind: 'calcs', i: -1 }) : { kind: 'all', i: -1 };
       var calcPage = clxMode.kind !== 'all';
       clxHead.style.display = calcPage ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
       clxHead.textContent = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2').firstChild.textContent : S.clxTitle;
       searchIn.style.display = calcPage ? 'none' : ''; clxMenu.removeAttribute('open');
+      clxAllMenu.removeAttribute('open');
+      if (tm && secDivs[+tm[1]]) { searchIn.value = ''; applyFilter(); var tg = secDivs[+tm[1]]; tg.scrollIntoView(); tg.classList.add('dtflash'); setTimeout(function () { tg.classList.remove('dtflash'); }, 1600); return; }
       applyFilter(); if (calcPage) window.scrollTo(0, 0);
     }
     reorder();
