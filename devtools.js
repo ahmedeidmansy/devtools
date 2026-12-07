@@ -142,6 +142,75 @@
     return { ok: true, ops: ops, adds: adds, dels: dels };
   }
 
+  function b64urlToText(s) {
+    var clean = String(s).replace(/-/g, '+').replace(/_/g, '/');
+    while (clean.length % 4) clean += '=';
+    return b64decode(clean);
+  }
+  function jwtDecode(token) {
+    var parts = String(token).trim().split('.');
+    if (parts.length !== 3) return { ok: false, err: 'a JWT has exactly three dot-separated parts' };
+    var h = b64urlToText(parts[0]); if (!h.ok) return { ok: false, err: 'header: ' + h.err };
+    var p = b64urlToText(parts[1]); if (!p.ok) return { ok: false, err: 'payload: ' + p.err };
+    var hj, pj;
+    try { hj = JSON.parse(h.out); } catch (e) { return { ok: false, err: 'header is not JSON' }; }
+    try { pj = JSON.parse(p.out); } catch (e) { return { ok: false, err: 'payload is not JSON' }; }
+    var now = Math.floor(Date.now() / 1000), times = [];
+    ['iat', 'exp', 'nbf'].forEach(function (k) {
+      if (typeof pj[k] === 'number') times.push({ k: k, v: pj[k], iso: new Date(pj[k] * 1000).toISOString(),
+        state: k === 'exp' ? (pj[k] < now ? 'expired' : 'valid') : k === 'nbf' ? (pj[k] > now ? 'not yet valid' : 'valid') : '' });
+    });
+    return { ok: true, header: hj, payload: pj, times: times, signed: parts[2].length > 0 };
+  }
+
+  function hashText(algo, text) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    return subtle.digest(algo, new TextEncoder().encode(String(text))).then(function (buf) {
+      var b = new Uint8Array(buf), out = '';
+      for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+      return { ok: true, algo: algo, hex: out };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+  }
+
+  function convertBase(input) {
+    var s = String(input).trim().toLowerCase();
+    var v, neg = false;
+    if (s[0] === '-') { neg = true; s = s.slice(1); }
+    try {
+      if (/^0x[0-9a-f]+$/.test(s)) v = BigInt('0x' + s.slice(2));
+      else if (/^0b[01]+$/.test(s)) v = BigInt('0b' + s.slice(2));
+      else if (/^0o[0-7]+$/.test(s)) v = BigInt('0o' + s.slice(2));
+      else if (/^[0-9]+$/.test(s)) v = BigInt(s);
+      else if (/^[0-9a-f]+$/.test(s) && /[a-f]/.test(s)) v = BigInt('0x' + s);
+      else return { ok: false, err: 'unrecognised number (use decimal, 0x.. hex, 0b.. binary, 0o.. octal)' };
+    } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+    if (neg) v = -v;
+    var h = v.toString(16), b2 = v.toString(2), o = v.toString(8);
+    if (v < 0) { h = '-0x' + (-v).toString(16); b2 = '-0b' + (-v).toString(2); o = '-0o' + (-v).toString(8); }
+    else { h = '0x' + h; b2 = '0b' + b2; o = '0o' + o; }
+    return { ok: true, dec: v.toString(10), hex: h, bin: b2, oct: o };
+  }
+
+  function splitWords(s) {
+    var words = String(s).replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[\s_\-\.\/,;]+/).filter(Boolean);
+    return words;
+  }
+  function caseConvert(s) {
+    var w = splitWords(s);
+    if (!w.length) return { ok: false, err: 'no words found' };
+    var low = w.map(function (x) { return x.toLowerCase(); });
+    var cap = low.map(function (x) { return x[0].toUpperCase() + x.slice(1); });
+    return { ok: true,
+      camel: low[0] + cap.slice(1).join(''),
+      pascal: cap.join(''),
+      snake: low.join('_'),
+      kebab: low.join('-'),
+      upperSnake: low.join('_').toUpperCase(),
+      title: cap.join(' '),
+      lower: low.join(' ') };
+  }
+
   var STR = {
     en: {
       title: 'Developer tools', intro: 'Small utilities for everyday programming. Everything runs on your device; nothing is sent anywhere.',
@@ -157,7 +226,11 @@
       re: 'Regex tester', reD: 'Test a JavaScript regular expression against text. Up to 100 matches shown.', rePh: 'pattern, e.g. (\\d+)-(\\d+)', reFlags: 'flags (gim)', test: 'Test', reErr: 'Bad pattern: ', reNone: 'No matches.', reMore: 'first 100 shown',
       col: 'Colour converter', colD: 'Accepts #rgb, #rrggbb, rgb(r,g,b) or hsl(h,s%,l%); shows hex, RGB and HSL.', colPh: 'e.g. #0b5c7a or rgb(11,92,122)', conv: 'Convert', colErr: 'Unrecognised colour: ',
       dif: 'Line diff', difD: 'Compare two texts line by line. Lines only in the first text are red (-), only in the second green (+).', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
-      added: 'added', removed: 'removed'
+      added: 'added', removed: 'removed',
+      jwt: 'JWT decoder', jwtD: 'Decodes the header and payload of a JSON Web Token and shows the time claims as dates. The signature is NOT verified: decoded does not mean trusted.', jwtPh: 'paste a JWT', dec2: 'Decode', jwtErr: 'Not a JWT: ', jwtSigned: 'signature present (not verified)', jwtUnsigned: 'no signature segment', jwtHeader: 'Header', jwtPayload: 'Payload',
+      hash: 'Hash generator', hashD: 'SHA-1, SHA-256, SHA-384 and SHA-512 of any text, from the browser crypto module.', hashPh: 'text to hash', hashBtn: 'Hash', hashErr: 'Hash failed: ',
+      base: 'Number base converter', baseD: 'Decimal, hex (0x..), binary (0b..) and octal (0o..), arbitrary size via BigInt.', basePh: 'e.g. 255 or 0xff or 0b1111', baseBtn: 'Convert', baseErr: 'Not a number: ',
+      caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
     ar: {
       title: 'أدوات المطوّر', intro: 'أدوات صغيرة للبرمجة اليومية. كل شيء يعمل على جهازك ولا يُرسل أي شيء.',
@@ -173,7 +246,11 @@
       re: 'مختبر التعابير النمطية', reD: 'جرّب تعبيرًا نمطيًا بجافاسكربت على نص. تُعرض حتى 100 مطابقة.', rePh: 'النمط، مثل (\\d+)-(\\d+)', reFlags: 'الأعلام (gim)', test: 'اختبر', reErr: 'نمط غير صالح: ', reNone: 'لا مطابقات.', reMore: 'تُعرض أول 100',
       col: 'محوّل الألوان', colD: 'يقبل #rgb أو #rrggbb أو rgb(r,g,b) أو hsl(h,s%,l%) ويعرض hex وRGB وHSL.', colPh: 'مثال: #0b5c7a أو rgb(11,92,122)', conv: 'حوّل', colErr: 'لون غير معروف: ',
       dif: 'مقارنة الأسطر', difD: 'قارن نصّين سطرًا بسطر. الأسطر الموجودة في النص الأول فقط حمراء (-) وفي الثاني فقط خضراء (+).', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
-      added: 'مضافة', removed: 'محذوفة'
+      added: 'مضافة', removed: 'محذوفة',
+      jwt: 'فاكّ رموز JWT', jwtD: 'يفكّ ترويسة الرمز وحمولته ويعرض حقول الوقت كتواريخ. التوقيع لا يُتحقق منه: الفكّ لا يعني الثقة.', jwtPh: 'ألصق رمز JWT', dec2: 'فكّ', jwtErr: 'ليس رمز JWT: ', jwtSigned: 'التوقيع موجود (غير متحقق منه)', jwtUnsigned: 'لا مقطع توقيع', jwtHeader: 'الترويسة', jwtPayload: 'الحمولة',
+      hash: 'مولّد البصمات', hashD: 'SHA-1 وSHA-256 وSHA-384 وSHA-512 لأي نص، من وحدة التشفير في المتصفح.', hashPh: 'النص المراد بصمته', hashBtn: 'ابصم', hashErr: 'فشلت البصمة: ',
+      base: 'محوّل الأسس العددية', baseD: 'عشري وست عشري (0x..) وثنائي (0b..) وثماني (0o..)، بأي حجم عبر BigInt.', basePh: 'مثال: 255 أو 0xff أو 0b1111', baseBtn: 'حوّل', baseErr: 'ليس عددًا: ',
+      caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
   };
 
@@ -321,9 +398,74 @@
     ]));
     wrap.appendChild(dfOut);
 
+    var jwIn = el('textarea', { class: 'dt', placeholder: S.jwtPh, 'aria-label': S.jwt, dir: 'ltr' });
+    var jwOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.jwt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jwtD }));
+    wrap.appendChild(jwIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = jwtDecode(jwIn.value);
+        if (!r.ok) { jwOut.classList.add('err'); jwOut.textContent = S.jwtErr + r.err; return; }
+        jwOut.classList.remove('err');
+        var lines = [S.jwtHeader + ': ' + JSON.stringify(r.header), S.jwtPayload + ': ' + JSON.stringify(r.payload, null, 2)];
+        r.times.forEach(function (x) { lines.push(x.k + ' = ' + x.iso + (x.state ? ' (' + x.state + ')' : '')); });
+        lines.push(r.signed ? S.jwtSigned : S.jwtUnsigned);
+        jwOut.textContent = lines.join('\n');
+      }, text: S.dec2 })
+    ]));
+    wrap.appendChild(jwOut);
+
+    var hIn = el('textarea', { class: 'dt', placeholder: S.hashPh, 'aria-label': S.hash });
+    var hOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.hash }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.hashD }));
+    wrap.appendChild(hIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var algos = ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'];
+        Promise.all(algos.map(function (a) { return hashText(a, hIn.value); })).then(function (rs) {
+          if (rs.some(function (r) { return !r.ok; })) { hOut.classList.add('err'); hOut.textContent = S.hashErr + (rs.filter(function (r) { return !r.ok; })[0] || {}).err; return; }
+          hOut.classList.remove('err');
+          hOut.textContent = rs.map(function (r) { return r.algo + ': ' + r.hex; }).join('\n');
+        });
+      }, text: S.hashBtn })
+    ]));
+    wrap.appendChild(hOut);
+
+    var nIn = el('input', { class: 'dt', type: 'text', placeholder: S.basePh, 'aria-label': S.base, dir: 'ltr' });
+    var nOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.base }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.baseD }));
+    wrap.appendChild(nIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = convertBase(nIn.value);
+        if (!r.ok) { nOut.classList.add('err'); nOut.textContent = S.baseErr + r.err; return; }
+        nOut.classList.remove('err');
+        nOut.textContent = 'dec ' + r.dec + '\nhex ' + r.hex + '\nbin ' + r.bin + '\noct ' + r.oct;
+      }, text: S.baseBtn })
+    ]));
+    wrap.appendChild(nOut);
+
+    var kIn = el('input', { class: 'dt', type: 'text', placeholder: S.casePh, 'aria-label': S.caseC, dir: 'ltr' });
+    var kOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
+    wrap.appendChild(el('h2', { text: S.caseC }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.caseD }));
+    wrap.appendChild(kIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () {
+        var r = caseConvert(kIn.value);
+        if (!r.ok) { kOut.classList.add('err'); kOut.textContent = S.caseErr + r.err; return; }
+        kOut.classList.remove('err');
+        kOut.textContent = 'camelCase  ' + r.camel + '\nPascalCase ' + r.pascal + '\nsnake_case ' + r.snake + '\nkebab-case ' + r.kebab + '\nUPPER_SNAKE ' + r.upperSnake + '\nTitle Case  ' + r.title + '\nlower case  ' + r.lower;
+      }, text: S.caseBtn })
+    ]));
+    wrap.appendChild(kOut);
+
     return wrap;
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, page: page };
 });

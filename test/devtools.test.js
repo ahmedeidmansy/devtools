@@ -95,3 +95,60 @@ assert.strictEqual(dd.dels, 1); // '' is one empty line removed
 assert.strictEqual(D.lineDiff(new Array(600).join('x\n'), 'a').ok, false);
 
 console.log('devtools extended tests passed');
+
+// JWT decoder (unsigned test token: header {"alg":"none"}, payload with known claims)
+const b64u = s => D.b64encode(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const tok = b64u('{"alg":"none","typ":"JWT"}') + '.' + b64u('{"sub":"ahmed","iat":1700000000,"exp":4102444800}') + '.';
+let j = D.jwtDecode(tok);
+assert.strictEqual(j.ok, true);
+assert.strictEqual(j.header.alg, 'none');
+assert.strictEqual(j.payload.sub, 'ahmed');
+assert.strictEqual(j.signed, false);
+const expT = j.times.filter(x => x.k === 'exp')[0];
+assert.strictEqual(expT.iso, '2100-01-01T00:00:00.000Z');
+assert.strictEqual(expT.state, 'valid');
+assert.strictEqual(D.jwtDecode('a.b').ok, false);
+assert.strictEqual(D.jwtDecode('x.y.z').ok, false);
+// expired token
+const tok2 = b64u('{"alg":"HS256"}') + '.' + b64u('{"exp":1000}') + '.sig';
+assert.strictEqual(D.jwtDecode(tok2).times[0].state, 'expired');
+assert.strictEqual(D.jwtDecode(tok2).signed, true);
+
+// Hash generator (known vectors; async)
+(async () => {
+  let hh = await D.hashText('SHA-256', 'abc');
+  assert.strictEqual(hh.ok, true);
+  assert.strictEqual(hh.hex, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  hh = await D.hashText('SHA-1', 'abc');
+  assert.strictEqual(hh.hex, 'a9993e364706816aba3e25717850c26c9cd0d89d');
+  hh = await D.hashText('SHA-512', '');
+  assert.strictEqual(hh.hex, 'cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e');
+  hh = await D.hashText('SHA-384', 'abc');
+  assert.strictEqual(hh.hex.slice(0, 16), 'cb00753f45a35e8b');
+  console.log('devtools hash tests passed');
+})();
+
+// Number base converter
+let nb = D.convertBase('255');
+assert.deepStrictEqual([nb.dec, nb.hex, nb.bin, nb.oct], ['255', '0xff', '0b11111111', '0o377']);
+assert.strictEqual(D.convertBase('0xff').dec, '255');
+assert.strictEqual(D.convertBase('0b1111').dec, '15');
+assert.strictEqual(D.convertBase('0o17').dec, '15');
+assert.strictEqual(D.convertBase('ff').dec, '255'); // bare hex with a-f chars
+assert.strictEqual(D.convertBase('-10').hex, '-0xa');
+assert.strictEqual(D.convertBase('9007199254740993').dec, '9007199254740993'); // BigInt precision
+assert.strictEqual(D.convertBase('12a').ok, true); // 0x12a
+assert.strictEqual(D.convertBase('hello').ok, false);
+assert.strictEqual(D.convertBase('1.5').ok, false);
+
+// Case converter
+let kc = D.caseConvert('user first name');
+assert.deepStrictEqual([kc.camel, kc.pascal, kc.snake, kc.kebab, kc.upperSnake, kc.title, kc.lower],
+  ['userFirstName', 'UserFirstName', 'user_first_name', 'user-first-name', 'USER_FIRST_NAME', 'User First Name', 'user first name']);
+assert.strictEqual(D.caseConvert('UserFirstName').snake, 'user_first_name');
+assert.strictEqual(D.caseConvert('user_first_name').camel, 'userFirstName');
+assert.strictEqual(D.caseConvert('user-first-name').pascal, 'UserFirstName');
+assert.strictEqual(D.caseConvert('HTTPServer').ok, true);
+assert.strictEqual(D.caseConvert('   ').ok, false);
+
+console.log('devtools batch-3 tests passed');

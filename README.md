@@ -13,6 +13,10 @@ Live: https://ahmedeidmansy.github.io/devtools/
 - Regex tester (JavaScript syntax, match positions and groups)
 - Colour converter (hex / RGB / HSL)
 - Line diff (LCS-based, max 500 lines per side)
+- JWT decoder (header/payload, time claims as dates; signature not verified)
+- Hash generator (SHA-1/256/384/512 via browser crypto)
+- Number base converter (dec/hex/bin/oct, BigInt precision)
+- Case converter (camel/Pascal/snake/kebab/UPPER_SNAKE/Title/lower)
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
