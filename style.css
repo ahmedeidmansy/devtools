@@ -86,3 +86,8 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 .dtmenu summary{list-style:none}.dtmenu summary::-webkit-details-marker{display:none}
 .dtflash{outline:3px solid var(--pri);outline-offset:6px;border-radius:6px}
 .dtsec{scroll-margin-top:12px}
+/* Scripts beyond Latin and Arabic: system fonts only (no web fonts, so the site stays small and works offline) */
+:lang(zh){font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","WenQuanYi Micro Hei",sans-serif}
+:lang(ko){font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR","Noto Sans KR",sans-serif}
+:lang(hi){font-family:system-ui,-apple-system,"Kohinoor Devanagari","Nirmala UI","Mangal","Noto Sans Devanagari",sans-serif;line-height:1.7}
+:lang(zh) body,:lang(ko) body{line-height:1.65}

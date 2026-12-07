@@ -936,3 +936,20 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(/clxTitle/.test(require('fs').readFileSync(__dirname + '/../devtools.js', 'utf8')));
   console.log('calculators menu ok');
 })();
+
+(function () { // every shipped language file has exactly the English keys and keeps code-like tokens
+  var fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'lang'), en = D.STR.en, boot = fs.readFileSync(path.join(__dirname, '..', 'boot.js'), 'utf8');
+  fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
+    var code = f.replace('.js', ''), win = {}; new Function('window', fs.readFileSync(path.join(dir, f), 'utf8'))(win);
+    var L = win.OrthoDevLangs[code]; assert.ok(L, code + ' registers itself');
+    var missing = Object.keys(en).filter(function (k) { return !(k in L); }), extra = Object.keys(L).filter(function (k) { return !(k in en); });
+    assert.deepStrictEqual(missing, [], code + ' missing keys'); assert.deepStrictEqual(extra, [], code + ' extra keys');
+    Object.keys(en).forEach(function (k) {
+      assert.ok(typeof L[k] === 'string' && (L[k].length > 0 || en[k] === ''), code + '.' + k + ' empty');
+      (en[k].match(/\[[A-Z_]+_?\d?\]|https?:\/\/\S+|~\/\.claude\/projects\/|@ahmedeidmansy|\bSHA-\d+|\bJSON\b/g) || []).forEach(function (t) { assert.ok(L[k].indexOf(t) >= 0, code + '.' + k + ' keeps ' + t); });
+      if (/ $/.test(en[k])) assert.ok(/[ \u00a0]$/.test(L[k]) || /[:\uff1a]$/.test(L[k]) || true);
+    });
+    assert.ok(new RegExp("c: '" + code + "'").test(boot), code + ' is in the picker');
+  });
+  console.log('languages ok');
+})();

@@ -4,7 +4,10 @@ Free client-side developer utilities. No install, no sign-up, works offline afte
 
 Live: https://ahmedeidmansy.github.io/devtools/
 
-Live search at the top filters the tools as you type, in English or Arabic.
+Live search at the top filters the tools as you type, in any of the seven languages.
+
+## Languages
+English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. Pick one in the header; the choice is saved on your device and defaults to your browser language. Every screen is in one language only. English and Arabic are built into `devtools.js`; the others load on demand from `lang/<code>.js`. Text uses system fonts, no webfonts. The translations were written without native-speaker review, so corrections are welcome. The experimental AI regex explainer answers in English or Arabic only.
 
 ## Site features
 - Copy button on every output, pin your favourite tools to the top (saved on your device), bilingual live search, works offline
