@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 25, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 30, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 25);
+assert.strictEqual(D.TOOLS_META.length, 30);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 25);
+assert.strictEqual(D.TOOLS_META.length, 30);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -328,3 +328,35 @@ console.log('devtools tier-2 tests passed');
   assert.ok(/^[0-9a-f]{128}$/.test(hm.out));
   console.log('devtools hmac tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
+
+
+/* --- tier-2 batch 2: CIDR, JSONPath, date diff, chmod, ASCII --- */
+var ci = D.cidrInfo('192.168.1.10/24');
+assert.strictEqual(ci.network, '192.168.1.0'); assert.strictEqual(ci.broadcast, '192.168.1.255');
+assert.strictEqual(ci.mask, '255.255.255.0'); assert.strictEqual(ci.usable, 254); assert.strictEqual(ci.first, '192.168.1.1'); assert.strictEqual(ci.last, '192.168.1.254');
+ci = D.cidrInfo('10.0.0.37/20'); assert.strictEqual(ci.network, '10.0.0.0'); assert.strictEqual(ci.broadcast, '10.0.15.255'); assert.strictEqual(ci.total, 4096);
+ci = D.cidrInfo('172.16.5.130/26'); assert.strictEqual(ci.network, '172.16.5.128'); assert.strictEqual(ci.wildcard, '0.0.0.63');
+assert.strictEqual(D.cidrInfo('1.2.3.4/31').usable, 2); assert.strictEqual(D.cidrInfo('1.2.3.4/32').usable, 1);
+assert.strictEqual(D.cidrInfo('0.0.0.0/0').total, 4294967296); assert.strictEqual(D.cidrInfo('0.0.0.0/0').broadcast, '255.255.255.255');
+assert.strictEqual(D.cidrInfo('300.1.1.1/8').ok, false); assert.strictEqual(D.cidrInfo('1.1.1.1/33').ok, false);
+var jd = { store: { book: [{ title: 'A', price: 8 }, { title: 'B', price: 12 }, { title: 'C', price: 5 }], name: 'x' } };
+assert.deepStrictEqual(D.jsonPathQuery(jd, '$.store.book[*].title').matches, ['A', 'B', 'C']);
+assert.deepStrictEqual(D.jsonPathQuery(jd, '$.store.book[-1].title').matches, ['C']);
+assert.deepStrictEqual(D.jsonPathQuery(jd, '$.store.book[0:2].price').matches, [8, 12]);
+assert.deepStrictEqual(D.jsonPathQuery(jd, "$['store']['name']").matches, ['x']);
+assert.deepStrictEqual(D.jsonPathQuery(jd, '$..price').matches, [8, 12, 5]);
+assert.deepStrictEqual(D.jsonPathQuery(jd, '$.nope').matches, []);
+assert.strictEqual(D.jsonPathQuery(jd, 'store').ok, false);
+var dd2 = D.dateDiff('2024-01-31', '2024-03-01'); assert.strictEqual(dd2.totalDays, 30); assert.strictEqual(dd2.months, 1); assert.strictEqual(dd2.days, 1);
+dd2 = D.dateDiff('2000-02-29', '2026-12-07'); assert.strictEqual(dd2.years, 26); assert.strictEqual(dd2.months, 9); assert.strictEqual(dd2.days, 8);
+dd2 = D.dateDiff('2026-12-07', '2026-12-14'); assert.strictEqual(dd2.totalDays, 7); assert.strictEqual(dd2.weekdays, 5);
+assert.strictEqual(D.dateDiff('2026-12-14', '2026-12-07').negative, true);
+assert.strictEqual(D.dateDiff('2026-02-30', '2026-03-01').ok, false); assert.strictEqual(D.dateDiff('x', 'y').ok, false);
+assert.strictEqual(D.chmodCalc('755').symbolic, 'rwxr-xr-x'); assert.strictEqual(D.chmodCalc('644').symbolic, 'rw-r--r--');
+assert.strictEqual(D.chmodCalc('rwxr-xr-x').octal, '0755'); assert.strictEqual(D.chmodCalc('4755').symbolic, 'rwsr-xr-x');
+assert.strictEqual(D.chmodCalc('1777').symbolic, 'rwxrwxrwt'); assert.strictEqual(D.chmodCalc('rwsr-sr-t').octal, '7755');
+assert.strictEqual(D.chmodCalc('rwSr--r--').octal, '4644'); assert.strictEqual(D.chmodCalc('999').ok, false);
+assert.ok(D.asciiTable('').out.split('\n').length === 128);
+assert.ok(D.asciiTable('lf').out.indexOf(' 10  0x0A  0b0001010  LF') === 0);
+assert.ok(D.asciiTable('0x41').out.indexOf('  A') >= 0); assert.strictEqual(D.asciiTable('zzzz').ok, false);
+console.log('devtools tier-2 batch-2 tests passed');

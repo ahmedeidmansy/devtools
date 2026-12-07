@@ -32,6 +32,11 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - YAML <-> JSON: YAML subset (indentation maps/lists, scalars, quotes, comments); no flow style or anchors
 - HMAC generator: SHA-256/384/512 via browser crypto
 - ULID and nanoid generator: time-sortable ULID, URL-safe nanoid
+- CIDR / IPv4 subnet calculator: network, mask, wildcard, broadcast, host range, counts (/31 and /32 handled)
+- JSONPath tester: subset with . [] [n] [-n] [*] .. and slices; no filters or scripts
+- Date difference: calendar-aware years/months/days, total days, weeks, weekdays
+- chmod calculator: octal <-> symbolic, setuid/setgid/sticky
+- ASCII table: 0-127 with filter
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

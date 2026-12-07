@@ -681,6 +681,142 @@
     return { ok: true, out: s };
   }
 
+
+  /* --- CIDR / IPv4 subnet calculator --- */
+  function cidrInfo(input) {
+    var m = /^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*(?:\/\s*(\d{1,2}))?\s*$/.exec(String(input));
+    if (!m) return { ok: false, err: 'expected IPv4 like 192.168.1.10/24' };
+    var o = [m[1], m[2], m[3], m[4]].map(Number);
+    if (o.some(function (x) { return x > 255; })) return { ok: false, err: 'octet above 255' };
+    var p = m[5] === undefined ? 32 : Number(m[5]);
+    if (p > 32) return { ok: false, err: 'prefix must be 0-32' };
+    var ip = ((o[0] * 16777216) + (o[1] * 65536) + (o[2] * 256) + o[3]);
+    var size = Math.pow(2, 32 - p);
+    var net = Math.floor(ip / size) * size;
+    var bc = net + size - 1;
+    var mask = p === 0 ? 0 : (4294967296 - size);
+    var dot = function (n) { return [Math.floor(n / 16777216) % 256, Math.floor(n / 65536) % 256, Math.floor(n / 256) % 256, n % 256].join('.'); };
+    var usable = p >= 31 ? size : Math.max(size - 2, 0);
+    var first = p >= 31 ? net : net + 1, last = p >= 31 ? bc : bc - 1;
+    return { ok: true, network: dot(net), broadcast: dot(bc), mask: dot(mask), wildcard: dot(4294967295 - mask), prefix: p,
+      first: usable ? dot(first) : '-', last: usable ? dot(last) : '-', total: size, usable: usable,
+      out: ['Network: ' + dot(net) + '/' + p, 'Netmask: ' + dot(mask), 'Wildcard: ' + dot(4294967295 - mask), 'Broadcast: ' + dot(bc),
+        'Host range: ' + (usable ? dot(first) + ' - ' + dot(last) : '-'), 'Addresses: ' + size, 'Usable hosts: ' + usable].join('\n') };
+  }
+
+  /* --- JSONPath subset: $ . [] ['k'] [n] [-n] [*] .. (recursive) [a:b] --- */
+  function jsonPathQuery(doc, path) {
+    try {
+      var s = String(path).trim();
+      if (s[0] !== '$') return { ok: false, err: 'path must start with $' };
+      var toks = [], i = 1;
+      while (i < s.length) {
+        if (s[i] === '.' && s[i + 1] === '.') { toks.push({ t: 'rec' }); i += 2; if (s[i] === '[') continue; }
+        else if (s[i] === '.') i++;
+        if (s[i] === '[') {
+          var j = s.indexOf(']', i);
+          if (j < 0) return { ok: false, err: 'missing ]' };
+          var inner = s.slice(i + 1, j).trim(); i = j + 1;
+          if (inner === '*') toks.push({ t: 'all' });
+          else if (/^-?\d+$/.test(inner)) toks.push({ t: 'idx', v: Number(inner) });
+          else if (/^(-?\d*):(-?\d*)$/.test(inner)) { var sm = inner.split(':'); toks.push({ t: 'slice', a: sm[0] === '' ? null : Number(sm[0]), b: sm[1] === '' ? null : Number(sm[1]) }); }
+          else if (/^(['"]).*\1$/.test(inner)) toks.push({ t: 'key', v: inner.slice(1, -1) });
+          else return { ok: false, err: 'unsupported selector [' + inner + ']' };
+        } else if (s[i] === '*') { toks.push({ t: 'all' }); i++; }
+        else {
+          var k = /^[A-Za-z0-9_$\-\u0600-\u06FF]+/.exec(s.slice(i));
+          if (!k) return { ok: false, err: 'unexpected character at ' + i };
+          toks.push({ t: 'key', v: k[0] }); i += k[0].length;
+        }
+      }
+      var kids = function (n) {
+        if (Array.isArray(n)) return n.slice();
+        if (n !== null && typeof n === 'object') return Object.keys(n).map(function (x) { return n[x]; });
+        return [];
+      };
+      var descend = function (n, acc) { acc.push(n); kids(n).forEach(function (c) { descend(c, acc); }); return acc; };
+      var cur = [doc];
+      for (var q = 0; q < toks.length; q++) {
+        var tk = toks[q], nx = [];
+        cur.forEach(function (n) {
+          if (tk.t === 'rec') descend(n, []).forEach(function (x) { nx.push(x); });
+          else if (tk.t === 'all') kids(n).forEach(function (x) { nx.push(x); });
+          else if (tk.t === 'key') { if (n !== null && typeof n === 'object' && !Array.isArray(n) && Object.prototype.hasOwnProperty.call(n, tk.v)) nx.push(n[tk.v]); }
+          else if (tk.t === 'idx') { if (Array.isArray(n)) { var ix = tk.v < 0 ? n.length + tk.v : tk.v; if (ix >= 0 && ix < n.length) nx.push(n[ix]); } }
+          else if (tk.t === 'slice') { if (Array.isArray(n)) n.slice(tk.a === null ? 0 : tk.a, tk.b === null ? n.length : tk.b).forEach(function (x) { nx.push(x); }); }
+        });
+        // after a recursive step, the next selector applies to every descendant (already expanded)
+        cur = nx;
+      }
+      return { ok: true, matches: cur, out: JSON.stringify(cur, null, 2) };
+    } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  }
+
+  /* --- Date difference (calendar-aware, UTC dates) --- */
+  function dateDiff(a, b) {
+    var pa = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(a).trim()), pb = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b).trim());
+    if (!pa || !pb) return { ok: false, err: 'use YYYY-MM-DD' };
+    var mk = function (m) { var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return (d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]) ? d : null; };
+    var da = mk(pa), db = mk(pb);
+    if (!da || !db) return { ok: false, err: 'not a real calendar date' };
+    var sign = 1;
+    if (db < da) { var tmp = da; da = db; db = tmp; sign = -1; }
+    var tm = (db.getUTCFullYear() - da.getUTCFullYear()) * 12 + db.getUTCMonth() - da.getUTCMonth();
+    var addM = function (n) { // da plus n months, day clamped to the month end
+      var ty = da.getUTCFullYear() + Math.floor((da.getUTCMonth() + n) / 12), tmn = (da.getUTCMonth() + n) % 12;
+      var last = new Date(Date.UTC(ty, tmn + 1, 0)).getUTCDate();
+      return new Date(Date.UTC(ty, tmn, Math.min(da.getUTCDate(), last)));
+    };
+    if (addM(tm) > db) tm--;
+    var y = Math.floor(tm / 12), mo = tm % 12, d = Math.round((db - addM(tm)) / 86400000);
+    var days = Math.round((db - da) / 86400000);
+    var wk = 0, cur = new Date(da.getTime());
+    for (var i = 0; i < days; i++) { var g = cur.getUTCDay(); if (g !== 0 && g !== 6) wk++; cur = new Date(cur.getTime() + 86400000); }
+    return { ok: true, years: y, months: mo, days: d, totalDays: days, weeks: Math.floor(days / 7), weekdays: wk, negative: sign < 0,
+      out: (sign < 0 ? '(second date is earlier)\n' : '') + y + ' years, ' + mo + ' months, ' + d + ' days\nTotal days: ' + days + '\nWeeks: ' + Math.floor(days / 7) + ' (+' + (days % 7) + ' days)\nWeekdays (Mon-Fri): ' + wk };
+  }
+
+  /* --- chmod calculator --- */
+  function chmodCalc(input) {
+    var s = String(input).trim();
+    var bits = function (n) { return ((n & 4) ? 'r' : '-') + ((n & 2) ? 'w' : '-') + ((n & 1) ? 'x' : '-'); };
+    var oct;
+    if (/^[0-7]{3,4}$/.test(s)) oct = s.length === 3 ? '0' + s : s;
+    else if (/^[-rwxsStT]{9}$/.test(s)) {
+      var sp = 0, d = '';
+      for (var g = 0; g < 3; g++) {
+        var tri = s.slice(g * 3, g * 3 + 3), v = 0;
+        if (tri[0] === 'r') v += 4; else if (tri[0] !== '-') return { ok: false, err: 'bad symbol' };
+        if (tri[1] === 'w') v += 2; else if (tri[1] !== '-') return { ok: false, err: 'bad symbol' };
+        var c = tri[2];
+        if (c === 'x') v += 1; else if (c === 's' || c === 't') { v += 1; sp += g === 0 ? 4 : g === 1 ? 2 : 1; }
+        else if (c === 'S' || c === 'T') sp += g === 0 ? 4 : g === 1 ? 2 : 1;
+        else if (c !== '-') return { ok: false, err: 'bad symbol' };
+        d += v;
+      }
+      oct = sp + d;
+    } else return { ok: false, err: 'give octal (755, 4755) or symbolic (rwxr-xr-x)' };
+    var sp2 = Number(oct[0]), u = Number(oct[1]), gr = Number(oct[2]), ot = Number(oct[3]);
+    var sym = bits(u).split(''), gs = bits(gr).split(''), os = bits(ot).split('');
+    if (sp2 & 4) sym[2] = (u & 1) ? 's' : 'S';
+    if (sp2 & 2) gs[2] = (gr & 1) ? 's' : 'S';
+    if (sp2 & 1) os[2] = (ot & 1) ? 't' : 'T';
+    var symbolic = sym.join('') + gs.join('') + os.join('');
+    return { ok: true, octal: oct, symbolic: symbolic, out: 'Octal: ' + oct + '\nSymbolic: ' + symbolic + '\nOwner: ' + bits(u) + '  Group: ' + bits(gr) + '  Others: ' + bits(ot) + (sp2 ? '\nSpecial bits: ' + [(sp2 & 4) ? 'setuid' : '', (sp2 & 2) ? 'setgid' : '', (sp2 & 1) ? 'sticky' : ''].filter(Boolean).join(', ') : '') };
+  }
+
+  /* --- ASCII reference (0-127) --- */
+  var ASCII_CTRL = ['NUL','SOH','STX','ETX','EOT','ENQ','ACK','BEL','BS','TAB','LF','VT','FF','CR','SO','SI','DLE','DC1','DC2','DC3','DC4','NAK','SYN','ETB','CAN','EM','SUB','ESC','FS','GS','RS','US'];
+  function asciiTable(filter) {
+    var f = String(filter || '').trim().toLowerCase(), rows = [];
+    for (var i = 0; i < 128; i++) {
+      var ch = i < 32 ? ASCII_CTRL[i] : i === 32 ? 'SPACE' : i === 127 ? 'DEL' : String.fromCharCode(i);
+      var line = ('   ' + i).slice(-3) + '  0x' + ('0' + i.toString(16)).slice(-2).toUpperCase() + '  0b' + ('0000000' + i.toString(2)).slice(-7) + '  ' + ch;
+      if (!f || line.toLowerCase().indexOf(f) >= 0) rows.push(line);
+    }
+    return { ok: rows.length > 0, err: 'no match', out: rows.join('\n') };
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -707,7 +843,12 @@
     { search: 'markdown preview md render markup معاينة ماركداون عرض' },
     { search: 'yaml json converter yml parser يامل تحويل جيسون' },
     { search: 'hmac keyed hash sha signature secret بصمة مفتاح توقيع هاش اتش ماك' },
-    { search: 'ulid nanoid generator random id unique معرف فريد توليد عشوائي نانو' }
+    { search: 'ulid nanoid generator random id unique معرف فريد توليد عشوائي نانو' },
+    { search: 'cidr subnet mask ip network netmask calculator شبكة قناع عنوان حاسبة' },
+    { search: 'jsonpath json path query tester مسار استعلام جيسون' },
+    { search: 'date difference days between calendar فرق تواريخ أيام بين' },
+    { search: 'chmod permissions unix file octal symbolic صلاحيات ملفات لينكس' },
+    { search: 'ascii table character codes reference جدول اسكي رموز أكواد' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -767,6 +908,11 @@
       yml: 'YAML \u2194 JSON converter', ymlD: 'Converts a YAML subset (maps and lists by indentation, scalars, quoted strings, comments) to JSON, and any JSON to YAML. No flow style, anchors or multi-document files.', ymlPh: 'YAML here, or a JSON value', ymlToJSON: 'YAML to JSON', ymlToYAML: 'JSON to YAML', ymlErr: 'Convert failed: ',
       hmac: 'HMAC generator', hmacD: 'Keyed hash (HMAC) with SHA-256, SHA-384 or SHA-512, from the browser crypto module. Keys never leave your device.', hmacKey: 'secret key', hmacPh: 'message', hmacBtn: 'Compute HMAC', hmacErr: 'HMAC failed: ',
       ids: 'ULID and nanoid generator', idsD: 'ULID: 26 characters, time-sortable, Crockford base32. nanoid: URL-safe random ID, 21 characters by default.', idsULID: 'New ULID', idsNano: 'New nanoid', idsLen: 'length (1-256)', idsErr: 'Could not generate: ',
+      cidr: 'CIDR / subnet calculator', cidrD: 'IPv4 address with a prefix (192.168.1.10/24): network, mask, wildcard, broadcast, host range and counts.', cidrPh: 'e.g. 10.0.0.37/20', cidrBtn: 'Calculate', cidrErr: 'Bad input: ',
+      jp: 'JSONPath tester', jpD: 'Query JSON with a JSONPath subset: $ . [] [n] [-n] [*] .. and slices [a:b]. No filters or scripts.', jpDoc: 'JSON document', jpPh: 'e.g. $.store.book[*].title', jpBtn: 'Query', jpErr: 'Query failed: ',
+      dd: 'Date difference', ddD: 'Calendar-aware difference between two dates: years, months, days, total days, weeks and weekdays.', ddA: 'From (YYYY-MM-DD)', ddB: 'To (YYYY-MM-DD)', ddBtn: 'Compare', ddErr: 'Bad dates: ',
+      chm: 'chmod calculator', chmD: 'Octal (755, 4755) to symbolic (rwxr-xr-x) and back, including setuid, setgid and sticky.', chmPh: 'e.g. 755 or rwxr-xr-x', chmBtn: 'Convert', chmErr: 'Bad permissions: ',
+      asc: 'ASCII table', ascD: 'Codes 0-127 in decimal, hex and binary. Type to filter by code, hex or character name.', ascPh: 'filter, e.g. LF or 0x41 or a', ascBtn: 'Show', ascErr: 'Nothing found: ',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
     ar: {
@@ -802,6 +948,11 @@
       yml: 'محوّل YAML \u2194 JSON', ymlD: 'يحوّل مجموعة من YAML (خرائط وقوائم بالمسافات البادئة، قيم مفردة، سلاسل مقتبسة، تعليقات) إلى JSON، وأي JSON إلى YAML. لا يدعم النمط الانسيابي أو المرتكزات أو الملفات متعددة المستندات.', ymlPh: 'YAML هنا، أو قيمة JSON', ymlToJSON: 'YAML إلى JSON', ymlToYAML: 'JSON إلى YAML', ymlErr: 'فشل التحويل: ',
       hmac: 'مولّد HMAC', hmacD: 'بصمة بمفتاح (HMAC) بخوارزمية SHA-256 أو SHA-384 أو SHA-512، من وحدة التشفير في المتصفح. المفاتيح لا تغادر جهازك أبدًا.', hmacKey: 'المفتاح السري', hmacPh: 'الرسالة', hmacBtn: 'احسب HMAC', hmacErr: 'فشل HMAC: ',
       ids: 'مولّد ULID ونانوآيدي', idsD: 'ULID: ٢٦ حرفًا، قابل للترتيب زمنيًا، بترميز Crockford base32. نانوآيدي: معرّف عشوائي صالح للروابط، ٢١ حرفًا افتراضيًا.', idsULID: 'ULID جديد', idsNano: 'نانوآيدي جديد', idsLen: 'الطول (1-256)', idsErr: 'تعذّر التوليد: ',
+      cidr: 'حاسبة CIDR والشبكات', cidrD: 'عنوان IPv4 مع بادئة (192.168.1.10/24): الشبكة، القناع، عكس القناع، البث، نطاق الأجهزة والأعداد.', cidrPh: 'مثال: 10.0.0.37/20', cidrBtn: 'احسب', cidrErr: 'مدخل غير صالح: ',
+      jp: 'اختبار JSONPath', jpD: 'استعلم عن JSON بمجموعة من JSONPath: ‎$ . [] [n] [-n] [*] .. والشرائح [a:b]. بلا مرشحات أو سكربتات.', jpDoc: 'مستند JSON', jpPh: 'مثال: $.store.book[*].title', jpBtn: 'استعلم', jpErr: 'فشل الاستعلام: ',
+      dd: 'فرق التواريخ', ddD: 'الفرق بين تاريخين بحسب التقويم: سنوات، أشهر، أيام، إجمالي الأيام، أسابيع وأيام العمل.', ddA: 'من (YYYY-MM-DD)', ddB: 'إلى (YYYY-MM-DD)', ddBtn: 'قارن', ddErr: 'تواريخ غير صالحة: ',
+      chm: 'حاسبة chmod', chmD: 'من النظام الثماني (755، 4755) إلى الرمزي (rwxr-xr-x) والعكس، مع setuid وsetgid وsticky.', chmPh: 'مثال: 755 أو rwxr-xr-x', chmBtn: 'حوّل', chmErr: 'صلاحيات غير صالحة: ',
+      asc: 'جدول ASCII', ascD: 'الرموز 0-127 بالعشري والست عشري والثنائي. اكتب للتصفية بالرقم أو الست عشري أو اسم الرمز.', ascPh: 'تصفية، مثل LF أو 0x41 أو a', ascBtn: 'اعرض', ascErr: 'لا نتائج: ',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
   };
@@ -1218,6 +1369,56 @@
     ]));
     wrap.appendChild(idOut);
 
+
+    var cdIn = el('input', { class: 'dt', type: 'text', placeholder: S.cidrPh, 'aria-label': S.cidr, dir: 'ltr' });
+    var cdOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('h2', { text: S.cidr }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cidrD }));
+    wrap.appendChild(cdIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { show(cdOut, cidrInfo(cdIn.value), S.cidrErr); }, text: S.cidrBtn })]));
+    wrap.appendChild(cdOut);
+
+    var jpDoc = el('textarea', { class: 'dt', placeholder: S.jpDoc, 'aria-label': S.jpDoc, dir: 'ltr' });
+    var jpIn = el('input', { class: 'dt', type: 'text', placeholder: S.jpPh, 'aria-label': S.jp, dir: 'ltr' });
+    var jpOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('h2', { text: S.jp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jpD }));
+    wrap.appendChild(jpDoc);
+    wrap.appendChild(jpIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () {
+      var d; try { d = JSON.parse(jpDoc.value); } catch (e) { show(jpOut, { ok: false, err: e.message }, S.jpErr); return; }
+      show(jpOut, jsonPathQuery(d, jpIn.value), S.jpErr);
+    }, text: S.jpBtn })]));
+    wrap.appendChild(jpOut);
+
+    var ddA = el('input', { class: 'dt', type: 'text', placeholder: S.ddA, 'aria-label': S.ddA, dir: 'ltr' });
+    var ddB = el('input', { class: 'dt', type: 'text', placeholder: S.ddB, 'aria-label': S.ddB, dir: 'ltr' });
+    var ddOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('h2', { text: S.dd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ddD }));
+    wrap.appendChild(ddA);
+    wrap.appendChild(ddB);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { show(ddOut, dateDiff(ddA.value, ddB.value), S.ddErr); }, text: S.ddBtn })]));
+    wrap.appendChild(ddOut);
+
+    var chIn = el('input', { class: 'dt', type: 'text', placeholder: S.chmPh, 'aria-label': S.chm, dir: 'ltr' });
+    var chOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('h2', { text: S.chm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.chmD }));
+    wrap.appendChild(chIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { show(chOut, chmodCalc(chIn.value), S.chmErr); }, text: S.chmBtn })]));
+    wrap.appendChild(chOut);
+
+    var acIn = el('input', { class: 'dt', type: 'text', placeholder: S.ascPh, 'aria-label': S.asc, dir: 'ltr' });
+    var acOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr', style: 'max-height:320px;overflow:auto' });
+    var acRun = function () { show(acOut, asciiTable(acIn.value), S.ascErr); };
+    acIn.addEventListener('input', acRun);
+    wrap.appendChild(el('h2', { text: S.asc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ascD }));
+    wrap.appendChild(acIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: acRun, text: S.ascBtn })]));
+    wrap.appendChild(acOut);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -1255,5 +1456,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });
