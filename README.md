@@ -32,7 +32,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Slug generator: Latin diacritics stripped, Arabic letters preserved
 - AI regex explainer (experimental): a small open model (Llama 3.2 1B via WebLLM/WebGPU) runs entirely in the browser, downloads once (~880 MB) and is cached; needs a WebGPU browser, degrades to a clear notice otherwise
 - Markdown preview: safe subset, raw HTML always escaped, unsafe link schemes dropped
-- YAML <-> JSON: YAML subset (indentation maps/lists, scalars, quotes, comments); no flow style or anchors
+- YAML <-> JSON: YAML subset (indentation maps/lists, scalars, quotes, comments, single-line flow [..] and {..}, block scalars | and >); no anchors
 - HMAC generator: SHA-256/384/512 via browser crypto
 - ULID and nanoid generator: time-sortable ULID, URL-safe nanoid
 - CIDR / IPv4 subnet calculator: network, mask, wildcard, broadcast, host range, counts (/31 and /32 handled)
