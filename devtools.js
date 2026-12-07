@@ -1589,6 +1589,104 @@
     return s;
   }
 
+  /* ---- Safe-to-paste redactor: regex plus entropy detection, reversible placeholders ---- */
+  var RD_TYPES = ['KEY', 'TOKEN', 'PEM', 'PASS', 'SECRET', 'EMAIL', 'IP', 'HOST'];
+  function rdEntropy(s) {
+    var f = {}, i, h = 0, c; for (i = 0; i < s.length; i++) f[s[i]] = (f[s[i]] || 0) + 1;
+    for (c in f) { var p = f[c] / s.length; h -= p * Math.log2(p); }
+    return h;
+  }
+  var RD_PATTERNS = [
+    { type: 'PEM', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g },
+    { type: 'KEY', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
+    { type: 'KEY', re: /\bgithub_pat_[A-Za-z0-9_]{22,}\b/g },
+    { type: 'KEY', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },
+    { type: 'KEY', re: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g },
+    { type: 'KEY', re: /\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b/g },
+    { type: 'KEY', re: /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b/g },
+    { type: 'KEY', re: /\bAIza[0-9A-Za-z_-]{35}\b/g },
+    { type: 'KEY', re: /\bnpm_[A-Za-z0-9]{36}\b/g },
+    { type: 'TOKEN', re: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
+    { type: 'TOKEN', re: /\bBearer\s+([A-Za-z0-9._~+\/=-]{16,})/g, group: 1 },
+    { type: 'PASS', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@\/]+:([^\s@\/]+)@/gi, group: 1, pri: 4 },
+    { type: 'EMAIL', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/g },
+    { type: 'IP', re: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, skip: function (v) { return v === '0.0.0.0' || v === '127.0.0.1' || v === '255.255.255.255'; } },
+    { type: 'IP', re: /\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b/gi },
+    { type: 'HOST', re: /\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:internal|local|corp|lan|intranet|private|home|localdomain|svc|cluster\.local)\b/gi }
+  ];
+  var RD_ASSIGN = /\b([A-Za-z0-9_.-]*(?:api[_-]?key|secret|token|passwd|password|pwd|auth|credential|private[_-]?key|access[_-]?key)[A-Za-z0-9_.-]*)\s*["']?\s*[:=]\s*["']?([^\s"',;]{6,})/gi;
+  function rdEscape(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  /* Returns non-overlapping matches [{s, e, type, val}] sorted by position. */
+  function rdScan(text, o) {
+    o = o || {}; var found = [], m, i;
+    RD_PATTERNS.forEach(function (p) {
+      p.re.lastIndex = 0;
+      while ((m = p.re.exec(text))) {
+        var v = p.group ? m[p.group] : m[0], s = p.group ? m.index + m[0].lastIndexOf(v) : m.index;
+        if (!v || (p.skip && p.skip(v))) continue;
+        found.push({ s: s, e: s + v.length, type: p.type, val: v, pri: p.pri || 3 });
+        if (m[0].length === 0) p.re.lastIndex++;
+      }
+    });
+    var extra = (o.domains || []).map(function (x) { return x.trim().replace(/^\*?\./, ''); }).filter(Boolean);
+    extra.forEach(function (dm) {
+      var re = new RegExp('\\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*' + rdEscape(dm) + '\\b', 'gi');
+      while ((m = re.exec(text))) found.push({ s: m.index, e: m.index + m[0].length, type: 'HOST', val: m[0], pri: 3 });
+    });
+    RD_ASSIGN.lastIndex = 0;
+    while ((m = RD_ASSIGN.exec(text))) {
+      var val = m[2]; if (/^(?:bearer|basic|token)$/i.test(val) || /^(?:true|false|null|none|undefined|string|required|\[KEY|\[TOKEN|\[PASS|\[SECRET)/i.test(val) || /^[<{$%(]/.test(val)) continue;
+      var st = m.index + m[0].length - val.length;
+      found.push({ s: st, e: st + val.length, type: /pass|pwd/i.test(m[1]) ? 'PASS' : 'SECRET', val: val, pri: 2 });
+    }
+    if (o.entropy !== false) {
+      var re2 = /[A-Za-z0-9+\/_-]{20,}={0,2}/g;
+      while ((m = re2.exec(text))) {
+        var t = m[0].replace(/[=]+$/, ''), hex = /^[0-9a-f]+$/i.test(t);
+        if (t.length < 20) continue;
+        if (/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(t)) continue; /* UUID */
+        if (hex && (t.length === 40 || t.length === 32 && false)) continue; /* git SHA-1 */
+        var cls = (/[a-z]/.test(t) ? 1 : 0) + (/[A-Z]/.test(t) ? 1 : 0) + (/\d/.test(t) ? 1 : 0) + (/[+\/_=-]/.test(t) ? 1 : 0);
+        if (!/\d/.test(t) && !hex) continue; if (cls < 2) continue;
+        if (/^(?:[a-z]+-){2,}[a-z0-9]+$/i.test(t) && !/\d{3}/.test(t)) continue; /* kebab-case words */
+        var need = hex ? 3.0 : 3.6; if (rdEntropy(t) < need) continue;
+        found.push({ s: m.index, e: m.index + m[0].length, type: 'SECRET', val: m[0], pri: 1 });
+      }
+    }
+    found.sort(function (a, b) { return a.s - b.s || b.pri - a.pri || (b.e - b.s) - (a.e - a.s); });
+    var out = [], last = -1;
+    for (i = 0; i < found.length; i++) {
+      var f = found[i];
+      if (f.s >= last) { out.push(f); last = f.e; }
+      else if (out.length && f.pri > out[out.length - 1].pri && f.s <= out[out.length - 1].s && f.e >= out[out.length - 1].e) { out[out.length - 1] = f; last = f.e; }
+    }
+    return out;
+  }
+  /* map is {placeholder: value}; pass an existing one to keep placeholders stable across pastes. */
+  function rdRedact(text, o) {
+    o = o || {}; var map = o.map ? JSON.parse(JSON.stringify(o.map)) : {}, rev = {}, cnt = {}, ph;
+    Object.keys(map).forEach(function (k) { rev[map[k]] = k; var m = /^\[([A-Z]+)_(\d+)\]$/.exec(k); if (m) cnt[m[1]] = Math.max(cnt[m[1]] || 0, +m[2]); });
+    var re = /\[([A-Z]+)_(\d+)\]/g, mm; while ((mm = re.exec(text))) cnt[mm[1]] = Math.max(cnt[mm[1]] || 0, +mm[2]);
+    var ms = rdScan(text, o), out = '', pos = 0, counts = {};
+    ms.forEach(function (x) {
+      if (rev[x.val] === undefined) { cnt[x.type] = (cnt[x.type] || 0) + 1; ph = '[' + x.type + '_' + cnt[x.type] + ']'; rev[x.val] = ph; map[ph] = x.val; }
+      ph = rev[x.val]; counts[ph] = (counts[ph] || 0) + 1;
+      out += text.slice(pos, x.s) + ph; pos = x.e;
+    });
+    out += text.slice(pos);
+    return { out: out, map: map, matches: ms.length, counts: counts };
+  }
+  /* Put the real values back. Tolerates a missing bracket or backticks. Unknown placeholders stay as they are. */
+  function rdRestore(text, map) {
+    var used = {}, unknown = {};
+    var out = String(text).replace(/\[?\b((?:KEY|TOKEN|PEM|PASS|SECRET|EMAIL|IP|HOST)_\d+)\b\]?/g, function (all, name) {
+      var k = '[' + name + ']';
+      if (Object.prototype.hasOwnProperty.call(map, k)) { used[k] = (used[k] || 0) + 1; return map[k]; }
+      unknown[k] = 1; return all;
+    });
+    return { out: out, used: used, unknown: Object.keys(unknown), unused: Object.keys(map).filter(function (k) { return !used[k]; }) };
+  }
+
   /* ---- Diff v2: Myers line diff, ignore options, word-level highlights, side-by-side rows ---- */
   function diffNorm(s, o) {
     if (o.ignoreCase) s = s.toLowerCase();
@@ -2742,7 +2840,8 @@
     { search: 'database connection string parser builder mysql postgres postgresql jdbc url libpq dsn uri سلسلة اتصال قاعدة بيانات' },
     { search: 'folder compare directory diff sync beyond compare ultracompare winmerge مقارنة مجلدات اختلاف ملفات' },
     { search: 'disassembler disassemble capstone elf pe header viewer x86 arm arm64 thumb mips riscv assembly machine code hex objdump ida binary مفكك تجميع ثنائي رأس ملف' },
-    { search: 'vector search benchmark hnsw flat scan pgvector sqlite-vec embeddings ann nearest neighbor latency crossover rag اختبار بحث المتجهات تضمين أقرب جار' }
+    { search: 'vector search benchmark hnsw flat scan pgvector sqlite-vec embeddings ann nearest neighbor latency crossover rag اختبار بحث المتجهات تضمين أقرب جار' },
+    { search: 'redact secrets before pasting into ai chatgpt claude api keys tokens emails ip hostnames placeholders restore sanitize mask privacy إخفاء الأسرار قبل اللصق الذكاء الاصطناعي مفاتيح' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -2820,6 +2919,7 @@
       cs: 'Connection string parser', csD: 'Paste a MySQL, MariaDB or PostgreSQL connection string (URL, JDBC, libpq keywords or key=value;) to split it into fields, or fill the fields to build every format. Nothing leaves your device.', csIn: 'Connection string', csParse: 'Parse', csEngine: 'Database', csHost: 'Host (comma-separate several)', csPort: 'Port (one per host, comma-separated)', csUser: 'User', csPass: 'Password', csDb: 'Database name', csParams: 'Options, one key=value per line', csMask: 'Hide password in the output', csErr: 'Cannot read the string: ', csFmt: 'Detected format: ',
       dsm: 'Disassembler and ELF/PE viewer', dsmD: 'Paste machine code as hex, or open an ELF or PE file. Shows the headers, then disassembles with Capstone (compiled to WebAssembly, runs offline). Raw hex needs the right architecture selected; a file sets it for you.', dsmHex: 'Hex bytes', dsmFile: 'ELF or PE file', dsmArch: 'Architecture', dsmSyn: 'Syntax', dsmBase: 'Base address (hex)', dsmFrom: 'Disassemble from', dsmRaw: 'Start of file / pasted bytes', dsmEntry: 'Entry point', dsmGo: 'Disassemble', dsmNeed: 'Paste hex bytes or open a file first.', dsmBadHex: 'Hex problem: ', dsmNone: 'Nothing decoded. Check the architecture and the start offset.', dsmErr: 'Could not load the engine: ', dsmLoading: 'Loading the engine...', dsmCount: ' instructions (stops at 5000; file input reads 4096 bytes at most).', dsmNoArch: 'This machine type is not supported by the disassembler. Headers are shown only.',
       vb: 'Vector search benchmark', vbDesc: 'Enter your embedding size and how many vectors you will store. A real benchmark runs here in a Web Worker: an exact flat scan against a small HNSW index, both in plain JavaScript. It reports query latency, an estimated memory use, where HNSW starts to win, and whether to use a flat scan (sqlite-vec, or pgvector without an index) or an ANN index (pgvector HNSW).', vbWarn: 'These numbers describe this browser and this device, not a server. Use them to compare the two methods and to see the shape of the curves, not as latency promises for production.', vbD1: 'Dimensions', vbN: 'Vector count (target)', vbBud: 'Latency budget per query (ms, on your server)', vbTime: 'Max benchmark time (seconds)', vbGo: 'Run benchmark', vbStop: 'Stop', vbAt: 'At ', vbVec: ' vectors, ', vbDim: 'dimensions', vbFlat: 'flat scan', vbExtra: 'extrapolated', vbMem: 'Memory: ', vbMemV: 'vectors', vbMemG: 'HNSW graph', vbMemNote: 'computed for float32 and M=16, not measured', vbCross: 'Crossover (HNSW faster than flat): about ', vbVecs: 'vectors', vbMeasured: 'measured', vbNoCross: 'not reached in the tested range', vbRecall: 'HNSW recall@10: ', vbRecallAt: 'at n=', vbRecallNote: ' (ef=100, M=16, random data, which is harder for HNSW than real embeddings)', vbPickFlat: 'A flat (exact) scan is estimated to fit your %b ms budget at this size. sqlite-vec (brute force only, it has no ANN index yet) or pgvector without an index is enough, with exact results.', vbPickAnn: 'A flat scan is estimated to be over your %b ms budget at this size. Use an ANN index: pgvector with HNSW. sqlite-vec has no ANN index yet, so it would stay a full scan.', vbBuild: 'HNSW build', vbHonest: 'Method: synthetic random unit vectors, cosine similarity, 30 queries per size (median), top-10. Sizes double until the time limit; larger sizes are extrapolated (flat: linear in n, HNSW: logarithmic). A server with SIMD, parallel scans or quantisation will be faster; the shape of the comparison is what carries over. sqlite-vec is brute-force only and pgvector is exact by default with optional HNSW and IVFFlat indexes, per their own documentation.', vbBad: 'Check the inputs: dimensions 2 to 4096, count at least 1000, positive budget, time at least 5 seconds.', vbNoWorker: 'This browser has no Web Worker support.', vbRunning: 'Running...', vbFew: 'Too little time for two sizes. Raise the time limit or lower the dimensions.', vbCutMsg: 'Done. Stopped doubling at the time limit; the rest is extrapolated.', vbDone: 'Done.', vbStopped: 'Stopped.', vbErr: 'Benchmark error: ',
+      rd: 'Safe to paste into AI?', rdD: 'Paste text with logs, configs or code. Secrets are replaced with stable placeholders such as [KEY_1] or [HOST_2]. Paste the AI reply into the second box and the real values go back in. Everything runs in this page, offline. The same value always gets the same placeholder.', rdWarn: 'Detection is regex plus an entropy check, so it can miss things (names, plain passwords in prose, hostnames without an internal suffix) and can flag harmless strings. Read the result before you paste it anywhere.', rdIn: 'Text to clean', rdPh: 'Paste logs, config or code here', rdEnt: 'Also flag random-looking strings (entropy check)', rdDom: 'Extra internal domains, one per line (hosts under them become HOST_n)', rdGo: 'Redact', rdCopy: 'Copy', rdClear: 'Forget mapping', rdOut: 'Cleaned text', rdFound: 'Replaced ', rdCheck: 'Check the text, then copy it.', rdNone: 'Nothing sensitive found. Still read it before you paste.', rdChars: 'chars', rdSave: 'Save mapping (JSON)', rdLoad: 'Load mapping', rdLoaded: 'Mapping loaded, entries: ', rdBadMap: 'That file is not a mapping saved by this tool.', rdCleared: 'Mapping cleared.', rdMapNote: 'The mapping holds the real secrets. It lives only in this page until you save it; a saved file is plain text, so keep it private. Never paste it to an AI.', rdReplyH: 'AI reply', rdReply: 'AI reply', rdReplyPh: 'Paste the AI reply here', rdRestoreGo: 'Restore real values', rdBack: 'Restored reply', rdRestored: 'Placeholders restored: ', rdUnknown: 'Unknown placeholders left as they are: ', rdNoMap: 'There is no mapping yet, so run Redact first',
       fcm: 'Folder compare', fcmD: 'Pick two folders and see which files differ, exist on one side only, or match. Click a different file to see a text diff or the first differing bytes. Files are read on your device and never uploaded.', fcmNote: 'Chromium browsers (Chrome, Edge, Brave) use the File System Access folder picker. Other browsers fall back to a folder upload picker, which also stays on your device.', fcmPickA: 'Choose folder A', fcmPickB: 'Choose folder B', fcmIgn: 'Ignore .git, node_modules and .DS_Store', fcmGo: 'Compare', fcmFilter: 'Show', fcmAll: 'All', fcmDiff: 'Different', fcmOnlyA: 'Only in A', fcmOnlyB: 'Only in B', fcmSame: 'Identical', fcmPath: 'Path', fcmStatus: 'Status', fcmNeed: 'Choose both folders first.', fcmBusy: 'Comparing ', fcmFiles: ' files: ', fcmCap: 'Showing ', fcmFirst: 'First difference at byte ', fcmErr: 'Folder compare error: ', fcmTooMany: 'More than 20000 files in a folder. Pick a smaller one.',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
@@ -2875,6 +2975,7 @@
       cs: 'محلّل سلسلة الاتصال', csD: 'الصق سلسلة اتصال MySQL أو MariaDB أو PostgreSQL (رابط أو JDBC أو كلمات libpq أو مفتاح=قيمة;) لتفكيكها إلى حقول، أو املأ الحقول لتوليد كل الصيغ. لا يغادر شيء جهازك.', csIn: 'سلسلة الاتصال', csParse: 'حلّل', csEngine: 'قاعدة البيانات', csHost: 'المضيف (افصل بفواصل إن تعدد)', csPort: 'المنفذ (واحد لكل مضيف، بفواصل)', csUser: 'المستخدم', csPass: 'كلمة المرور', csDb: 'اسم قاعدة البيانات', csParams: 'خيارات، مفتاح=قيمة في كل سطر', csMask: 'أخفِ كلمة المرور في الناتج', csErr: 'تعذّرت قراءة السلسلة: ', csFmt: 'الصيغة المكتشفة: ',
       dsm: 'مفكّك الشيفرة وعارض ترويسة ELF/PE', dsmD: 'الصق شيفرة الآلة بصيغة هيكس أو افتح ملف ELF أو PE. يعرض الترويسات ثم يفككها بمكتبة Capstone (مترجمة إلى WebAssembly وتعمل دون اتصال). للهيكس الخام اختر المعمارية الصحيحة، أما الملف فيضبطها تلقائياً.', dsmHex: 'بايتات هيكس', dsmFile: 'ملف ELF أو PE', dsmArch: 'المعمارية', dsmSyn: 'الصيغة', dsmBase: 'العنوان الأساسي (هيكس)', dsmFrom: 'فكّك من', dsmRaw: 'بداية الملف أو البايتات الملصقة', dsmEntry: 'نقطة الدخول', dsmGo: 'فكّك', dsmNeed: 'الصق بايتات هيكس أو افتح ملفاً أولاً.', dsmBadHex: 'مشكلة في الهيكس: ', dsmNone: 'لم يُفكّ شيء. تحقق من المعمارية ومن موضع البداية.', dsmErr: 'تعذّر تحميل المحرك: ', dsmLoading: 'جارٍ تحميل المحرك...', dsmCount: ' تعليمة (يتوقف عند 5000، والملف يُقرأ منه 4096 بايت كحد أقصى).', dsmNoArch: 'نوع الجهاز هذا غير مدعوم في المفكك. تُعرض الترويسات فقط.',
       vb: 'اختبار أداء البحث بالمتجهات', vbDesc: 'أدخل حجم التضمين وعدد المتجهات التي ستخزنها. يجري هنا اختبار حقيقي داخل Web Worker: مسح كامل دقيق مقابل فهرس HNSW صغير، وكلاهما بجافاسكربت صرفة. يعرض زمن الاستعلام وتقدير الذاكرة ونقطة التقاطع التي يبدأ عندها HNSW بالتفوق، وهل تناسبك المقارنة الكاملة (sqlite-vec أو pgvector بلا فهرس) أم فهرس تقريبي (pgvector مع HNSW).', vbWarn: 'هذه الأرقام تخص هذا المتصفح وهذا الجهاز، لا الخادم. استخدمها للمقارنة بين الطريقتين ولرؤية شكل المنحنيات، وليس كوعود بزمن الاستجابة في الإنتاج.', vbD1: 'الأبعاد', vbN: 'عدد المتجهات (الهدف)', vbBud: 'الحد الأقصى لزمن الاستعلام (مللي ثانية، على خادمك)', vbTime: 'أقصى مدة للاختبار (ثوانٍ)', vbGo: 'شغّل الاختبار', vbStop: 'إيقاف', vbAt: 'عند ', vbVec: ' متجه، ', vbDim: 'بُعد', vbFlat: 'المسح الكامل', vbExtra: 'تقدير بالاستقراء', vbMem: 'الذاكرة: ', vbMemV: 'متجهات', vbMemG: 'رسم HNSW', vbMemNote: 'محسوبة لـ float32 وM=16 وليست مقيسة', vbCross: 'نقطة التقاطع (HNSW أسرع من المسح الكامل): نحو ', vbVecs: 'متجه', vbMeasured: 'مقيسة', vbNoCross: 'لم تُبلغ ضمن النطاق المختبر', vbRecall: 'استرجاع HNSW@10: ', vbRecallAt: 'عند n=', vbRecallNote: ' (ef=100، M=16، بيانات عشوائية وهي أصعب على HNSW من التضمينات الحقيقية)', vbPickFlat: 'يُقدَّر أن المسح الكامل (الدقيق) يناسب حدّك البالغ %b مللي ثانية عند هذا الحجم. يكفي sqlite-vec (مسح كامل فقط، ولا يملك فهرساً تقريبياً بعد) أو pgvector بلا فهرس، بنتائج دقيقة.', vbPickAnn: 'يُقدَّر أن المسح الكامل يتجاوز حدّك البالغ %b مللي ثانية عند هذا الحجم. استخدم فهرساً تقريبياً: pgvector مع HNSW. لا يملك sqlite-vec فهرساً تقريبياً بعد، فيبقى مسحاً كاملاً.', vbBuild: 'بناء HNSW', vbHonest: 'الطريقة: متجهات وحدة عشوائية اصطناعية، تشابه جيب التمام، 30 استعلاماً لكل حجم (الوسيط)، أفضل 10. تتضاعف الأحجام حتى حد الوقت، وما فوق ذلك يُستقرأ (المسح الكامل خطي في n، وHNSW لوغاريتمي). الخادم الذي يستخدم SIMD أو مسحاً متوازياً أو ضغطاً سيكون أسرع، والذي ينتقل هو شكل المقارنة. وفق توثيقهما: sqlite-vec مسح كامل فقط، وpgvector دقيق افتراضياً مع فهرسي HNSW وIVFFlat اختيارياً.', vbBad: 'تحقق من المدخلات: الأبعاد من 2 إلى 4096، العدد 1000 على الأقل، حد زمن موجب، ومدة 5 ثوانٍ على الأقل.', vbNoWorker: 'هذا المتصفح لا يدعم Web Worker.', vbRunning: 'جارٍ التشغيل...', vbFew: 'الوقت لا يكفي لحجمين. ارفع حد الوقت أو قلّل الأبعاد.', vbCutMsg: 'انتهى. توقفت المضاعفة عند حد الوقت والباقي مستقرأ.', vbDone: 'انتهى.', vbStopped: 'أُوقف.', vbErr: 'خطأ في الاختبار: ',
+      rd: 'هل هو آمن للصق في الذكاء الاصطناعي؟', rdD: 'الصق نصاً فيه سجلات أو إعدادات أو شيفرة. تُستبدل الأسرار بعناصر نائبة ثابتة مثل [KEY_1] أو [HOST_2]. الصق رد الذكاء الاصطناعي في الصندوق الثاني لتعود القيم الحقيقية. كل شيء يعمل داخل هذه الصفحة دون اتصال، والقيمة نفسها تأخذ دائماً العنصر النائب نفسه.', rdWarn: 'الكشف يعتمد على أنماط نصية وفحص عشوائية، فقد يفوته أشياء (أسماء، كلمات مرور عادية داخل جمل، أسماء مضيفين بلا لاحقة داخلية) وقد ينبّه على نصوص بريئة. اقرأ الناتج قبل لصقه في أي مكان.', rdIn: 'النص المراد تنظيفه', rdPh: 'الصق السجلات أو الإعدادات أو الشيفرة هنا', rdEnt: 'نبّه أيضاً على النصوص التي تبدو عشوائية (فحص العشوائية)', rdDom: 'نطاقات داخلية إضافية، واحد في كل سطر (المضيفون تحتها يصبحون HOST_n)', rdGo: 'أخفِ', rdCopy: 'انسخ', rdClear: 'انسَ الجدول', rdOut: 'النص بعد التنظيف', rdFound: 'تم استبدال ', rdCheck: 'راجع النص ثم انسخه.', rdNone: 'لم يُعثر على شيء حساس. اقرأه قبل اللصق مع ذلك.', rdChars: 'حرفاً', rdSave: 'احفظ الجدول (JSON)', rdLoad: 'حمّل جدولاً', rdLoaded: 'تم تحميل الجدول، عدد المدخلات: ', rdBadMap: 'هذا الملف ليس جدولاً محفوظاً من هذه الأداة.', rdCleared: 'تم مسح الجدول.', rdMapNote: 'الجدول يحمل الأسرار الحقيقية. يبقى في هذه الصفحة فقط حتى تحفظه، والملف المحفوظ نص عادي فأبقِه خاصاً. لا تلصقه أبداً في ذكاء اصطناعي.', rdReplyH: 'رد الذكاء الاصطناعي', rdReply: 'رد الذكاء الاصطناعي', rdReplyPh: 'الصق رد الذكاء الاصطناعي هنا', rdRestoreGo: 'أعد القيم الحقيقية', rdBack: 'الرد بعد الاستعادة', rdRestored: 'العناصر النائبة المستعادة: ', rdUnknown: 'عناصر نائبة غير معروفة تُركت كما هي: ', rdNoMap: 'لا يوجد جدول بعد، شغّل «أخفِ» أولاً',
       fcm: 'مقارنة المجلدات', fcmD: 'اختر مجلدين لترى أي الملفات تختلف أو تنفرد بها جهة أو تتطابق. اضغط على ملف مختلف لترى فرق النص أو أول بايتات مختلفة. تُقرأ الملفات على جهازك ولا تُرفع.', fcmNote: 'متصفحات كروميوم (كروم وإيدج وبريف) تستخدم منتقي المجلدات عبر File System Access. المتصفحات الأخرى تستخدم منتقي رفع المجلد، وهو أيضاً يبقى على جهازك.', fcmPickA: 'اختر المجلد A', fcmPickB: 'اختر المجلد B', fcmIgn: 'تجاهل .git وnode_modules و.DS_Store', fcmGo: 'قارن', fcmFilter: 'عرض', fcmAll: 'الكل', fcmDiff: 'مختلف', fcmOnlyA: 'في A فقط', fcmOnlyB: 'في B فقط', fcmSame: 'متطابق', fcmPath: 'المسار', fcmStatus: 'الحالة', fcmNeed: 'اختر المجلدين أولاً.', fcmBusy: 'جارٍ المقارنة ', fcmFiles: ' ملفاً: ', fcmCap: 'المعروض ', fcmFirst: 'أول اختلاف عند البايت ', fcmErr: 'خطأ في مقارنة المجلدات: ', fcmTooMany: 'أكثر من 20000 ملف في مجلد. اختر مجلداً أصغر.',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
@@ -3918,6 +4019,46 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [vbGoBtn, vbStopBtn]));
     wrap.appendChild(vbStat); wrap.appendChild(vbRes);
 
+    var rdIn = el('textarea', { rows: '8', dir: 'auto', spellcheck: 'false', placeholder: S.rdPh, 'aria-label': S.rdIn });
+    var rdEnt = el('input', { type: 'checkbox', checked: 'checked' }), rdDom = el('textarea', { rows: '2', dir: 'ltr', spellcheck: 'false', placeholder: 'mycompany.com', 'aria-label': S.rdDom });
+    var rdOut = el('textarea', { rows: '8', dir: 'auto', readonly: 'readonly', 'aria-label': S.rdOut }), rdStat = el('p', { class: 'muted' }), rdMapView = el('pre', { class: 'dtout', dir: 'ltr', style: 'display:none' });
+    var rdReply = el('textarea', { rows: '6', dir: 'auto', spellcheck: 'false', placeholder: S.rdReplyPh, 'aria-label': S.rdReply }), rdBack = el('textarea', { rows: '6', dir: 'auto', readonly: 'readonly', 'aria-label': S.rdBack });
+    var rdBackStat = el('p', { class: 'muted' }), rdMap = {}, rdFile = el('input', { type: 'file', accept: '.json,application/json', 'aria-label': S.rdLoad });
+    function rdShowMap() {
+      var ks = Object.keys(rdMap); rdMapView.style.display = ks.length ? '' : 'none';
+      rdMapView.textContent = ks.map(function (k) { var v = rdMap[k]; return k.padEnd(12) + ' ' + v.length + ' ' + S.rdChars + ', ' + v.slice(0, 2) + '***' + (v.length > 6 ? v.slice(-1) : ''); }).join('\n');
+    }
+    function rdRun() {
+      var r = rdRedact(rdIn.value, { map: rdMap, entropy: rdEnt.checked, domains: rdDom.value.split('\n') });
+      rdMap = r.map; rdOut.value = r.out; rdShowMap();
+      var kinds = {}; Object.keys(r.counts).forEach(function (k) { var t = k.replace(/^\[|_\d+\]$/g, ''); kinds[t] = (kinds[t] || 0) + r.counts[k]; });
+      rdStat.textContent = r.matches ? S.rdFound + r.matches + ' (' + Object.keys(kinds).map(function (t) { return t + ' ' + kinds[t]; }).join(', ') + '). ' + S.rdCheck : S.rdNone;
+    }
+    function rdRestoreRun() {
+      var r = rdRestore(rdReply.value, rdMap); rdBack.value = r.out;
+      rdBackStat.textContent = S.rdRestored + Object.keys(r.used).length + (r.unknown.length ? '. ' + S.rdUnknown + r.unknown.join(' ') : '') + (Object.keys(rdMap).length === 0 ? '. ' + S.rdNoMap : '');
+    }
+    function rdCopy(ta) { ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); } }
+    rdFile.addEventListener('change', function () {
+      var f = rdFile.files[0]; if (!f) return;
+      f.text().then(function (t) { try { var j = JSON.parse(t); if (!j || typeof j !== 'object' || Array.isArray(j)) throw 0; Object.keys(j).forEach(function (k) { if (/^\[[A-Z]+_\d+\]$/.test(k) && typeof j[k] === 'string') rdMap[k] = j[k]; }); rdShowMap(); rdStat.textContent = S.rdLoaded + Object.keys(rdMap).length; } catch (e) { rdStat.textContent = S.rdBadMap; } });
+    });
+    wrap.appendChild(el('h2', { text: S.rd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.rdD }));
+    wrap.appendChild(el('p', { class: 'err', text: S.rdWarn }));
+    wrap.appendChild(rdIn);
+    wrap.appendChild(el('label', { class: 'muted' }, [rdEnt, document.createTextNode(' ' + S.rdEnt)]));
+    wrap.appendChild(el('label', { class: 'muted', text: S.rdDom }, [rdDom]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.rdGo, onclick: rdRun }), el('button', { type: 'button', text: S.rdCopy, onclick: function () { rdCopy(rdOut); } }),
+      el('button', { type: 'button', text: S.rdClear, onclick: function () { rdMap = {}; rdOut.value = ''; rdShowMap(); rdStat.textContent = S.rdCleared; } })]));
+    wrap.appendChild(rdStat); wrap.appendChild(rdOut); wrap.appendChild(rdMapView);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.rdSave, onclick: function () {
+      var a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(rdMap, null, 2)], { type: 'application/json' })), download: 'redaction-map.json' }); a.click(); } }), el('label', { class: 'muted', text: S.rdLoad + ' ' }, [rdFile])]));
+    wrap.appendChild(el('p', { class: 'muted', text: S.rdMapNote }));
+    wrap.appendChild(el('h3', { text: S.rdReplyH })); wrap.appendChild(rdReply);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.rdRestoreGo, onclick: rdRestoreRun }), el('button', { type: 'button', text: S.rdCopy, onclick: function () { rdCopy(rdBack); } })]));
+    wrap.appendChild(rdBackStat); wrap.appendChild(rdBack);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -3981,5 +4122,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

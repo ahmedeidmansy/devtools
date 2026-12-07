@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 44, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 45, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 44);
+assert.strictEqual(D.TOOLS_META.length, 45);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 44);
+assert.strictEqual(D.TOOLS_META.length, 45);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -784,4 +784,25 @@ console.log('devtools ddl and connection string tests passed');
   var svg = D.vbChartSvg(pts, model, 100000); assert.ok(svg.indexOf('<svg') === 0 && svg.indexOf('stroke-dasharray') > 0 && svg.indexOf('NaN') < 0);
   assert.strictEqual(D.vbFmtMs(0.25), '250 \u00b5s'); assert.strictEqual(D.vbFmtBytes(3072000000), '2.86 GB');
   console.log('vector benchmark ok');
+})();
+
+/* Safe-to-paste redactor */
+(function () {
+  var txt = 'Deploy failed on db-prod.corp.internal (10.12.4.9). Contact ann.lee@example.com\nexport AWS_KEY=AKIAIOSFODNN7EXAMPLE\npassword = hunter2hunter2\nurl: postgres://admin:S3cr3tP4ss@db1.local:5432/app\nAuthorization: Bearer abcdef1234567890abcdef1234567890\ntoken ghp_abcdefghijklmnopqrstuvwxyz0123456789\nrandom xJ8kQ2mZp0Lr7TnV4wYb9Hc3 and commit 3f786850e387550fdab836ed7e6dc881de23001b\nuuid 123e4567-e89b-12d3-a456-426614174000 getUserByIdAndNameFunction\nsame host again db-prod.corp.internal\n-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WeodgIl\n-----END RSA PRIVATE KEY-----';
+  var r = D.rdRedact(txt);
+  ['db-prod.corp.internal', '10.12.4.9', 'ann.lee@example.com', 'AKIAIOSFODNN7EXAMPLE', 'hunter2hunter2', 'S3cr3tP4ss', 'abcdef1234567890abcdef1234567890', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'xJ8kQ2mZp0Lr7TnV4wYb9Hc3', 'MIIBOgIBAAJBAKj34'].forEach(function (s) { assert.ok(r.out.indexOf(s) < 0, 'leaked: ' + s); });
+  ['3f786850e387550fdab836ed7e6dc881de23001b', '123e4567-e89b-12d3-a456-426614174000', 'getUserByIdAndNameFunction', 'postgres://admin:', ':5432/app', 'AWS_KEY='].forEach(function (s) { assert.ok(r.out.indexOf(s) >= 0, 'over-redacted: ' + s); });
+  assert.strictEqual((r.out.match(/\[HOST_1\]/g) || []).length, 2, 'same value, same placeholder');
+  assert.ok(/\[PEM_1\]/.test(r.out) && /\[KEY_1\]/.test(r.out) && /\[IP_1\]/.test(r.out) && /\[EMAIL_1\]/.test(r.out) && /\[TOKEN_1\]/.test(r.out) && /\[PASS_2\]/.test(r.out));
+  assert.strictEqual(D.rdRestore(r.out, r.map).out, txt, 'round trip');
+  var rs = D.rdRestore('Try KEY_1 on `[HOST_1]`, ignore [KEY_9]', r.map);
+  assert.strictEqual(rs.out, 'Try AKIAIOSFODNN7EXAMPLE on `db-prod.corp.internal`, ignore [KEY_9]'); assert.deepStrictEqual(rs.unknown, ['[KEY_9]']);
+  var r2 = D.rdRedact('again 10.12.4.9 and 10.99.0.1', { map: r.map }); assert.ok(r2.out === 'again [IP_1] and [IP_2]', r2.out);
+  var r3 = D.rdRedact('keep [KEY_1] and key sk-abcdefghijklmnopqrstuvwx'); assert.ok(r3.out === 'keep [KEY_1] and key [KEY_2]', r3.out);
+  var r4 = D.rdRedact('ssh build.acme-x.com and api.acme-x.com', { domains: ['acme-x.com'] }); assert.ok(r4.out === 'ssh [HOST_1] and [HOST_2]', r4.out);
+  assert.strictEqual(D.rdRedact('Nothing here, just 127.0.0.1 and version 1.2.3').matches, 0);
+  assert.strictEqual(D.rdRedact('replace $& and $1', {}).out, 'replace $& and $1');
+  var r5 = D.rdRedact('pw: x', { map: { '[EMAIL_1]': 'a$&b@x.io' } }); assert.strictEqual(D.rdRestore('[EMAIL_1]', { '[EMAIL_1]': 'a$&b@x.io' }).out, 'a$&b@x.io', 'restore treats $ literally');
+  assert.ok(D.rdEntropy('aaaa') === 0 && D.rdEntropy('abcd') === 2);
+  console.log('redactor ok');
 })();
