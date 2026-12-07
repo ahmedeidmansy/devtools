@@ -84,6 +84,7 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 .dtmenulist{position:absolute;z-index:20;inset-inline-start:0;top:100%;margin-top:4px;max-height:60vh;overflow-y:auto;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.18);min-width:240px}
 .dtmenulist a{white-space:normal}
 .dtmenu summary{list-style:none}.dtmenu summary::-webkit-details-marker{display:none}
+@media (max-width:600px){.dtnav{position:relative}.dtmenu{position:static}.dtmenulist{inset-inline-start:0;inset-inline-end:0;max-width:none;min-width:0}}
 .dtflash{outline:3px solid var(--pri);outline-offset:6px;border-radius:6px}
 .dtsec{scroll-margin-top:12px}
 /* Scripts beyond Latin and Arabic: system fonts only (no web fonts, so the site stays small and works offline) */
