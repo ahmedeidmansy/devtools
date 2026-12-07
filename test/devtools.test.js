@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 37, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 38, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 37);
+assert.strictEqual(D.TOOLS_META.length, 38);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 37);
+assert.strictEqual(D.TOOLS_META.length, 38);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -520,3 +520,29 @@ console.log('devtools diff v2 tests passed');
   assert.ok(D.dbmlSvg(D.dbmlParse(many).model).length > 1000);
 })();
 console.log('devtools dbml tests passed');
+
+/* JSON graph viewer */
+(function () {
+  var v = { user: { id: 7, name: 'Sam', tags: ['a', 'b'], addr: { city: 'Leeds' } }, orders: [{ id: 1, paid: true }, { id: 2, note: null }], 'odd key': 1 };
+  var g = D.jsonGraphBuild(v);
+  assert.strictEqual(g.count, 7);
+  assert.deepStrictEqual(g.nodes.map(function (n) { return D.jgPath(n.path); }), ['$', '$.user', '$.user.tags', '$.user.addr', '$.orders', '$.orders[0]', '$.orders[1]']);
+  assert.strictEqual(D.jgPath(['a', 0, 'b c', 'x"y']), '$.a[0]["b c"]["x\\"y"]');
+  assert.strictEqual(g.nodes[0].rows.length, 3);
+  assert.strictEqual(g.nodes[0].rows[2].text, '1');
+  var L = D.jsonGraphLayout(g, {});
+  assert.strictEqual(L.nodes.length, 7); assert.strictEqual(L.edges.length, 6);
+  assert.strictEqual(D.jsonGraphLayout(g, { 0: true }).nodes.length, 1, 'folding the root hides everything below');
+  assert.strictEqual(D.jsonGraphLayout(g, { 4: true }).nodes.length, 5, 'folding orders hides its 2 children');
+  L.nodes.forEach(function (a) { L.nodes.forEach(function (b) { if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'no overlapping boxes'); }); });
+  var svg = D.jsonGraphSvg(g, {}, 'leeds');
+  assert.ok(svg.indexOf('<svg') === 0 && svg.indexOf('data-path="$.user.addr.city"') > 0);
+  assert.strictEqual((svg.match(/stroke="#e11d48"/g) || []).length, 1, 'search marks only the matching box');
+  assert.ok(D.jsonGraphSvg(D.jsonGraphBuild('x'), {}, '').indexOf('&quot;x&quot;') > 0);
+  assert.strictEqual(D.jsonGraphBuild([]).count, 1);
+  var big = []; for (var i = 0; i < 5000; i++) big.push({ id: i, tags: [i, 'x'], o: { k: i } });
+  var gb = D.jsonGraphBuild(big);
+  assert.strictEqual(gb.count, 1 + 5000 * 3);
+  var t0 = Date.now(); var lb = D.jsonGraphLayout(gb, {}); assert.strictEqual(lb.nodes.length, gb.count); assert.ok(Date.now() - t0 < 5000, 'large layout is fast');
+})();
+console.log('devtools json graph tests passed');

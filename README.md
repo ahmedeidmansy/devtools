@@ -47,6 +47,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - Mock data generator: seeded, schema lines to JSON, CSV or SQL INSERTs, up to 100000 rows
 - SQLite viewer: open a .sqlite/.db file locally, browse tables, run SQL, export CSV or the database; engine loads on first use, then works offline
 - DBML to ER diagram: own parser (Table, Ref, Enum, settings, aliases, schemas), SVG download, PostgreSQL CREATE export
+- JSON graph viewer: linked boxes per object/array, fold and unfold, search highlight, click a row for its path, SVG download; handles thousands of nodes
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

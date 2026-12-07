@@ -1585,6 +1585,83 @@
     return out.join('\n').replace(/\n+$/, '') + '\n';
   }
 
+  /* ---- JSON graph viewer: containers become boxes, nested containers become linked boxes ---- */
+  function jgPath(parts) {
+    return '$' + parts.map(function (p) { return typeof p === 'number' ? '[' + p + ']' : (/^[A-Za-z_$][\w$]*$/.test(p) ? '.' + p : '["' + String(p).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'); }).join('');
+  }
+  function jsonGraphBuild(value) {
+    var nodes = [];
+    function short(v) { var s = typeof v === 'string' ? JSON.stringify(v) : String(v); return s.length > 40 ? s.slice(0, 37) + '...' : s; }
+    function add(v, path, depth) {
+      var node = { id: nodes.length, path: path, depth: depth, kind: Array.isArray(v) ? 'array' : 'object', rows: [], kids: [] };
+      nodes.push(node);
+      var keys = node.kind === 'array' ? v.map(function (_, i) { return i; }) : Object.keys(v);
+      keys.forEach(function (k) {
+        var x = v[k], isC = x !== null && typeof x === 'object';
+        var row = { k: String(k), path: path.concat([k]), type: x === null ? 'null' : Array.isArray(x) ? 'array' : typeof x, text: isC ? (Array.isArray(x) ? '[' + x.length + ']' : '{' + Object.keys(x).length + '}') : short(x), child: null };
+        node.rows.push(row);
+        if (isC) { var c = add(x, row.path, depth + 1); row.child = c.id; node.kids.push(c.id); }
+      });
+      return node;
+    }
+    if (value !== null && typeof value === 'object') add(value, [], 0);
+    else { var n = { id: 0, path: [], depth: 0, kind: 'value', rows: [{ k: '', path: [], type: value === null ? 'null' : typeof value, text: short(value), child: null }], kids: [] }; nodes.push(n); }
+    return { nodes: nodes, count: nodes.length };
+  }
+  function jsonGraphLayout(g, collapsed) {
+    var HEAD = 24, RH = 20, GX = 70, GY = 14, CW = 7;
+    g.nodes.forEach(function (n) {
+      var longest = 4; n.rows.forEach(function (r) { longest = Math.max(longest, (n.kind === 'array' ? r.k.length + 2 : r.k.length + 2) + r.text.length + 2); });
+      n.w = Math.max(110, Math.ceil(longest * CW + 24)); n.h = HEAD + RH * n.rows.length;
+    });
+    var vis = [], edges = [];
+    function sub(n) {
+      var kids = collapsed && collapsed[n.id] ? [] : n.kids.map(function (id) { return g.nodes[id]; });
+      var total = 0; kids.forEach(function (k) { total += sub(k) + GY; });
+      n.sh = Math.max(n.h, total ? total - GY : 0); n.vk = kids; return n.sh;
+    }
+    sub(g.nodes[0]);
+    var colW = [];
+    (function widths(n, d) { colW[d] = Math.max(colW[d] || 0, n.w); n.vk.forEach(function (k) { widths(k, d + 1); }); })(g.nodes[0], 0);
+    var colX = [20]; for (var i = 1; i < colW.length; i++) colX[i] = colX[i - 1] + colW[i - 1] + GX;
+    var maxY = 0;
+    (function place(n, d, top) {
+      n.x = colX[d]; n.y = top + (n.sh - n.h) / 2; vis.push(n); maxY = Math.max(maxY, n.y + n.h);
+      var cur = top + (n.sh - (n.vk.reduce(function (s, k) { return s + k.sh + GY; }, 0) - GY)) / 2;
+      if (!n.vk.length) return;
+      n.vk.forEach(function (k) {
+        place(k, d + 1, cur);
+        var ri = n.rows.findIndex(function (r) { return r.child === k.id; });
+        edges.push({ x1: n.x + n.w, y1: n.y + HEAD + RH * ri + RH / 2, x2: k.x, y2: k.y + HEAD / 2 });
+        cur += k.sh + GY;
+      });
+    })(g.nodes[0], 0, 20);
+    return { nodes: vis, edges: edges, width: colX[colX.length - 1] + colW[colW.length - 1] + 20, height: maxY + 20, HEAD: HEAD, RH: RH };
+  }
+  function jsonGraphSvg(g, collapsed, query) {
+    var L = jsonGraphLayout(g, collapsed), out = [], q = query ? String(query).toLowerCase() : '';
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    var colors = { string: '#0a7d2c', number: '#b45309', boolean: '#7c3aed', null: '#6b7280', object: '#0b5c7a', array: '#0b5c7a' };
+    out.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.ceil(L.width) + '" height="' + Math.ceil(L.height) + '" viewBox="0 0 ' + Math.ceil(L.width) + ' ' + Math.ceil(L.height) + '" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="12"><rect width="100%" height="100%" fill="#fff"/>');
+    L.edges.forEach(function (e) { var dx = Math.max(24, (e.x2 - e.x1) / 2); out.push('<path d="M' + e.x1 + ',' + e.y1 + ' C' + (e.x1 + dx) + ',' + e.y1 + ' ' + (e.x2 - dx) + ',' + e.y2 + ' ' + e.x2 + ',' + e.y2 + '" fill="none" stroke="#9aa5b5" stroke-width="1.5"/>'); });
+    L.nodes.forEach(function (n) {
+      var hit = q && n.rows.some(function (r) { return (r.k + ' ' + r.text).toLowerCase().indexOf(q) >= 0; });
+      var isCol = collapsed && collapsed[n.id];
+      out.push('<g data-node="' + n.id + '"><rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="6" fill="#fff" stroke="' + (hit ? '#e11d48' : '#9aa5b5') + '" stroke-width="' + (hit ? 3 : 1) + '"/>');
+      out.push('<g data-toggle="' + n.id + '" style="cursor:pointer"><path d="M' + n.x + ',' + (n.y + L.HEAD) + ' v-' + (L.HEAD - 6) + ' a6,6 0 0 1 6,-6 h' + (n.w - 12) + ' a6,6 0 0 1 6,6 v' + (L.HEAD - 6) + ' z" fill="#0b5c7a"/>');
+      var label = (n.path.length ? String(n.path[n.path.length - 1]) : 'root') + '  ' + (n.kind === 'array' ? '[' + n.rows.length + ']' : n.kind === 'object' ? '{' + n.rows.length + '}' : '');
+      out.push('<text x="' + (n.x + 10) + '" y="' + (n.y + 16) + '" fill="#fff" font-weight="bold">' + (n.kids.length ? (isCol ? '\u25B6 ' : '\u25BC ') : '') + esc(label) + '</text></g>');
+      n.rows.forEach(function (r, i) {
+        var y = n.y + L.HEAD + L.RH * i;
+        out.push('<g data-path="' + esc(jgPath(r.path)) + '"' + (i % 2 ? '' : '') + '><rect x="' + (n.x + 1) + '" y="' + y + '" width="' + (n.w - 2) + '" height="' + L.RH + '" fill="' + (i % 2 ? '#f3f6fa' : '#fff') + '"/>');
+        out.push('<text x="' + (n.x + 10) + '" y="' + (y + 14) + '" fill="#111827">' + (n.kind === 'array' ? '' : esc(r.k) + ': ') + '<tspan fill="' + (colors[r.type] || '#111827') + '">' + esc(r.text) + '</tspan></text></g>');
+      });
+      out.push('</g>');
+    });
+    out.push('</svg>');
+    return out.join('\n');
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -1623,7 +1700,8 @@
     { search: 'qr code generator svg barcode رمز كيو آر باركود توليد' },
     { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' },
     { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' },
-    { search: 'dbml er diagram database schema entity relationship dbdiagram مخطط علاقات قاعدة بيانات جداول' }
+    { search: 'dbml er diagram database schema entity relationship dbdiagram مخطط علاقات قاعدة بيانات جداول' },
+    { search: 'json graph viewer tree visualize crack diagram nodes مخطط جيسون رسم شجرة عرض' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -1694,6 +1772,7 @@
       qr: 'QR code generator', qrD: 'Made in your browser. Download as SVG. Nothing is sent anywhere.', qrPh: 'text or link to encode', qrBtn: 'Make QR code', qrErr: 'Could not make QR code: ', qrDl: 'Download SVG', qrInfo: 'Version {v}, {n}x{n} modules, mask {m}',
       sq3: 'SQLite viewer', sq3D: 'Open a .sqlite or .db file, browse tables and run SQL. The file never leaves your device. The engine (sql.js, MIT) loads on first use, then works offline.', sq3File: 'Open database file', sq3New: 'New empty database', sq3Run: 'Run', sq3Csv: 'Download CSV', sq3Db: 'Download database', sq3Loading: 'Loading engine...', sq3Err: 'Error: ', sq3Tables: 'Tables: ', sq3None: '(none)', sq3Rows: ' rows', sq3Cut: ' (showing first 1000)', sq3Done: 'Done. Changes: ',
       db: 'DBML to ER diagram', dbD: 'Write your schema in DBML: Table, Ref, Enum. Get an ER diagram you can download as SVG, plus PostgreSQL CREATE statements. Runs on your device.', dbBtn: 'Draw diagram', dbSqlBtn: 'Make SQL', dbDl: 'Download SVG', dbErr: 'DBML error: ',
+      jg: 'JSON graph viewer', jgD: 'Draws JSON as linked boxes. Click a box title to fold or unfold it, click a row to see its path. Runs on your device.', jgBtn: 'Draw graph', jgFold: 'Fold all', jgUnfold: 'Unfold all', jgDl: 'Download SVG', jgSearch: 'Find key or value', jgErr: 'Invalid JSON: ', jgPathLbl: 'Path: ',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
@@ -1741,6 +1820,7 @@
       qr: 'مولّد رمز QR', qrD: 'يُنشأ داخل متصفحك. نزّله بصيغة SVG. لا يُرسل شيء لأي جهة.', qrPh: 'النص أو الرابط المراد ترميزه', qrBtn: 'أنشئ الرمز', qrErr: 'تعذّر إنشاء الرمز: ', qrDl: 'تنزيل SVG', qrInfo: 'الإصدار {v}، {n}×{n} وحدة، القناع {m}',
       sq3: 'عارض SQLite', sq3D: 'افتح ملف .sqlite أو .db، تصفّح الجداول ونفّذ استعلامات SQL. الملف لا يغادر جهازك. المحرّك (sql.js بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال.', sq3File: 'افتح ملف قاعدة بيانات', sq3New: 'قاعدة بيانات فارغة جديدة', sq3Run: 'نفّذ', sq3Csv: 'تنزيل CSV', sq3Db: 'تنزيل القاعدة', sq3Loading: 'جارٍ تحميل المحرّك...', sq3Err: 'خطأ: ', sq3Tables: 'الجداول: ', sq3None: '(لا شيء)', sq3Rows: ' صف', sq3Cut: ' (يعرض أول 1000)', sq3Done: 'تم. عدد التغييرات: ',
       db: 'DBML إلى مخطط علاقات', dbD: 'اكتب مخطط قاعدة بياناتك بلغة DBML: Table وRef وEnum. تحصل على مخطط علاقات تنزّله بصيغة SVG، مع أوامر CREATE لـ PostgreSQL. يعمل على جهازك.', dbBtn: 'ارسم المخطط', dbSqlBtn: 'ولّد SQL', dbDl: 'تنزيل SVG', dbErr: 'خطأ في DBML: ',
+      jg: 'عارض JSON كرسم', jgD: 'يرسم JSON كصناديق مترابطة. اضغط عنوان الصندوق لطيّه أو فتحه، واضغط أي صف لرؤية مساره. يعمل على جهازك.', jgBtn: 'ارسم', jgFold: 'اطوِ الكل', jgUnfold: 'افتح الكل', jgDl: 'تنزيل SVG', jgSearch: 'ابحث عن مفتاح أو قيمة', jgErr: 'JSON غير صالح: ', jgPathLbl: 'المسار: ',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
@@ -2393,6 +2473,45 @@
     wrap.appendChild(dbView);
     wrap.appendChild(dbSqlOut);
 
+    var jgIn = el('textarea', { class: 'dt', 'aria-label': S.jg, dir: 'ltr', style: 'min-height:140px' });
+    jgIn.value = '{"user":{"id":7,"name":"Sam","tags":["a","b"],"address":{"city":"Leeds","geo":{"lat":53.8,"lng":-1.5}}},"orders":[{"id":1,"total":9.5,"paid":true},{"id":2,"total":20,"paid":false,"note":null}]}';
+    var jgSearch = el('input', { class: 'dt', type: 'search', placeholder: S.jgSearch, 'aria-label': S.jgSearch, dir: 'ltr', style: 'max-width:14em' });
+    var jgView = el('div', { dir: 'ltr', style: 'overflow:auto;max-height:42em;border:1px solid #8884;border-radius:6px;display:none;background:#fff' });
+    var jgStatus = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var jgDl = el('button', { type: 'button', text: S.jgDl, style: 'display:none' });
+    var jgG = null, jgCol = {}, jgText = '';
+    function jgDraw() {
+      if (!jgG) return;
+      jgText = jsonGraphSvg(jgG, jgCol, jgSearch.value.trim()); jgView.innerHTML = jgText; jgView.style.display = ''; jgDl.style.display = '';
+    }
+    function jgParse() {
+      var v; try { v = JSON.parse(jgIn.value); } catch (e) { jgStatus.classList.add('err'); jgStatus.textContent = S.jgErr + e.message; jgView.style.display = 'none'; jgDl.style.display = 'none'; jgG = null; return false; }
+      jgStatus.classList.remove('err'); jgStatus.textContent = '';
+      jgG = jsonGraphBuild(v); jgCol = {};
+      if (jgG.count > 300) jgG.nodes.forEach(function (n) { if (n.depth >= 3 && n.kids.length) jgCol[n.id] = true; });
+      return true;
+    }
+    jgView.addEventListener('click', function (ev) {
+      var t = ev.target, tg = t.closest ? t.closest('[data-toggle]') : null;
+      if (tg) { var id = tg.getAttribute('data-toggle'); if (jgG.nodes[id].kids.length) { if (jgCol[id]) delete jgCol[id]; else jgCol[id] = true; jgDraw(); } return; }
+      var row = t.closest ? t.closest('[data-path]') : null;
+      if (row) { jgStatus.classList.remove('err'); jgStatus.textContent = S.jgPathLbl + row.getAttribute('data-path'); }
+    });
+    jgSearch.addEventListener('input', jgDraw);
+    jgDl.addEventListener('click', function () {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([jgText], { type: 'image/svg+xml' })); a.download = 'json-graph.svg'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+    wrap.appendChild(el('h2', { text: S.jg }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jgD }));
+    wrap.appendChild(jgIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.jgBtn, onclick: function () { if (jgParse()) jgDraw(); } }),
+      el('button', { type: 'button', text: S.jgFold, onclick: function () { if (!jgG) return; jgCol = {}; jgCol[0] = true; jgDraw(); } }),
+      el('button', { type: 'button', text: S.jgUnfold, onclick: function () { jgCol = {}; jgDraw(); } }), jgSearch, jgDl
+    ]));
+    wrap.appendChild(jgView);
+    wrap.appendChild(jgStatus);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -2456,5 +2575,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });
