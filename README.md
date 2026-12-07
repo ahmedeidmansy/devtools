@@ -46,6 +46,7 @@ Live search at the top filters the tools as you type, in English or Arabic.
 - QR code generator: own encoder (byte mode, versions 1-40, levels L/M/Q/H), SVG download; checked against an independent decoder for every version and level
 - Mock data generator: seeded, schema lines to JSON, CSV or SQL INSERTs, up to 100000 rows
 - SQLite viewer: open a .sqlite/.db file locally, browse tables, run SQL, export CSV or the database; engine loads on first use, then works offline
+- DBML to ER diagram: own parser (Table, Ref, Enum, settings, aliases, schemas), SVG download, PostgreSQL CREATE export
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

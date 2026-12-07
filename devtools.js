@@ -1354,6 +1354,237 @@
     return res.concat(dl, ad).join('\n');
   }
 
+  /* ---- DBML parser, SVG ER diagram and PostgreSQL export (own implementation) ---- */
+  function dbmlTokens(src) {
+    var toks = [], i = 0, n = src.length, line = 1;
+    function err(m) { throw new Error('line ' + line + ': ' + m); }
+    while (i < n) {
+      var c = src[i];
+      if (c === '\n') { line++; i++; continue; }
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === '/' && src[i + 1] === '/') { while (i < n && src[i] !== '\n') i++; continue; }
+      if (c === '/' && src[i + 1] === '*') { var e = src.indexOf('*/', i + 2); if (e < 0) err('unterminated comment'); line += (src.slice(i, e).match(/\n/g) || []).length; i = e + 2; continue; }
+      if (src.substr(i, 3) === "'''") { var e3 = src.indexOf("'''", i + 3); if (e3 < 0) err('unterminated string'); toks.push({ t: 'str', v: src.slice(i + 3, e3).replace(/^\n/, ''), line: line }); line += (src.slice(i, e3).match(/\n/g) || []).length; i = e3 + 3; continue; }
+      if (c === "'" || c === '"' || c === '`') {
+        var j = i + 1, s = '';
+        while (j < n && src[j] !== c) { if (src[j] === '\\' && j + 1 < n) { s += src[j + 1]; j += 2; continue; } if (src[j] === '\n') err('unterminated string'); s += src[j++]; }
+        if (j >= n) err('unterminated string');
+        toks.push({ t: c === '"' ? 'id' : c === '`' ? 'expr' : 'str', v: s, line: line, q: c === '"' }); i = j + 1; continue;
+      }
+      if (/[A-Za-z_\u0080-\uFFFF]/.test(c)) { var k = i; while (k < n && /[\w\u0080-\uFFFF$]/.test(src[k])) k++; toks.push({ t: 'id', v: src.slice(i, k), line: line }); i = k; continue; }
+      if (/[0-9]/.test(c) || (c === '-' && /[0-9]/.test(src[i + 1] || '') && toks.length && toks[toks.length - 1].v === ':')) { var m2 = i + 1; while (m2 < n && /[0-9.]/.test(src[m2])) m2++; toks.push({ t: 'num', v: src.slice(i, m2), line: line }); i = m2; continue; }
+      if (c === '<' && src[i + 1] === '>') { toks.push({ t: 'p', v: '<>', line: line }); i += 2; continue; }
+      if ('{}[](),:.<>-'.indexOf(c) >= 0) { toks.push({ t: 'p', v: c, line: line }); i++; continue; }
+      err('unexpected character "' + c + '"');
+    }
+    return toks;
+  }
+
+  function dbmlParse(src) {
+    try {
+      var toks = dbmlTokens(String(src)), p = 0;
+      var model = { tables: [], refs: [], enums: [] };
+      var peek = function () { return toks[p]; };
+      var fail = function (m) { var t = toks[p]; throw new Error('line ' + (t ? t.line : (toks.length ? toks[toks.length - 1].line : 1)) + ': ' + m); };
+      var isP = function (v) { return toks[p] && toks[p].t === 'p' && toks[p].v === v; };
+      var isKw = function (v) { return toks[p] && toks[p].t === 'id' && !toks[p].q && toks[p].v.toLowerCase() === v; };
+      var expectP = function (v) { if (!isP(v)) fail('expected "' + v + '"'); p++; };
+      var ident = function () { var t = toks[p]; if (!t || t.t !== 'id') fail('expected a name'); p++; return t.v; };
+      function dotted() { var parts = [ident()]; while (isP('.') && toks[p + 1] && toks[p + 1].t === 'id') { p++; parts.push(ident()); } return parts; }
+      function skipBlock() { expectP('{'); var d = 1; while (p < toks.length && d) { if (isP('{')) d++; else if (isP('}')) d--; p++; } if (d) fail('unclosed block'); }
+      function endpoint() {
+        var parts = [ident()], cols = null;
+        while (isP('.')) {
+          p++;
+          if (isP('(')) { p++; cols = []; while (!isP(')')) { cols.push(ident()); if (isP(',')) p++; else if (!isP(')')) fail('expected ")"'); } p++; break; }
+          parts.push(ident());
+        }
+        if (!cols) { if (parts.length < 2) fail('a relationship endpoint needs table.column'); cols = [parts.pop()]; }
+        return { table: parts.join('.'), cols: cols };
+      }
+      function relOp() { var t = toks[p]; if (t && t.t === 'p' && (t.v === '<' || t.v === '>' || t.v === '-' || t.v === '<>')) { p++; return t.v; } fail('expected a relationship symbol: <, >, - or <>'); }
+      function valueTok() {
+        var t = toks[p]; if (!t) fail('expected a value');
+        if (t.t === 'str' || t.t === 'num' || t.t === 'expr') { p++; return t.t === 'expr' ? '`' + t.v + '`' : t.v; }
+        if (t.t === 'id') { p++; return t.v; }
+        fail('expected a value');
+      }
+      function settings() {
+        var st = {}; expectP('[');
+        while (!isP(']')) {
+          var words = [];
+          while (toks[p] && toks[p].t === 'id' && !isP(':')) { words.push(toks[p].v.toLowerCase()); p++; if (isP(',') || isP(']') || isP(':')) break; }
+          var key = words.join(' ');
+          if (isP(':')) {
+            p++;
+            if (key === 'ref') { var op = relOp(), ep = endpoint(); st.ref = { op: op, to: ep }; }
+            else if (key === 'default' && isP('-')) { p++; st[key] = '-' + valueTok(); }
+            else st[key] = valueTok();
+          } else if (key) st[key] = true; else fail('unexpected token in settings');
+          if (isP(',')) p++; else if (!isP(']')) fail('expected "," or "]"');
+        }
+        p++; return st;
+      }
+      function parseTable() {
+        var parts = dotted(), name = parts.join('.'), alias = null;
+        if (isKw('as')) { p++; alias = ident(); }
+        var tset = isP('[') ? settings() : {};
+        expectP('{');
+        var tb = { name: name, alias: alias, cols: [], note: tset.note || null, color: tset.headercolor || null };
+        while (!isP('}')) {
+          if (p >= toks.length) fail('unclosed table "' + name + '"');
+          if (isKw('indexes') && toks[p + 1] && toks[p + 1].v === '{') { p++; skipBlock(); continue; }
+          if (isKw('note') && toks[p + 1] && toks[p + 1].v === ':') { p += 2; tb.note = valueTok(); continue; }
+          if (isKw('note') && toks[p + 1] && toks[p + 1].v === '{') { p += 2; tb.note = valueTok(); expectP('}'); continue; }
+          var cname = ident(), type = ident();
+          while (isP('.') ) { p++; type += '.' + ident(); }
+          if (isP('(')) { var a = []; p++; while (!isP(')')) { if (p >= toks.length) fail('unclosed type arguments'); a.push(toks[p].v); p++; } p++; type += '(' + a.filter(function (x) { return x !== ','; }).join(',') + ')'; }
+          if (isP('[') && toks[p + 1] && toks[p + 1].v === ']') { p += 2; type += '[]'; }
+          var cs = isP('[') ? settings() : {};
+          var col = { name: cname, type: type, pk: !!(cs.pk || cs['primary key']), notNull: !!cs['not null'] && !cs.null, unique: !!cs.unique, increment: !!cs.increment, def: cs.default === undefined ? null : cs.default, note: cs.note || null };
+          tb.cols.push(col);
+          if (cs.ref) model.refs.push({ from: { table: name, cols: [cname] }, to: cs.ref.to, op: cs.ref.op });
+        }
+        p++;
+        if (!tb.cols.length) throw new Error('table "' + name + '" has no columns');
+        model.tables.push(tb);
+      }
+      function parseRef() {
+        if (toks[p] && toks[p].t === 'id' && !isP(':') && !isP('{') && toks[p + 1] && (toks[p + 1].v === ':' || toks[p + 1].v === '{')) p++;
+        if (isP(':')) { p++; var f = endpoint(), op = relOp(), t = endpoint(); if (isP('[')) settings(); model.refs.push({ from: f, to: t, op: op }); return; }
+        expectP('{');
+        while (!isP('}')) { if (p >= toks.length) fail('unclosed Ref block'); var f2 = endpoint(), op2 = relOp(), t2 = endpoint(); if (isP('[')) settings(); model.refs.push({ from: f2, to: t2, op: op2 }); }
+        p++;
+      }
+      function parseEnum() {
+        var name = dotted().join('.'); expectP('{'); var vals = [];
+        while (!isP('}')) { if (p >= toks.length) fail('unclosed enum'); vals.push(ident()); if (isP('[')) settings(); }
+        p++; model.enums.push({ name: name, values: vals });
+      }
+      while (p < toks.length) {
+        if (isKw('table')) { p++; parseTable(); }
+        else if (isKw('ref')) { p++; parseRef(); }
+        else if (isKw('enum')) { p++; parseEnum(); }
+        else if (isKw('project') || isKw('tablegroup') || isKw('note')) { p++; while (toks[p] && !isP('{') && !isP(':')) p++; if (isP(':')) { p++; p++; } else skipBlock(); }
+        else fail('unexpected "' + peek().v + '"');
+      }
+      // resolve aliases and validate references
+      var byName = {}; model.tables.forEach(function (t) { byName[t.name] = t; if (t.alias) byName[t.alias] = t; var short = t.name.split('.').pop(); if (!byName[short]) byName[short] = t; });
+      for (var ri = 0; ri < model.refs.length; ri++) {
+        var r = model.refs[ri];
+        [r.from, r.to].forEach(function (ep) {
+          var t = byName[ep.table]; if (!t) throw new Error('relationship points to unknown table "' + ep.table + '"');
+          ep.table = t.name;
+          ep.cols.forEach(function (c) { if (!t.cols.some(function (x) { return x.name === c; })) throw new Error('table "' + t.name + '" has no column "' + c + '"'); });
+        });
+      }
+      return { ok: true, model: model };
+    } catch (e) { return { ok: false, err: e.message }; }
+  }
+
+  function dbmlLayout(model) {
+    var CW = 7.2, H = 30, RH = 22, PADX = 12, GAPX = 90, GAPY = 36;
+    var nodes = {}, i;
+    model.tables.forEach(function (t) {
+      var longest = t.name.length + 2;
+      t.cols.forEach(function (c) { longest = Math.max(longest, c.name.length + c.type.length + 6 + (c.pk ? 3 : 0)); });
+      nodes[t.name] = { t: t, w: Math.max(150, Math.ceil(longest * CW + PADX * 2)), h: H + RH * t.cols.length, layer: -1, adj: [] };
+    });
+    model.refs.forEach(function (r) { if (r.from.table !== r.to.table) { nodes[r.from.table].adj.push(r.to.table); nodes[r.to.table].adj.push(r.from.table); } });
+    var order = model.tables.map(function (t) { return t.name; }).sort(function (a, b) { return nodes[b].adj.length - nodes[a].adj.length; });
+    var layer = 0;
+    order.forEach(function (start) {
+      if (nodes[start].layer >= 0) return;
+      var q = [start]; nodes[start].layer = 0;
+      var base = 0; // components are placed side by side after existing layers
+      Object.keys(nodes).forEach(function (k) { if (nodes[k].layer >= 0 && k !== start) base = Math.max(base, nodes[k].layer + 1); });
+      nodes[start].layer = base;
+      while (q.length) { var cur = q.shift(); nodes[cur].adj.forEach(function (nb) { if (nodes[nb].layer < 0) { nodes[nb].layer = nodes[cur].layer + 1; q.push(nb); } }); }
+    });
+    var layers = {};
+    model.tables.forEach(function (t) { var n = nodes[t.name]; (layers[n.layer] = layers[n.layer] || []).push(n); });
+    var keys = Object.keys(layers).map(Number).sort(function (a, b) { return a - b; });
+    var x = 20, totalH = 0, maxCol = 1100;
+    var col = [], colH = [];
+    keys.forEach(function (k) { var w = 0, h = 0; layers[k].forEach(function (n) { w = Math.max(w, n.w); h += n.h + GAPY; }); col.push({ k: k, w: w, h: h }); });
+    // wrap very tall layers into extra columns
+    var xs = x, height = 0;
+    col.forEach(function (c) {
+      var y = 20, colWidth = 0, startX = xs;
+      layers[c.k].forEach(function (n) {
+        if (y + n.h > 1400 && y > 20) { startX += colWidth + GAPX / 2; y = 20; colWidth = 0; }
+        n.x = startX; n.y = y; y += n.h + GAPY; colWidth = Math.max(colWidth, n.w); height = Math.max(height, y);
+      });
+      xs = startX + colWidth + GAPX;
+    });
+    return { nodes: nodes, width: Math.max(xs - GAPX + 20, 200), height: Math.max(height, 100), H: H, RH: RH };
+  }
+
+  function dbmlSvg(model) {
+    var L = dbmlLayout(model), nodes = L.nodes, out = [];
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    out.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.ceil(L.width) + '" height="' + Math.ceil(L.height) + '" viewBox="0 0 ' + Math.ceil(L.width) + ' ' + Math.ceil(L.height) + '" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="12">');
+    out.push('<rect width="100%" height="100%" fill="#ffffff"/>');
+    function colY(n, cname) { for (var i = 0; i < n.t.cols.length; i++) if (n.t.cols[i].name === cname) return n.y + L.H + L.RH * i + L.RH / 2; return n.y + L.H / 2; }
+    var card = { '<': ['1', 'n'], '>': ['n', '1'], '-': ['1', '1'], '<>': ['n', 'n'] };
+    model.refs.forEach(function (r) {
+      var a = nodes[r.from.table], b = nodes[r.to.table], ya = colY(a, r.from.cols[0]), yb = colY(b, r.to.cols[0]);
+      var xa, xb, da, db;
+      if (a === b) { xa = a.x + a.w; xb = a.x + a.w; da = 1; db = 1; }
+      else if (a.x + a.w < b.x) { xa = a.x + a.w; xb = b.x; da = 1; db = -1; }
+      else if (b.x + b.w < a.x) { xa = a.x; xb = b.x + b.w; da = -1; db = 1; }
+      else { xa = a.x + a.w; xb = b.x + b.w; da = 1; db = 1; }
+      var dx = a === b ? 40 : Math.max(30, Math.abs(xb - xa) / 2);
+      out.push('<path d="M' + xa + ',' + ya + ' C' + (xa + da * dx) + ',' + ya + ' ' + (xb + db * dx) + ',' + yb + ' ' + xb + ',' + yb + '" fill="none" stroke="#6b7a90" stroke-width="1.5"/>');
+      var cd = card[r.op];
+      out.push('<text x="' + (xa + da * 8) + '" y="' + (ya - 5) + '" text-anchor="' + (da > 0 ? 'start' : 'end') + '" fill="#374151" font-size="11">' + cd[0] + '</text>');
+      out.push('<text x="' + (xb + db * 8) + '" y="' + (yb - 5) + '" text-anchor="' + (db > 0 ? 'start' : 'end') + '" fill="#374151" font-size="11">' + cd[1] + '</text>');
+    });
+    model.tables.forEach(function (t) {
+      var n = nodes[t.name];
+      out.push('<g><rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="6" fill="#fff" stroke="#9aa5b5"/>');
+      out.push('<path d="M' + n.x + ',' + (n.y + L.H) + ' v-' + (L.H - 6) + ' a6,6 0 0 1 6,-6 h' + (n.w - 12) + ' a6,6 0 0 1 6,6 v' + (L.H - 6) + ' z" fill="' + esc(t.color || '#0b5c7a') + '"/>');
+      out.push('<text x="' + (n.x + 12) + '" y="' + (n.y + 20) + '" fill="#fff" font-weight="bold">' + esc(t.name) + '</text>');
+      t.cols.forEach(function (c, i) {
+        var y = n.y + L.H + L.RH * i;
+        if (i % 2) out.push('<rect x="' + (n.x + 1) + '" y="' + y + '" width="' + (n.w - 2) + '" height="' + L.RH + '" fill="#f3f6fa"/>');
+        out.push('<text x="' + (n.x + 12) + '" y="' + (y + 15) + '" fill="#111827"' + (c.pk ? ' font-weight="bold"' : '') + '>' + esc(c.name) + (c.pk ? ' PK' : '') + '</text>');
+        out.push('<text x="' + (n.x + n.w - 12) + '" y="' + (y + 15) + '" fill="#6b7280" text-anchor="end">' + esc(c.type) + '</text>');
+      });
+      out.push('</g>');
+    });
+    out.push('</svg>');
+    return out.join('\n');
+  }
+
+  function dbmlSql(model) {
+    var out = [];
+    function q(n) { return n.split('.').map(function (x) { return '"' + x.replace(/"/g, '""') + '"'; }).join('.'); }
+    function lit(v) { return /^-?\d+(\.\d+)?$/.test(v) || /^(true|false|null)$/i.test(v) ? v : (v.charAt(0) === '`' ? v.slice(1, -1) : "'" + String(v).replace(/'/g, "''") + "'"); }
+    model.enums.forEach(function (e) { out.push('CREATE TYPE ' + q(e.name) + ' AS ENUM (' + e.values.map(function (v) { return "'" + v.replace(/'/g, "''") + "'"; }).join(', ') + ');\n'); });
+    var enumNames = {}; model.enums.forEach(function (e) { enumNames[e.name] = 1; });
+    model.tables.forEach(function (t) {
+      var lines = t.cols.map(function (c) {
+        var ty = c.type, base = ty.replace(/\(.*$/, '').replace(/\[\]$/, '');
+        var s = '  ' + q(c.name) + ' ' + (c.increment && /^(int|integer)$/i.test(base) ? 'SERIAL' : c.increment && /^bigint$/i.test(base) ? 'BIGSERIAL' : enumNames[base] ? q(base) + (ty.slice(-2) === '[]' ? '[]' : '') : ty);
+        if (c.notNull || c.pk) s += ' NOT NULL';
+        if (c.unique) s += ' UNIQUE';
+        if (c.def !== null) s += ' DEFAULT ' + lit(c.def);
+        return s;
+      });
+      var pks = t.cols.filter(function (c) { return c.pk; }).map(function (c) { return q(c.name); });
+      if (pks.length) lines.push('  PRIMARY KEY (' + pks.join(', ') + ')');
+      out.push('CREATE TABLE ' + q(t.name) + ' (\n' + lines.join(',\n') + '\n);\n');
+    });
+    model.refs.forEach(function (r) {
+      var many = r.op === '<>'; if (many) return;
+      // many side holds the foreign key: ">" means from is many, "<" means to is many, "-" means from holds it
+      var holder = r.op === '<' ? r.to : r.from, target = r.op === '<' ? r.from : r.to;
+      out.push('ALTER TABLE ' + q(holder.table) + ' ADD FOREIGN KEY (' + holder.cols.map(q).join(', ') + ') REFERENCES ' + q(target.table) + ' (' + target.cols.map(q).join(', ') + ');');
+    });
+    return out.join('\n').replace(/\n+$/, '') + '\n';
+  }
+
   /* Search index per tool, in the order sections are built in page(). */
   var TOOLS_META = [
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
@@ -1391,7 +1622,8 @@
     { search: 'json to typescript interface types generate ts تحويل جيسون تايب سكريبت واجهات' },
     { search: 'qr code generator svg barcode رمز كيو آر باركود توليد' },
     { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' },
-    { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' }
+    { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' },
+    { search: 'dbml er diagram database schema entity relationship dbdiagram مخطط علاقات قاعدة بيانات جداول' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -1461,6 +1693,7 @@
       ts: 'JSON to TypeScript', tsD: 'Generates interfaces from a JSON sample. Arrays of objects are merged, missing keys become optional.', tsPh: 'paste a JSON sample', tsRoot: 'Root type name', tsBtn: 'Generate', tsErr: 'Could not generate: ',
       qr: 'QR code generator', qrD: 'Made in your browser. Download as SVG. Nothing is sent anywhere.', qrPh: 'text or link to encode', qrBtn: 'Make QR code', qrErr: 'Could not make QR code: ', qrDl: 'Download SVG', qrInfo: 'Version {v}, {n}x{n} modules, mask {m}',
       sq3: 'SQLite viewer', sq3D: 'Open a .sqlite or .db file, browse tables and run SQL. The file never leaves your device. The engine (sql.js, MIT) loads on first use, then works offline.', sq3File: 'Open database file', sq3New: 'New empty database', sq3Run: 'Run', sq3Csv: 'Download CSV', sq3Db: 'Download database', sq3Loading: 'Loading engine...', sq3Err: 'Error: ', sq3Tables: 'Tables: ', sq3None: '(none)', sq3Rows: ' rows', sq3Cut: ' (showing first 1000)', sq3Done: 'Done. Changes: ',
+      db: 'DBML to ER diagram', dbD: 'Write your schema in DBML: Table, Ref, Enum. Get an ER diagram you can download as SVG, plus PostgreSQL CREATE statements. Runs on your device.', dbBtn: 'Draw diagram', dbSqlBtn: 'Make SQL', dbDl: 'Download SVG', dbErr: 'DBML error: ',
       mk: 'Mock data generator', mkD: 'One field per line as name:type. Types: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). Same seed gives the same data.', mkRows: 'Rows', mkSeed: 'Seed', mkTable: 'SQL table name', mkBtn: 'Generate', mkErr: 'Could not generate: ', mkDl: 'Download',
       caseC: 'Case converter', caseD: 'One name in every convention: camelCase, PascalCase, snake_case, kebab-case, UPPER_SNAKE, Title and lower case.', casePh: 'e.g. user first name', caseBtn: 'Convert', caseErr: 'Could not convert: '
     },
@@ -1507,6 +1740,7 @@
       ts: 'JSON إلى TypeScript', tsD: 'يولّد واجهات من عينة JSON. تُدمج مصفوفات الكائنات، والمفاتيح الناقصة تصير اختيارية.', tsPh: 'الصق عينة JSON', tsRoot: 'اسم النوع الجذري', tsBtn: 'ولّد', tsErr: 'تعذّر التوليد: ',
       qr: 'مولّد رمز QR', qrD: 'يُنشأ داخل متصفحك. نزّله بصيغة SVG. لا يُرسل شيء لأي جهة.', qrPh: 'النص أو الرابط المراد ترميزه', qrBtn: 'أنشئ الرمز', qrErr: 'تعذّر إنشاء الرمز: ', qrDl: 'تنزيل SVG', qrInfo: 'الإصدار {v}، {n}×{n} وحدة، القناع {m}',
       sq3: 'عارض SQLite', sq3D: 'افتح ملف .sqlite أو .db، تصفّح الجداول ونفّذ استعلامات SQL. الملف لا يغادر جهازك. المحرّك (sql.js بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال.', sq3File: 'افتح ملف قاعدة بيانات', sq3New: 'قاعدة بيانات فارغة جديدة', sq3Run: 'نفّذ', sq3Csv: 'تنزيل CSV', sq3Db: 'تنزيل القاعدة', sq3Loading: 'جارٍ تحميل المحرّك...', sq3Err: 'خطأ: ', sq3Tables: 'الجداول: ', sq3None: '(لا شيء)', sq3Rows: ' صف', sq3Cut: ' (يعرض أول 1000)', sq3Done: 'تم. عدد التغييرات: ',
+      db: 'DBML إلى مخطط علاقات', dbD: 'اكتب مخطط قاعدة بياناتك بلغة DBML: Table وRef وEnum. تحصل على مخطط علاقات تنزّله بصيغة SVG، مع أوامر CREATE لـ PostgreSQL. يعمل على جهازك.', dbBtn: 'ارسم المخطط', dbSqlBtn: 'ولّد SQL', dbDl: 'تنزيل SVG', dbErr: 'خطأ في DBML: ',
       mk: 'مولّد بيانات تجريبية', mkD: 'حقل في كل سطر بصيغة الاسم:النوع. الأنواع: id, uuid, first, last, name, email, int(min,max), float(min,max,decimals), bool, date(from,to), city, country, company, word, phone, ip, pick(a,b,c). نفس البذرة تعطي نفس البيانات.', mkRows: 'عدد الصفوف', mkSeed: 'البذرة', mkTable: 'اسم جدول SQL', mkBtn: 'ولّد', mkErr: 'تعذّر التوليد: ', mkDl: 'تنزيل',
       caseC: 'محوّل حالات الأسماء', caseD: 'اسم واحد بكل اصطلاح: camelCase وPascalCase وsnake_case وkebab-case وUPPER_SNAKE والعنوانية والصغرى.', casePh: 'مثال: user first name', caseBtn: 'حوّل', caseErr: 'تعذّر التحويل: '
     }
@@ -2136,6 +2370,29 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.sq3Run, onclick: sqRun }), sqCsv, sqDlDb]));
     wrap.appendChild(sqRes);
 
+    var dbIn = el('textarea', { class: 'dt', 'aria-label': S.db, dir: 'ltr', style: 'min-height:200px' });
+    dbIn.value = "Enum order_status {\n  pending\n  paid\n  shipped\n}\n\nTable users {\n  id int [pk, increment]\n  email varchar(255) [unique, not null]\n  created_at timestamp [default: `now()`]\n}\n\nTable orders {\n  id int [pk, increment]\n  user_id int [not null, ref: > users.id]\n  status order_status [default: 'pending']\n  total decimal(10,2)\n}\n\nTable order_items {\n  order_id int [ref: > orders.id]\n  sku varchar(40)\n  qty int\n}";
+    var dbView = el('div', { dir: 'ltr', style: 'overflow:auto;max-height:40em;border:1px solid #8884;border-radius:6px;display:none;background:#fff' });
+    var dbSqlOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var dbDl = el('button', { type: 'button', text: S.dbDl, style: 'display:none' });
+    var dbSvgText = '';
+    function dbRun(kind) {
+      var r = dbmlParse(dbIn.value);
+      if (!r.ok) { dbSqlOut.classList.add('err'); dbSqlOut.textContent = S.dbErr + r.err; dbView.style.display = 'none'; dbDl.style.display = 'none'; return; }
+      dbSqlOut.classList.remove('err');
+      if (kind === 'svg') { dbSvgText = dbmlSvg(r.model); dbView.innerHTML = dbSvgText; dbView.style.display = ''; dbDl.style.display = ''; dbSqlOut.textContent = ''; }
+      else dbSqlOut.textContent = dbmlSql(r.model);
+    }
+    dbDl.addEventListener('click', function () {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([dbSvgText], { type: 'image/svg+xml' })); a.download = 'schema.svg'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+    wrap.appendChild(el('h2', { text: S.db }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.dbD }));
+    wrap.appendChild(dbIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.dbBtn, onclick: function () { dbRun('svg'); } }), el('button', { type: 'button', text: S.dbSqlBtn, onclick: function () { dbRun('sql'); } }), dbDl]));
+    wrap.appendChild(dbView);
+    wrap.appendChild(dbSqlOut);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -2199,5 +2456,5 @@
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, dbmlParse: dbmlParse, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, page: page };
 });

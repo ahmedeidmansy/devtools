@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 36, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 37, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 36);
+assert.strictEqual(D.TOOLS_META.length, 37);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 36);
+assert.strictEqual(D.TOOLS_META.length, 37);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -486,3 +486,37 @@ console.log('devtools sqlite helper tests passed');
   assert.strictEqual(D.diffRows('a', 'b\n'.repeat(60000)).ok, false);
 })();
 console.log('devtools diff v2 tests passed');
+
+/* DBML */
+(function () {
+  var src = "Enum st { a\n b }\nTable users as U {\n  id int [pk, increment]\n  email varchar(255) [unique, not null, note: 'x']\n  at timestamp [default: `now()`]\n  Note: 'n'\n}\nTable orders {\n  id int [pk]\n  user_id int [not null, ref: > U.id]\n  s st [default: 'a']\n  amt decimal(10,2)\n  indexes { (user_id, s) [name: 'i'] }\n}\nRef: orders.id < items.order_id\nTable items { order_id int\n \"item sku\" text\n tags text[] }\n// comment\n/* block */";
+  var r = D.dbmlParse(src);
+  assert.ok(r.ok, r.err);
+  assert.strictEqual(r.model.tables.length, 3); assert.strictEqual(r.model.enums[0].values.length, 2);
+  assert.strictEqual(r.model.tables[0].alias, 'U');
+  assert.strictEqual(r.model.tables[0].cols[1].unique, true); assert.strictEqual(r.model.tables[0].cols[1].notNull, true);
+  assert.strictEqual(r.model.tables[0].cols[2].def, '`now()`');
+  assert.strictEqual(r.model.tables[1].cols[3].type, 'decimal(10,2)');
+  assert.strictEqual(r.model.tables[2].cols[2].type, 'text[]'); assert.strictEqual(r.model.tables[2].cols[1].name, 'item sku');
+  assert.deepStrictEqual(r.model.refs.map(function (x) { return x.from.table + '.' + x.from.cols[0] + x.op + x.to.table + '.' + x.to.cols[0]; }), ['orders.user_id>users.id', 'orders.id<items.order_id']);
+  var sql = D.dbmlSql(r.model);
+  assert.ok(sql.indexOf('"id" SERIAL NOT NULL') > 0 && sql.indexOf("CREATE TYPE \"st\" AS ENUM ('a', 'b');") === 0);
+  assert.ok(sql.indexOf('ALTER TABLE "orders" ADD FOREIGN KEY ("user_id") REFERENCES "users" ("id");') > 0);
+  assert.ok(sql.indexOf('ALTER TABLE "items" ADD FOREIGN KEY ("order_id") REFERENCES "orders" ("id");') > 0, 'one-to-many puts the key on the many side');
+  assert.ok(sql.indexOf('"s" "st" DEFAULT \'a\'') > 0);
+  var svg = D.dbmlSvg(r.model);
+  assert.ok(svg.indexOf('<svg') === 0 && /<\/svg>$/.test(svg) && svg.indexOf('users') > 0 && svg.indexOf('item sku') > 0);
+  assert.strictEqual((svg.match(/<path d="M[\d.]+,[\d.]+ C/g) || []).length, 2, 'one line per relationship');
+  assert.ok(!D.dbmlParse('Table a { x int } Ref: a.x > b.y').ok);
+  assert.ok(!D.dbmlParse('Table a { x int ').ok);
+  assert.ok(!D.dbmlParse('Table a { x int }\nRef: a.nope > a.x').ok);
+  assert.ok(/line 2/.test(D.dbmlParse('Table a {\n  ??? }').err), D.dbmlParse('Table a {\n  ??? }').err);
+  assert.ok(!D.dbmlParse('Table a { }').ok);
+  assert.ok(D.dbmlParse('Table "my table" { "a b" int [pk] }').ok);
+  assert.ok(D.dbmlParse("Table a { x int [default: -5, note: '''multi\nline'''] }").ok);
+  assert.ok(D.dbmlParse('Table s.a { x int }\nTable b { y int [ref: - s.a.x] }').ok, 'schema-qualified');
+  assert.strictEqual(D.dbmlSvg(D.dbmlParse('Table a { x int [ref: <> a.x] }').model).indexOf('<svg') , 0, 'self reference');
+  var many = ''; for (var i = 0; i < 60; i++) many += 'Table t' + i + ' { id int [pk]\n p int [ref: > t' + (i ? i - 1 : 0) + '.id] }\n';
+  assert.ok(D.dbmlSvg(D.dbmlParse(many).model).length > 1000);
+})();
+console.log('devtools dbml tests passed');
