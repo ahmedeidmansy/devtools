@@ -211,6 +211,37 @@
       lower: low.join(' ') };
   }
 
+  /* Search normalisation: forgiving for Arabic (alef/ya/ta marbuta variants, diacritics,
+     tatweel) and case-insensitive for Latin. Unit-tested. */
+  function normalizeSearch(s) {
+    return String(s).toLowerCase()
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function toolMatches(query, index) {
+    var q = normalizeSearch(query);
+    if (!q) return true;
+    return normalizeSearch(index).indexOf(q) >= 0;
+  }
+  /* Search index per tool, in the order sections are built in page(). */
+  var TOOLS_META = [
+    { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
+    { search: 'base64 encode decode بيس64 ترميز فك' },
+    { search: 'url encode decode percent رابط روابط ترميز' },
+    { search: 'uuid v4 generator guid معرّف معرف توليد عشوائي' },
+    { search: 'unix timestamp epoch time date converter طابع زمني تاريخ يونكس' },
+    { search: 'regex regular expression tester تعابير نمطية مختبر ريجكس' },
+    { search: 'colour color converter hex rgb hsl ألوان لون محوّل' },
+    { search: 'diff compare lines مقارنة أسطر فرق' },
+    { search: 'jwt decoder token json web فك رمز توكن' },
+    { search: 'hash sha generator sha256 sha512 بصمة بصمات تشفير هاش' },
+    { search: 'number base converter binary octal hex decimal bigint أسس عددية ثنائي ثماني عشري' },
+    { search: 'case converter camel pascal snake kebab title lower حالات أسماء تحويل' }
+  ];
+
   var STR = {
     en: {
       title: 'Developer tools', intro: 'Small utilities for everyday programming. Everything runs on your device; nothing is sent anywhere.',
@@ -226,6 +257,7 @@
       re: 'Regex tester', reD: 'Test a JavaScript regular expression against text. Up to 100 matches shown.', rePh: 'pattern, e.g. (\\d+)-(\\d+)', reFlags: 'flags (gim)', test: 'Test', reErr: 'Bad pattern: ', reNone: 'No matches.', reMore: 'first 100 shown',
       col: 'Colour converter', colD: 'Accepts #rgb, #rrggbb, rgb(r,g,b) or hsl(h,s%,l%); shows hex, RGB and HSL.', colPh: 'e.g. #0b5c7a or rgb(11,92,122)', conv: 'Convert', colErr: 'Unrecognised colour: ',
       dif: 'Line diff', difD: 'Compare two texts line by line. Lines only in the first text are red (-), only in the second green (+).', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
+      search: 'Search tools', noMatch: 'No matching tools.',
       added: 'added', removed: 'removed',
       jwt: 'JWT decoder', jwtD: 'Decodes the header and payload of a JSON Web Token and shows the time claims as dates. The signature is NOT verified: decoded does not mean trusted.', jwtPh: 'paste a JWT', dec2: 'Decode', jwtErr: 'Not a JWT: ', jwtSigned: 'signature present (not verified)', jwtUnsigned: 'no signature segment', jwtHeader: 'Header', jwtPayload: 'Payload',
       hash: 'Hash generator', hashD: 'SHA-1, SHA-256, SHA-384 and SHA-512 of any text, from the browser crypto module.', hashPh: 'text to hash', hashBtn: 'Hash', hashErr: 'Hash failed: ',
@@ -246,6 +278,7 @@
       re: 'مختبر التعابير النمطية', reD: 'جرّب تعبيرًا نمطيًا بجافاسكربت على نص. تُعرض حتى 100 مطابقة.', rePh: 'النمط، مثل (\\d+)-(\\d+)', reFlags: 'الأعلام (gim)', test: 'اختبر', reErr: 'نمط غير صالح: ', reNone: 'لا مطابقات.', reMore: 'تُعرض أول 100',
       col: 'محوّل الألوان', colD: 'يقبل #rgb أو #rrggbb أو rgb(r,g,b) أو hsl(h,s%,l%) ويعرض hex وRGB وHSL.', colPh: 'مثال: #0b5c7a أو rgb(11,92,122)', conv: 'حوّل', colErr: 'لون غير معروف: ',
       dif: 'مقارنة الأسطر', difD: 'قارن نصّين سطرًا بسطر. الأسطر الموجودة في النص الأول فقط حمراء (-) وفي الثاني فقط خضراء (+).', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
+      search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.',
       added: 'مضافة', removed: 'محذوفة',
       jwt: 'فاكّ رموز JWT', jwtD: 'يفكّ ترويسة الرمز وحمولته ويعرض حقول الوقت كتواريخ. التوقيع لا يُتحقق منه: الفكّ لا يعني الثقة.', jwtPh: 'ألصق رمز JWT', dec2: 'فكّ', jwtErr: 'ليس رمز JWT: ', jwtSigned: 'التوقيع موجود (غير متحقق منه)', jwtUnsigned: 'لا مقطع توقيع', jwtHeader: 'الترويسة', jwtPayload: 'الحمولة',
       hash: 'مولّد البصمات', hashD: 'SHA-1 وSHA-256 وSHA-384 وSHA-512 لأي نص، من وحدة التشفير في المتصفح.', hashPh: 'النص المراد بصمته', hashBtn: 'ابصم', hashErr: 'فشلت البصمة: ',
@@ -463,9 +496,42 @@
     ]));
     wrap.appendChild(kOut);
 
+    /* Group the per-tool nodes into filterable sections, then add the live search box. */
+    var kids = Array.prototype.slice.call(wrap.children);
+    var secs = [], cur = null;
+    for (var ci = 2; ci < kids.length; ci++) {
+      var n = kids[ci];
+      if (n.tagName === 'H2') { cur = [n]; secs.push(cur); }
+      else if (cur) cur.push(n);
+    }
+    wrap.innerHTML = '';
+    wrap.appendChild(kids[0]); wrap.appendChild(kids[1]);
+    var noRes = el('p', { class: 'muted', text: S.noMatch, style: 'display:none' });
+    var searchIn = el('input', { type: 'search', placeholder: S.search, 'aria-label': S.search });
+    wrap.appendChild(searchIn); wrap.appendChild(noRes);
+    var secDivs = [];
+    secs.forEach(function (nodes, i) {
+      var d = el('div', { class: 'dtsec', 'data-search': (TOOLS_META[i] || {}).search || '' });
+      nodes.forEach(function (x) { d.appendChild(x); });
+      secDivs.push(d); wrap.appendChild(d);
+    });
+    function applyFilter() {
+      var vis = 0;
+      secDivs.forEach(function (d) {
+        var show = toolMatches(searchIn.value, d.getAttribute('data-search'));
+        d.style.display = show ? '' : 'none';
+        if (show) vis++;
+      });
+      noRes.style.display = (!vis && normalizeSearch(searchIn.value)) ? '' : 'none';
+    }
+    searchIn.addEventListener('input', applyFilter);
+    searchIn.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { searchIn.value = ''; applyFilter(); }
+    });
+
     return wrap;
   }
 
   return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, page: page };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, page: page };
 });

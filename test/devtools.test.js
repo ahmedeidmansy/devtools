@@ -152,3 +152,27 @@ assert.strictEqual(D.caseConvert('HTTPServer').ok, true);
 assert.strictEqual(D.caseConvert('   ').ok, false);
 
 console.log('devtools batch-3 tests passed');
+
+// Search: normalisation and bilingual matching
+assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
+assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
+assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
+assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
+assert.strictEqual(D.TOOLS_META.length, 12, 'one search index per tool');
+assert.strictEqual(D.toolMatches('', 'anything'), true);
+assert.strictEqual(D.toolMatches('   ', 'anything'), true);
+// every tool reachable by an English and an Arabic query, uniquely enough
+const enQueries = ['json', 'base64', 'url', 'uuid', 'timestamp', 'regex', 'colour', 'diff', 'jwt', 'hash', 'binary', 'camel'];
+const arQueries = ['جيسون', 'بيس64', 'رابط', 'معرف', 'طابع زمني', 'نمطيه', 'لون', 'مقارنه', 'توكن', 'بصمه', 'ثنائي', 'حالات'];
+enQueries.forEach((q, i) => assert.ok(D.toolMatches(q, D.TOOLS_META[i].search), q + ' should match tool ' + i));
+arQueries.forEach((q, i) => assert.ok(D.toolMatches(q, D.TOOLS_META[i].search), q + ' should match tool ' + i));
+// queries that hit exactly one tool
+assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('jwt', t.search)).length, 1);
+assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('uuid', t.search)).length, 1);
+assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('kebab', t.search)).length, 1);
+// colour/color both spellings
+assert.ok(D.toolMatches('color', D.TOOLS_META[6].search));
+// a nonsense query matches nothing
+assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('zzzzqqq', t.search)).length, 0);
+
+console.log('devtools search tests passed');

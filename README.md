@@ -4,6 +4,8 @@ Free client-side developer utilities. No install, no sign-up, works offline afte
 
 Live: https://ahmedeidmansy.github.io/devtools/
 
+Live search at the top filters the tools as you type, in English or Arabic.
+
 ## Tools
 - JSON formatter, minifier and validator
 - Base64 encode/decode (UTF-8 safe, strict)
