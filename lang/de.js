@@ -623,5 +623,13 @@
  "chnTsqlf": "SQL formatieren",
  "chnTu2d": "Unix-Zeit zu Datum",
  "chnTd2u": "Datum zu Unix-Zeit",
- "chnTbasec": "Zahlensystem"
+ "chnTbasec": "Zahlensystem",
+ "dpCsv": "CSV herunterladen",
+ "dpQuantH": "Speicher je Vektorformat",
+ "dpQuantNote": "Aus den Größen berechnet, nicht gemessen. Kleinere Formate senken den Recall und brauchen meist ein Re-Ranking mit den vollen Vektoren; prüfen Sie den Recall zuerst an Ihren Daten. Die Graphgröße bleibt gleich.",
+ "dpAllModels": "Derselbe Lauf mit jeder Preiszeile, günstigste zuerst",
+ "dpMedian": "Median pro Commit",
+ "dpP90": "90. Perzentil",
+ "dpMax": "Höchster",
+ "dpByModel": "Nach Modell:"
 };

@@ -623,5 +623,13 @@
  "chnTsqlf": "SQL 格式化",
  "chnTu2d": "Unix 时间转日期",
  "chnTd2u": "日期转 Unix 时间",
- "chnTbasec": "进制转换"
+ "chnTbasec": "进制转换",
+ "dpCsv": "下载 CSV",
+ "dpQuantH": "按向量格式估算内存",
+ "dpQuantNote": "根据大小计算，并非实测。更小的格式会降低召回率，通常还需要用完整向量重新排序，请先在自己的数据上检查召回率。图的大小保持不变。",
+ "dpAllModels": "同一次运行套用每一行价格，从便宜到贵",
+ "dpMedian": "每次提交的中位数",
+ "dpP90": "第 90 百分位",
+ "dpMax": "最高",
+ "dpByModel": "按模型："
 };

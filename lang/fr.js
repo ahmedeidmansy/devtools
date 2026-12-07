@@ -623,5 +623,13 @@
  "chnTsqlf": "Formater le SQL",
  "chnTu2d": "Heure Unix vers date",
  "chnTd2u": "Date vers heure Unix",
- "chnTbasec": "Base numérique"
+ "chnTbasec": "Base numérique",
+ "dpCsv": "Télécharger le CSV",
+ "dpQuantH": "Mémoire selon le format des vecteurs",
+ "dpQuantNote": "Calculé à partir des tailles, pas mesuré. Les formats plus petits réduisent le rappel et demandent souvent un reclassement avec les vecteurs complets : vérifiez le rappel sur vos données. La taille du graphe reste la même.",
+ "dpAllModels": "Même exécution sur chaque ligne de prix, du moins cher au plus cher",
+ "dpMedian": "Médiane par commit",
+ "dpP90": "90e centile",
+ "dpMax": "Maximum",
+ "dpByModel": "Par modèle :"
 };
