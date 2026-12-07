@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 49, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 50, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 49);
+assert.strictEqual(D.TOOLS_META.length, 50);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 49);
+assert.strictEqual(D.TOOLS_META.length, 50);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -911,3 +911,22 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
     console.log('architecture graph ok');
   });
 })().catch(function (e) { console.error(e); process.exit(1); });
+
+(function () {
+  function ev(id, req, ts, out, model, extra) { return JSON.stringify({ type: 'assistant', sessionId: 's1', requestId: req, uuid: 'u' + Math.random(), timestamp: ts, message: { id: id, model: model || 'claude-sonnet-4-6', usage: Object.assign({ input_tokens: 10, output_tokens: out, cache_read_input_tokens: 1000, cache_creation_input_tokens: 2000, cache_creation: { ephemeral_5m_input_tokens: 500, ephemeral_1h_input_tokens: 1500 } }, extra || {}) } }); }
+  var log = [JSON.stringify({ type: 'user', timestamp: '2026-04-08T10:00:00.000Z' }), ev('m1', 'r1', '2026-04-08T10:00:01.000Z', 5), ev('m1', 'r1', '2026-04-08T10:00:03.000Z', 400), ev('m2', 'r2', '2026-04-08T10:30:00.000Z', 100), ev('m3', 'r3', '2026-04-08T12:00:00.000Z', 50, '<synthetic>'), 'not json', ev('m4', 'r4', '2026-04-08T15:00:00.000Z', 200, 'claude-opus-4-8')].join('\n');
+  var p = D.cpcParseLog(log);
+  assert.strictEqual(p.calls.length, 3); assert.strictEqual(p.badLines, 1); assert.strictEqual(p.calls[0].out, 400, 'dedupe keeps largest output');
+  assert.strictEqual(p.calls[0].w5, 500); assert.strictEqual(p.calls[0].w1, 1500);
+  var tbl = D.AC_PRICES.filter(function (x) { return /^Claude/.test(x.name); });
+  assert.ok(D.cpcGuessPrice('claude-sonnet-4-6', tbl) >= 0); assert.strictEqual(D.cpcGuessPrice('claude-opus-4-8', tbl), -1); assert.strictEqual(D.cpcGuessPrice('gpt-6', tbl), -1);
+  var pr = { name: 'x', inp: 1, out: 2, read: 0.5, wShort: 3, wLong: 4 };
+  assert.ok(Math.abs(D.cpcCost(p.calls[0], pr) - (10 * 1 + 400 * 2 + 1000 * 0.5 + 500 * 3 + 1500 * 4) / 1e6) < 1e-12);
+  var g = D.cpcParseGit('aaaaaaa1\t2026-04-08T10:10:00Z\tFirst\nbbbbbbb2\t2026-04-08T11:00:00Z\tSecond | pipe\nzz\tbad\n');
+  assert.strictEqual(g.commits.length, 2); assert.strictEqual(g.badLines, 1);
+  var res = D.cpcAttribute(p.calls, g.commits, function (m) { return m === 'claude-sonnet-4-6' ? pr : null; });
+  assert.strictEqual(res.rows[0].calls, 1); assert.strictEqual(res.rows[1].calls, 1); assert.strictEqual(res.unattributed.calls, 1); assert.deepStrictEqual(Object.keys(res.unpriced), ['claude-opus-4-8']);
+  assert.ok(Math.abs(res.total - res.rows[0].cost - res.rows[1].cost - res.unattributed.cost) < 1e-12);
+  assert.ok(/Second \\\| pipe/.test(D.cpcReport(res, { date: '2026-12-07' })));
+  console.log('cost per change ok');
+})();
