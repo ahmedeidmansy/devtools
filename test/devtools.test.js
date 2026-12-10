@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 51, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 52, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 51);
+assert.strictEqual(D.TOOLS_META.length, 52);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 51);
+assert.strictEqual(D.TOOLS_META.length, 52);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1031,3 +1031,26 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   var rep = D2.mclReport(d, {}); assert.ok(rep.indexOf('Parameters:') >= 0 && rep.indexOf('grew by more than half') >= 0 && rep.indexOf('+ extra') >= 0);
   console.log('deepening ok');
 })();
+
+// Synthetic session data only. Keep record layout and numeric precision intact.
+{
+  const input = '{"type":"user","cwd":"/home/demo/private-project","data":{"password":"abc","email":"test\\u0040example.invalid"},"n":9007199254740993}\r\n\r\n'
+    + JSON.stringify({type:'assistant',message:{content:[{type:'tool_result', text:'calling build.internal on 192.0.2.7'}]},cwd:'C:\\Users\\Demo\\work'}) + '\n';
+  const report = D.srScan(input);
+  assert.strictEqual(report.records, 2);
+  assert.deepStrictEqual(report.hits.map(x => [x.type, x.line]), [['PATH',1], ['SECRET',1], ['EMAIL',1], ['HOST',3], ['IP',3], ['PATH',3]]);
+  const output = D.srExport(report, new Set());
+  assert.ok(output.includes('9007199254740993}\r\n\r\n'));
+  assert.ok(!/example\.invalid|private-project|build\.internal|192\.0\.2\.7|abc/.test(output));
+  assert.strictEqual(JSON.parse(output.split('\n')[0]).data.email, '[REDACTED_3]');
+  assert.strictEqual(JSON.parse(output.split('\n')[2]).cwd, '[REDACTED_6]');
+  assert.strictEqual(D.srExport(report, new Set([0,1,2,3,4,5])), input);
+  assert.ok(D.srExport(report, new Set([2])).includes('test\\u0040example.invalid'));
+  assert.deepStrictEqual(D.srScan('{}\nnot-json'), {error:'Bad',line:2});
+  assert.deepStrictEqual(D.srScan('[]'), {error:'Bad',line:1});
+  assert.deepStrictEqual(D.srScan(' \n'), {error:'Empty'});
+  assert.deepStrictEqual(D.srScan('é'.repeat(1100000)), {error:'Large'});
+  assert.deepStrictEqual(D.srScan('{"token":"fake"}\n'.repeat(3001)), {error:'Many'});
+  assert.ok(D.toolMatches('coding session redactor', D.TOOLS_META[51].search));
+  console.log('coding session redactor ok');
+}

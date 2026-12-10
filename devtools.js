@@ -1687,6 +1687,65 @@
     return { out: out, used: used, unknown: Object.keys(unknown), unused: Object.keys(map).filter(function (k) { return !used[k]; }) };
   }
 
+  /* Validate first. Scan decoded JSON strings but patch only affected tokens so
+     untouched numbers, metadata and line breaks survive byte for byte. */
+  var SR_MAX = 2 * 1024 * 1024;
+  function srScan(text) {
+    if (new TextEncoder().encode(text).length > SR_MAX) return { error: 'Large' };
+    var parts = text.match(/[^\n]*\n|[^\n]+$/g) || [], records = 0, hits = [], tokens = [], offset = 0;
+    var field = /^(?:password|passwd|pwd|(?:access|refresh|id|auth)[_-]?token|token|api[_-]?key|secret(?:[_-]?key)?|private[_-]?key|authorization|proxy[_-]?authorization|(?:set[_-]?)?cookie|client[_-]?secret|x-api-key)$/i;
+    for (var i = 0; i < parts.length; i++) {
+      var line = parts[i], trimmed = line.trim(), obj;
+      if (trimmed) {
+        try { obj = JSON.parse(trimmed); } catch (e) { return { error: 'Bad', line: i + 1 }; }
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { error: 'Bad', line: i + 1 };
+        records++;
+        var stringToken = /"(?:[^"\\]|\\[\s\S])*"/g, m, prev = null;
+        while ((m = stringToken.exec(line))) {
+          var v = JSON.parse(m[0]), start = m.index, end = stringToken.lastIndex;
+          var key = /^\s*:/.test(line.slice(end)), detected;
+          if (v && prev && prev.key && field.test(prev.value) && /^\s*:\s*$/.test(line.slice(prev.end, start))) {
+            detected = [{ s: 0, e: v.length, type: 'SECRET' }];
+          } else {
+            detected = v.length < 3 ? [] : rdScan(v, { entropy: false });
+            var paths = /(?:\/(?:home|Users)\/[^\s"'<>;,]+|\b[A-Za-z]:[\\/]Users[\\/][^\s"'<>;,]+)/gi, p;
+            while ((p = paths.exec(v))) detected.push({ s: p.index, e: paths.lastIndex, type: 'PATH' });
+          }
+          if (detected.length) {
+            var merged = [];
+            detected.sort(function (a, b) { return a.s - b.s || b.e - a.e; });
+            detected.forEach(function (d) {
+              var prior = merged[merged.length - 1];
+              if (prior && d.s < prior.e) prior.e = Math.max(prior.e, d.e);
+              else merged.push({ s: d.s, e: d.e, type: d.type });
+            });
+            var token = { start: offset + start, end: offset + end, value: v, hits: merged };
+            tokens.push(token);
+            merged.forEach(function (d) { d.line = i + 1; d.index = hits.length; d.size = d.e - d.s; d.sample = v.slice(d.s, Math.min(d.e, d.s + 180)) + (d.size > 180 ? "…" : ""); hits.push(d); });
+            if (hits.length > 3000) return { error: 'Many' };
+          }
+          prev = { key: key, value: v, end: end };
+        }
+      }
+      offset += line.length;
+    }
+    return records ? { input: text, hits: hits, tokens: tokens, records: records } : { error: 'Empty' };
+  }
+  function srExport(scan, keep) {
+    var out = [], pos = 0;
+    scan.tokens.forEach(function (t) {
+      if (t.hits.every(function (d) { return keep.has(d.index); })) return;
+      out.push(scan.input.slice(pos, t.start));
+      var v = '', last = 0;
+      t.hits.forEach(function (d) {
+        if (!keep.has(d.index)) { v += t.value.slice(last, d.s) + '[REDACTED_' + (d.index + 1) + ']'; last = d.e; }
+      });
+      out.push(JSON.stringify(v + t.value.slice(last))); pos = t.end;
+    });
+    out.push(scan.input.slice(pos));
+    return out.join('');
+  }
+
   /* ---- Agent cost simulator (math only): growing context, prompt cache modes, cache breaks, idle gaps, big tool outputs ---- */
   var AC_PRICES_DATE = '2026-12-07';
   /* USD per million tokens, standard short-context rates from the vendor pricing pages on AC_PRICES_DATE.
@@ -3397,7 +3456,8 @@
     { search: 'mcp tool lockfile hash tools/list pin rug pull tool poisoning diff hidden unicode description model context protocol أداة قفل ملف أدوات mcp' },
     { search: 'architecture graph dependency imports modules cycles codebase map context summary ai coding repo zip folder مخطط معمارية اعتماديات استيراد وحدات مستودع شيفرة' },
     { search: 'cost per commit accepted change claude code session log jsonl git log tokens price estimate ai coding spend تكلفة لكل تعديل مقبول سجل جلسة كلود كود' },
-    { search: 'chain pipeline several tools in a row base64 decode json format hash output feeds next share link url steps workflow سلسلة أدوات ربط خطوات تنسيق تجزئة رابط مشاركة' }
+    { search: 'chain pipeline several tools in a row base64 decode json format hash output feeds next share link url steps workflow سلسلة أدوات ربط خطوات تنسيق تجزئة رابط مشاركة' },
+    { search: 'coding session redactor claude code jsonl scrub sanitize tool output privacy تنظيف سجل جلسة البرمجة إخفاء البيانات الحساسة' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -3425,6 +3485,26 @@
 
   var STR = {
     en: {
+      srShow: "Show original (local)",
+      srTitle: "Coding session redactor",
+      srIntro: "Open a UTF-8 JSONL session, such as a Claude Code log, or paste it below. Scanning and export happen on your device. Nothing is uploaded.",
+      srWarn: "Detection is best-effort. It checks common keys, tokens, sensitive string fields, emails, IPs, internal hosts and home paths. It can miss private text, encoded data and values split across fields. Review the entire export before you share it.",
+      srFile: "Open session file",
+      srInput: "Paste session JSONL here",
+      srGo: "Scan for sensitive data",
+      srClear: "Clear session",
+      srReading: "Reading file…",
+      srReadError: "Could not read this file as UTF-8 text.",
+      srLarge: "Session exceeds the 2 MB limit.",
+      srBad: "Line {n} is not a JSON object. Nothing was exported.",
+      srMany: "More than 3,000 matches. Split the session into smaller files.",
+      srEmpty: "Provide at least one session record.",
+      srSummary: "{r} records · {n} matches",
+      srMatch: "#{i} · {t} · line {l} · {n} chars",
+      srReview: "Review suggested redactions",
+      srHelp: "All matches start selected. Uncheck only if you want the original value to stay in the export.",
+      srPreview: "Export preview",
+      srDownload: "Download reviewed JSONL",
       title: 'Developer tools', intro: 'Small utilities for everyday programming. Everything runs on your device; nothing is sent anywhere.',
       json: 'JSON formatter and validator', jsonD: 'Paste JSON, then format it with two-space indentation, minify it, or check it is valid.',
       b64: 'Base64 encode / decode', b64D: 'UTF-8 safe: Arabic and emoji encode and decode correctly.',
@@ -3487,6 +3567,26 @@
       dpCsv: "Download CSV", dpQuantH: "Memory by vector format", dpQuantNote: "Computed from the sizes, not measured. Smaller formats lower recall and usually need a re-rank step with the full vectors, so check recall on your own data first. The graph size is kept the same.", dpAllModels: "Same run on every price row, cheapest first", dpMedian: "Median per commit", dpP90: "90th percentile", dpMax: "Highest", dpByModel: "By model:",
     },
     ar: {
+      srShow: "اعرض القيمة الأصلية (محلياً)",
+      srTitle: "تنظيف سجل جلسة البرمجة",
+      srIntro: "افتح ملف جلسة JSONL بترميز UTF-8، مثل سجل Claude Code، أو الصقه بالأسفل. يتم الفحص والتصدير على جهازك، ولا يُرفع شيء.",
+      srWarn: "الكشف تقريبي. يفحص المفاتيح والرموز الشائعة، والحقول النصية الحساسة، والبريد الإلكتروني، وعناوين IP، والمضيفين الداخليين، ومسارات المجلدات الشخصية. قد تفوته النصوص الخاصة والبيانات المرمّزة والقيم الموزّعة على عدة حقول. راجع الملف كاملاً قبل مشاركته.",
+      srFile: "افتح ملف الجلسة",
+      srInput: "الصق سجل JSONL هنا",
+      srGo: "افحص البيانات الحساسة",
+      srClear: "امسح الجلسة",
+      srReading: "جارٍ قراءة الملف…",
+      srReadError: "تعذّرت قراءة هذا الملف كنص بترميز UTF-8.",
+      srLarge: "حجم الجلسة يتجاوز الحد (٢ ميغابايت).",
+      srBad: "السطر {n} ليس كائن JSON. لم يُصدَّر شيء.",
+      srMany: "أكثر من ٣٠٠٠ تطابق. قسّم الجلسة إلى ملفات أصغر.",
+      srEmpty: "أدخل سجلاً واحداً على الأقل من الجلسة.",
+      srSummary: "{r} سجلات · {n} تطابقات",
+      srMatch: "#{i} · {t} · السطر {l} · {n} أحرف",
+      srReview: "راجع البيانات المقترح إخفاؤها",
+      srHelp: "كل التطابقات محددة مبدئياً. ألغِ التحديد فقط إذا أردت إبقاء القيمة الأصلية في الملف المصدَّر.",
+      srPreview: "معاينة الملف قبل التصدير",
+      srDownload: "نزّل ملف JSONL بعد المراجعة",
       title: 'أدوات المطوّر', intro: 'أدوات صغيرة للبرمجة اليومية. كل شيء يعمل على جهازك ولا يُرسل أي شيء.',
       json: 'منسّق JSON ومتحقّق منه', jsonD: 'ألصق JSON ثم نسّقه بمسافتين، أو اضغطه، أو تحقق من صلاحيته.',
       b64: 'ترميز بيس64 وفكّه', b64D: 'آمن مع UTF-8: العربية والرموز تُرمَّز وتُفكّ بشكل صحيح.',
@@ -5180,6 +5280,59 @@
     chnURender(); chnUExec();
     window.addEventListener('hashchange', chnUFromHash);
 
+    wrap.appendChild(el('h2', { text: S.srTitle }));
+    (function () {
+      var input = el('textarea', { id: 'sr-input', class: 'dt', dir: 'ltr', rows: '4', spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', placeholder: S.srInput, 'aria-label': S.srInput });
+      var file = el('input', { id: 'sr-file', type: 'file', accept: '.jsonl,.ndjson,.txt', 'aria-label': S.srFile });
+      var info = el('p', { id: 'sr-status', role: 'status', class: 'muted' });
+      var result = el('div', { id: 'sr-review', hidden: 'hidden' }), list = el('ol', { class: 'sr-list' });
+      var preview = el('textarea', { id: 'sr-output', class: 'dt', dir: 'ltr', readonly: 'readonly', rows: '5', 'aria-label': S.srPreview });
+      var scan = null, keep = new Set(), ticket = 0;
+      function reset() { scan = null; keep.clear(); result.hidden = true; list.textContent = ''; preview.value = ''; info.textContent = ''; info.className = 'muted'; }
+      function refresh() { preview.value = srExport(scan, keep); }
+      function fail(msg) { info.className = 'err'; info.textContent = msg; }
+      function run(text) {
+        reset();
+        var r = srScan(text);
+        if (r.error) { fail(S['sr' + r.error].replace('{n}', r.line)); return; }
+        scan = r;
+        info.textContent = S.srSummary.replace('{r}', r.records.toLocaleString(langCode)).replace('{n}', r.hits.length.toLocaleString(langCode));
+        r.hits.forEach(function (d) {
+          var cb = el('input', { type: 'checkbox', checked: 'checked' });
+          cb.addEventListener('change', function () { if (cb.checked) keep.delete(d.index); else keep.add(d.index); refresh(); });
+          var desc = S.srMatch.replace('{i}', d.index + 1).replace('{t}', d.type).replace('{l}', d.line).replace('{n}', d.size);
+          var shown = el('pre', { dir: 'ltr' }), detail = el('details', {}, [el('summary', { text: S.srShow }), shown]);
+          detail.addEventListener('toggle', function () { shown.textContent = detail.open ? d.sample : ''; });
+          list.appendChild(el('li', {}, [el('label', {}, [cb, document.createTextNode(' ' + desc)]), detail]));
+        });
+        list.hidden = !r.hits.length;
+        refresh(); result.hidden = false;
+      }
+      file.addEventListener('change', function () {
+        var f = file.files && file.files[0], current = ++ticket; reset(); input.value = '';
+        if (!f) return;
+        if (f.size > SR_MAX) { fail(S.srLarge); return; }
+        info.textContent = S.srReading;
+        f.arrayBuffer().then(function (bytes) {
+          if (current !== ticket) return;
+          var text;
+          try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+          catch (e) { fail(S.srReadError); return; }
+          input.value = text; run(text);
+        }, function () { if (current === ticket) fail(S.srReadError); });
+      });
+      input.addEventListener('input', function () { ++ticket; file.value = ''; reset(); });
+      var download = el('button', { id: 'sr-download', type: 'button', text: S.srDownload, onclick: function () {
+        if (!scan) return;
+        var url = URL.createObjectURL(new Blob([srExport(scan, keep)], { type: 'application/x-ndjson' }));
+        var a = el('a', { href: url, download: 'cleaned-session.jsonl' });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      } });
+      [el('p', { class: 'muted', text: S.srIntro }), el('p', { class: 'mtbanner', text: S.srWarn }), el('label', { class: 'sr-file' }, [document.createTextNode(S.srFile + ' '), file]), input,
+        el('div', { class: 'dtrow' }, [el('button', { id: 'sr-scan', type: 'button', text: S.srGo, onclick: function () { ++ticket; run(input.value); } }), el('button', { type: 'button', text: S.srClear, onclick: function () { ++ticket; input.value = ''; file.value = ''; reset(); input.focus(); } })]), info, result].forEach(function (n) { wrap.appendChild(n); });
+      [el('h3', { text: S.srReview }), el('p', { class: 'muted', text: S.srHelp }), list, el('h3', { text: S.srPreview }), preview, el('div', { class: 'dtrow' }, [download])].forEach(function (n) { result.appendChild(n); });
+    })();
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -5201,7 +5354,8 @@
     clxMenu.appendChild(el('summary', { text: S.clxTitle + ' \u25be' }));
     var clxList = el('div', { class: 'dtmenulist' }); clxList.appendChild(el('a', { href: '#calculators', text: S.clxAll }));
     clxMenu.appendChild(clxList); clxNav.appendChild(clxMenu);
-    clxNav.appendChild(el('a', { href: '#chain', text: S.chn })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
+    clxNav.appendChild(el('a', { href: '#chain', text: S.chn }));
+    clxNav.appendChild(el('a', { href: '#session-redactor', text: S.srTitle })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
     wrap.appendChild(searchIn); wrap.appendChild(noRes);
     var secDivs = [];
     var favs = loadFavs();
@@ -5241,9 +5395,10 @@
       var tm = /^#tool-(\d+)$/.exec(location.hash || '');
       var m = /^#calculators(?:\/(\d+))?$/.exec(location.hash || ''), one = m && m[1] !== undefined ? +m[1] : -1;
       clxMode = m ? (one >= 0 && clxIdx.indexOf(one) >= 0 ? { kind: 'one', i: one } : { kind: 'calcs', i: -1 }) : { kind: 'all', i: -1 };
-      if (/^#chain/.test(location.hash || '')) { m = true; clxMode = { kind: 'one', i: secDivs.length - 1 }; }
+      if (/^#chain/.test(location.hash || '')) { m = true; clxMode = { kind: 'one', i: secDivs.length - 2 }; }
+      if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: secDivs.length - 1 };
       var calcPage = clxMode.kind !== 'all';
-      clxHead.style.display = calcPage ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
+      clxHead.style.display = calcPage && location.hash !== '#session-redactor' ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
       clxHead.textContent = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2').firstChild.textContent : S.clxTitle;
       searchIn.style.display = calcPage ? 'none' : ''; clxMenu.removeAttribute('open');
       clxAllMenu.removeAttribute('open');
@@ -5269,6 +5424,6 @@
     return wrap;
   }
 
-  return { fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
+  return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
            urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults };
 });

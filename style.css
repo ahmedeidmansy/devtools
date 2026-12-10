@@ -96,3 +96,12 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 .dtchnout.err{border-color:#c0392b;color:#c0392b}
 .dtchncard{border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin:10px 0}
 .dtchncard select,.dtchncard input[type=text]{max-width:100%}
+.sr-file{display:grid;gap:6px;margin:12px 0;font-weight:600}
+.sr-file input{max-width:100%;font:inherit;font-size:.88rem}
+.sr-list{list-style:none;padding:0;max-height:16rem;overflow:auto;margin:8px 0;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+.sr-list li+li{border-block-start:1px solid var(--bd)}
+.sr-list label{display:block;padding:7px 10px;font-size:.9rem;cursor:pointer}
+.sr-list input{accent-color:var(--pri)}
+#sr-output{min-height:9rem}
+.sr-list details{padding:0 10px 8px;color:var(--mut);font-size:.84rem}
+.sr-list details pre{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,monospace}
