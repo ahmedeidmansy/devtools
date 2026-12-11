@@ -3591,6 +3591,12 @@
     { search: 'color blindness simulator colourblind protanopia deuteranopia tritanopia cvd accessibility عمى ألوان محاكاة وصول' },
     { search: 'css named colors colour names reference hex list rebeccapurple ألوان مسمّاة' },
     { search: 'cmyk hsv hwb color space convert print ألوان سميك طباعة تحويل' },
+    { search: 'zip archive create compress files download إنشاء ضغط ملفات' },
+    { search: 'zip archive list browse extract file عرض فك ضغط أرشيف' },
+    { search: 'pdf merge combine reorder pages دمج ترتيب مستندات' },
+    { search: 'pdf extract split select page range استخراج صفحات' },
+    { search: 'base64 binary file encode decode download ترميز ملفات' },
+    { search: 'file metadata header magic bytes mime hex ascii inspect معلومات ملف' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7527,6 +7533,45 @@
       cvd: 'Colour-blindness simulator', cvdD: 'Simulates how a colour appears with protanopia, deuteranopia and tritanopia (linear approximations).', cvdBtn: 'Simulate', cvdErr: 'Could not simulate: ', cvdNormal: 'Normal', cvdProtan: 'Protanopia', cvdDeutan: 'Deuteranopia', cvdTritan: 'Tritanopia',
       ncol: 'CSS named colours', ncolD: 'All 148 CSS named colours with hex values and swatches. Filter by name or hex.', ncolPh: 'Filter by name or hex…', ncolCount: '{n} colours', ncolMore: '(first 60 shown)',
       cmyk: 'Colour spaces (CMYK / HSV / HWB)', cmykD: 'Shows a colour in CMYK, HSV and HWB alongside hex, RGB and HSL.', cmykBtn: 'Convert', cmykErr: 'Could not convert: ',
+      w19Zip: "Create ZIP",
+      w19ZipD: "Compress up to 100 local files into a single ZIP (20 MiB input).",
+      w19ZipGo: "Create archive",
+      w19Unzip: "Browse ZIP",
+      w19UnzipD: "List up to 1000 entries and download individual files (5 MiB per entry).",
+      w19UnzipGo: "List entries",
+      w19Merge: "Merge PDFs",
+      w19MergeD: "Combine two or more PDFs in the order shown. Check forms, bookmarks and signatures separately.",
+      w19MergeGo: "Merge PDFs",
+      w19Pdf: "Extract PDF pages",
+      w19PdfD: "Save selected pages from a PDF, in the order requested. Use one-based page numbers.",
+      w19PdfGo: "Extract pages",
+      w19PdfInput: "Page selection",
+      w19B64: "Base64 file converter",
+      w19B64D: "Encode a binary file to Base64 text or decode a Base64 text file back to bytes.",
+      w19B64Go: "Convert file",
+      w19Meta: "File metadata and header",
+      w19MetaD: "See browser-reported metadata and the first 32 bytes. Signature hints are not validation.",
+      w19MetaGo: "Inspect file",
+      w19Select: "Choose the required files (maximum 100).",
+      w19Limit: "Input exceeds 20 MiB.",
+      w19Working: "Working locally…",
+      w19Ready: "Ready to download.",
+      w19Error: "Could not process: ",
+      w19Save: "Download result",
+      w19Up: "Move up",
+      w19Down: "Move down",
+      w19Mode: "Operation",
+      w19Encode: "Encode to Base64",
+      w19Decode: "Decode from Base64",
+      w19Extract: "Prepare download",
+      w19Entries: "Entries: {n}",
+      w19Pages: "Output pages: {n}",
+      w19Size: "Size",
+      w19Modified: "Modified (UTC)",
+      w19Signature: "Signature hint",
+      w19Unknown: "Unknown",
+      w19Timeout: "Time limit reached.",
+      w19ErrorWorker: "The file worker could not start.",
       genBtn: 'Generate',
     },
     ar: {
@@ -7871,6 +7916,45 @@
       cvd: 'محاكي عمى الألوان', cvdD: 'يحاكي مظهر اللون مع أنواع عمى الألوان (الأحمر والأخضر والأزرق) بتقريب خطي.', cvdBtn: 'محاكاة', cvdErr: 'تعذّرت المحاكاة: ', cvdNormal: 'طبيعي', cvdProtan: 'عمى الأحمر', cvdDeutan: 'عمى الأخضر', cvdTritan: 'عمى الأزرق',
       ncol: 'الألوان المسمّاة في CSS', ncolD: 'الألوان المسمّاة الـ148 كلها مع قيمها hex وعيناتها. صفِّ بالاسم أو hex.', ncolPh: 'صفِّ بالاسم أو hex…', ncolCount: '{n} لونًا', ncolMore: '(أول 60 معروضة)',
       cmyk: 'أنظمة الألوان (CMYK / HSV / HWB)', cmykD: 'يعرض اللون بصيغ CMYK وHSV وHWB بجانب hex وRGB وHSL.', cmykBtn: 'تحويل', cmykErr: 'تعذّر التحويل: ',
+      w19Zip: "إنشاء أرشيف ZIP",
+      w19ZipD: "اضغط حتى 100 ملف محلي في أرشيف ZIP واحد (حتى 20 ميبيبايت).",
+      w19ZipGo: "أنشئ الأرشيف",
+      w19Unzip: "تصفّح أرشيف ZIP",
+      w19UnzipD: "اعرض حتى 1000 عنصر ونزّل الملفات منفردة (حتى 5 ميبيبايت للملف).",
+      w19UnzipGo: "اعرض المحتويات",
+      w19Merge: "دمج ملفات PDF",
+      w19MergeD: "ادمج ملفي PDF أو أكثر بالترتيب المعروض. راجع النماذج والإشارات المرجعية والتوقيعات بشكل منفصل.",
+      w19MergeGo: "ادمج الملفات",
+      w19Pdf: "استخراج صفحات PDF",
+      w19PdfD: "احفظ صفحات مختارة من ملف PDF بالترتيب المطلوب. يبدأ ترقيم الصفحات من 1.",
+      w19PdfGo: "استخرج الصفحات",
+      w19PdfInput: "الصفحات المطلوبة",
+      w19B64: "محوّل ملفات Base64",
+      w19B64D: "حوّل ملفًا ثنائيًا إلى نص Base64 أو فك ترميز ملف نصي إلى بايتات.",
+      w19B64Go: "حوّل الملف",
+      w19Meta: "بيانات الملف وترويسته",
+      w19MetaD: "اعرض بيانات الملف التي يبلّغ عنها المتصفح وأول 32 بايت. بصمة النوع مجرد مؤشر.",
+      w19MetaGo: "افحص الملف",
+      w19Select: "اختر الملفات المطلوبة (100 كحد أقصى).",
+      w19Limit: "حجم المدخلات يتجاوز 20 ميبيبايت.",
+      w19Working: "جارٍ العمل محليًا…",
+      w19Ready: "النتيجة جاهزة للتنزيل.",
+      w19Error: "تعذّرت المعالجة: ",
+      w19Save: "نزّل النتيجة",
+      w19Up: "حرّك لأعلى",
+      w19Down: "حرّك لأسفل",
+      w19Mode: "العملية",
+      w19Encode: "ترميز إلى Base64",
+      w19Decode: "فك ترميز Base64",
+      w19Extract: "جهّز التنزيل",
+      w19Entries: "{n} عنصر",
+      w19Pages: "{n} صفحة في الناتج",
+      w19Size: "الحجم",
+      w19Modified: "آخر تعديل (UTC)",
+      w19Signature: "مؤشر نوع الملف",
+      w19Unknown: "غير معروف",
+      w19Timeout: "انتهت المهلة.",
+      w19ErrorWorker: "تعذّر تشغيل معالج الملفات.",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -12388,6 +12472,143 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [cmykIn, el('button', { onclick: function () { var r = colorAll(cmykIn.value.trim()); if (!r.ok) { cmykOut.classList.add('err'); cmykOut.textContent = S.cmykErr + (r.err || ''); return; } cmykOut.classList.remove('err'); cmykPrev.style.background = r.hex; cmykOut.textContent = 'hex ' + r.hex + '  ·  rgb(' + r.rgb + ')  ·  hsl(' + r.hsl + ')\n' + 'cmyk(' + r.cmyk.c + '%, ' + r.cmyk.m + '%, ' + r.cmyk.y + '%, ' + r.cmyk.k + '%)  ·  hsv(' + r.hsv.h + ', ' + r.hsv.s + '%, ' + r.hsv.v + '%)  ·  hwb(' + r.hwb.h + ' ' + r.hwb.w + '% ' + r.hwb.b + '%)'; }, text: S.cmykBtn })]));
     wrap.appendChild(cmykPrev); wrap.appendChild(cmykOut);
 
+    /* ---- Local file tools cards ---- */
+    function w19Add(k, options, run) {
+      var picker = el('input', { type: 'file', 'aria-label': S[k] });
+      if (options.accept) picker.accept = options.accept;
+      if (options.multiple) picker.multiple = true;
+      var input = options.extra ? el('input', { class: 'dt', type: 'text', dir: 'ltr', placeholder: options.extra, 'aria-label': S[k + 'Input'] }) : null;
+      var mode = options.choices ? el('select', { class: 'dt', 'aria-label': S.w19Mode }, options.choices.map(function (label, i) { return el('option', { value: i, text: label }); })) : null;
+      var files = el('ol', { class: 'muted', dir: 'auto' });
+      var result = el('div', { 'aria-live': 'polite' });
+      var text = w12out();
+      var link = el('a', { text: S.w19Save, hidden: '' });
+      var objectUrl = '', generation = 0, resultCleanup;
+      var handoff = options.next ? el('button', { type: 'button', hidden: '', text: S[options.next + 'Go'] }) : null;
+      var button = el('button', { type: 'button', text: S[k + 'Go'], onclick: async function () {
+        clear();
+        var current = generation, selected = Array.from(picker.files);
+        if (selected.length < (options.min || 1) || selected.length > 100) { text.textContent = S.w19Select; return; }
+        if (!options.head && selected.reduce(function (n, f) { return n + f.size; }, 0) > FILE_TOOL_CAP) { text.textContent = S.w19Limit; return; }
+        button.disabled = true; text.textContent = S.w19Working;
+        try {
+          var payload = await run(selected, input ? input.value : '', mode ? +mode.value : 0);
+          if (current !== generation) return;
+          text.textContent = payload.text || S.w19Ready;
+          if (payload.node) result.appendChild(payload.node);
+          resultCleanup = payload.cleanup;
+          if (payload.data) {
+            objectUrl = URL.createObjectURL(new Blob([payload.data], { type: payload.type || 'application/octet-stream' }));
+            link.href = objectUrl; link.download = payload.name; link.hidden = false;
+            if (handoff) {
+              handoff.hidden = false;
+              handoff.onclick = function () { w19Receivers[options.next](new File([payload.data], payload.name, { type: payload.type })); };
+            }
+          }
+        } catch (e) {
+          if (current === generation) { text.classList.add('err'); text.textContent = S.w19Error + (e.message || e); }
+        } finally { if (current === generation) button.disabled = false; }
+      } });
+      function clear() {
+        generation++; button.disabled = false;
+        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
+        link.hidden = true; link.removeAttribute('href'); text.textContent = ''; text.classList.remove('err'); result.replaceChildren();
+        if (handoff) { handoff.hidden = true; handoff.onclick = null; }
+        if (resultCleanup) { resultCleanup(); resultCleanup = null; }
+      }
+      function showFiles() {
+        files.replaceChildren();
+        Array.from(picker.files).forEach(function (f, i, selected) {
+          var li = el('li', { text: f.name + ' (' + f.size + ' B) ' });
+          if (options.order) {
+            [-1, 1].forEach(function (step) {
+              if (i + step < 0 || i + step >= selected.length) return;
+              li.appendChild(el('button', { type: 'button', text: step < 0 ? '↑' : '↓', 'aria-label': (step < 0 ? S.w19Up : S.w19Down) + ' ' + f.name, onclick: function () {
+                var dt = new DataTransfer(), next = selected.slice();
+                next[i] = selected[i + step]; next[i + step] = f;
+                next.forEach(function (item) { dt.items.add(item); }); picker.files = dt.files; clear(); showFiles();
+              } }));
+            });
+          }
+          files.appendChild(li);
+        });
+      }
+      picker.addEventListener('change', function () { clear(); showFiles(); });
+      if (input) input.addEventListener('input', clear);
+      if (mode) mode.addEventListener('change', clear);
+      w19Disposers.push(clear);
+      w19Receivers[k] = function (file) {
+        var tr = new DataTransfer(); tr.items.add(file); picker.files = tr.files; clear(); showFiles();
+        var section = picker.closest('.dtsec');
+        if (section && (section.hidden || section.style.display === 'none')) { var search = wrap.querySelector('input[type=search]'); if (search) { search.value = ''; search.dispatchEvent(new Event('input', { bubbles: true })); } }
+        picker.scrollIntoView({ block: 'center' }); picker.focus({ preventScroll: true });
+        if (!options.extra) button.click();
+      };
+      wrap.appendChild(el('h2', { text: S[k] }));
+      wrap.appendChild(el('p', { class: 'muted', text: S[k + 'D'] }));
+      wrap.appendChild(el('div', { class: 'dtrow' }, [picker].concat(input ? [input] : [], mode ? [mode] : [], [button])));
+      wrap.appendChild(files); wrap.appendChild(text); wrap.appendChild(result);
+      wrap.appendChild(el('div', { class: 'dtrow' }, handoff ? [link, handoff] : [link]));
+    }
+    var w19Disposers = [], w19Receivers = Object.create(null);
+    async function w19Read(file) { return new Uint8Array(await file.arrayBuffer()); }
+    function w19Worker(op, buffers, extra) {
+      return new Promise(function (resolve, reject) {
+        var worker = new Worker('file-tools-worker.js');
+        var timer = setTimeout(function () { worker.terminate(); reject(Error(S.w19Timeout)); }, 20000);
+        function end() { clearTimeout(timer); worker.terminate(); }
+        worker.onerror = function () { end(); reject(Error(S.w19ErrorWorker)); };
+        worker.onmessage = function (e) { end(); if (e.data.error) reject(Error(e.data.error)); else resolve(e.data); };
+        worker.postMessage({ op: op, buffers: buffers, extra: extra }, buffers.map(function (v) { return v.buffer; }));
+      });
+    }
+    w19Add('w19Zip', { multiple: true, next: 'w19Unzip' }, async function (files) {
+      var r = await w19Worker('zip', await Promise.all(files.map(w19Read)), files.map(function (f) { return f.name; }));
+      return { data: r.bytes, type: 'application/zip', name: 'archive.zip' };
+    });
+    w19Add('w19Unzip', { accept: '.zip,application/zip' }, async function (files) {
+      var file = files[0], r = await w19Worker('list', [await w19Read(file)]);
+      var list = el('ul', { dir: 'auto' }), urls = [];
+      r.list.forEach(function (entry) {
+        var row = el('li', { text: entry.name + ' (' + entry.originalSize + ' B) ' });
+        if (entry.name && !/[\\/]$/.test(entry.name) && entry.originalSize <= 5 * 1024 * 1024) {
+          var dl = el('button', { text: S.w19Extract, onclick: async function () {
+            dl.disabled = true;
+            try {
+              var item = await w19Worker('extract', [await w19Read(file)], entry.name);
+              if (!dl.isConnected) return;
+              var base = entry.name.split(/[\\/]/).pop().replace(/[\x00-\x1f\x7f]/g, '_');
+              var url = URL.createObjectURL(new Blob([item.bytes], { type: 'application/octet-stream' }));
+              var anchor = el('a', { href: url, download: base && base !== '.' && base !== '..' ? base : 'entry.bin', text: S.w19Save });
+              dl.replaceWith(anchor); urls.push(url);
+            } catch (e) { if (dl.isConnected) { dl.disabled = false; row.appendChild(el('span', { text: ' ' + S.w19Error + e.message })); } }
+          } });
+          row.appendChild(dl);
+        }
+        list.appendChild(row);
+      });
+      return { text: S.w19Entries.replace('{n}', r.list.length), node: list, cleanup: function () { urls.forEach(function (url) { URL.revokeObjectURL(url); }); } };
+    });
+    w19Add('w19Merge', { multiple: true, min: 2, order: true, next: 'w19Pdf', accept: '.pdf,application/pdf' }, async function (files) {
+      var r = await w19Worker('pdf', await Promise.all(files.map(w19Read)), null);
+      return { data: r.bytes, type: 'application/pdf', name: 'merged.pdf', text: S.w19Pages.replace('{n}', r.count) };
+    });
+    w19Add('w19Pdf', { accept: '.pdf,application/pdf', extra: '1-3, 5, 7-9' }, async function (files, pages) {
+      var r = await w19Worker('pdf', await Promise.all(files.map(w19Read)), pages);
+      return { data: r.bytes, type: 'application/pdf', name: 'selected-pages.pdf', text: S.w19Pages.replace('{n}', r.count) };
+    });
+    w19Add('w19B64', { choices: [S.w19Encode, S.w19Decode] }, async function (files, extra, mode) {
+      var f = files[0], bytes = await w19Read(f);
+      if (mode === 0) return { data: bytesToB64(bytes), type: 'text/plain', name: f.name + '.b64' };
+      var raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/[\r\n\t ]/g, '');
+      var name = /\.b64$/i.test(f.name) ? f.name.slice(0, -4) : 'decoded.bin';
+      return { data: b64ToBytes(raw), name: name || 'decoded.bin' };
+    });
+    w19Add('w19Meta', { head: true }, async function (files) {
+      var f = files[0], info = fileToolInspect(await w19Read(f.slice(0, 32)));
+      return { text: [f.name, S.w19Size + ': ' + f.size + ' B', 'MIME: ' + (f.type || S.w19Unknown), S.w19Modified + ': ' + new Date(f.lastModified).toISOString(), S.w19Signature + ': ' + (info.signature || S.w19Unknown), 'Hex: ' + info.hex, 'ASCII: ' + info.ascii].join('\n') };
+    });
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -12489,7 +12710,7 @@
     });
 
     wrap.confirmWorkbenchReplace = wbSql.confirmReplace;
-    wrap.disposeWorkbench = function () { window.removeEventListener('hashchange', clxRoute); disposeScratch(); wbSql.dispose(); var gitPane=wrap.querySelector('#lp-git-snapshot-pane'); if(gitPane)gitPane.disposeSnapshot(); };
+    wrap.disposeWorkbench = function () { window.removeEventListener('hashchange', clxRoute); disposeScratch(); w19Disposers.forEach(function (cleanup) { cleanup(); }); wbSql.dispose(); var gitPane=wrap.querySelector('#lp-git-snapshot-pane'); if(gitPane)gitPane.disposeSnapshot(); };
     return wrap;
   }
 
@@ -13930,6 +14151,66 @@
     return { ok: true, hex: c.hex, rgb: c.rgb, hsl: c.hsl, cmyk: rgbToCmyk(rgb[0], rgb[1], rgb[2]), hsv: rgbToHsv(rgb[0], rgb[1], rgb[2]), hwb: rgbToHwb(rgb[0], rgb[1], rgb[2]) };
   }
 
+  /* ---- Local file tools ---- */
+  var FILE_TOOL_CAP = 20 * 1024 * 1024;
+  function fileToolZip(api, entries) {
+    var files = Object.create(null), used = 0;
+    if (!entries.length || entries.length > 100) throw Error('File count must be 1–100');
+    entries.forEach(function (entry) {
+      var name = entry.name;
+      if (!name || name === '.' || name === '..' || /[\\/\x00-\x1f]/.test(name) || Object.prototype.hasOwnProperty.call(files, name)) throw Error('Duplicate or unsupported filename: ' + name);
+      used += entry.bytes.length;
+      if (used > FILE_TOOL_CAP) throw Error('Input exceeds 20 MiB');
+      files[name] = entry.bytes;
+    });
+    return api.zipSync(files, { level: 1 });
+  }
+  function fileToolZipList(api, bytes) {
+    var entries = [];
+    if (bytes.length > FILE_TOOL_CAP) throw Error('Input exceeds 20 MiB');
+    api.unzipSync(bytes, { filter: function (info) {
+      if (entries.length >= 1000) throw Error('Archive exceeds 1000 entries');
+      entries.push(info);
+      return false;
+    } });
+    return entries;
+  }
+  function fileToolZipExtract(api, bytes, name) {
+    var list = fileToolZipList(api, bytes).filter(function (info) { return info.name === name; });
+    if (list.length !== 1 || /[\\/]$/.test(name) || list[0].originalSize > 5 * 1024 * 1024) throw Error('Choose one unique file entry of up to 5 MiB');
+    var extracted = api.unzipSync(bytes, { filter: function (info) { return info.name === name; } });
+    if (!extracted[name] || extracted[name].length !== list[0].originalSize) throw Error('Invalid entry size');
+    return extracted[name];
+  }
+  function fileToolPages(text, total) {
+    var selected = [];
+    String(text || '').trim().split(',').forEach(function (part) {
+      var m = part.match(/^\s*([1-9]\d*)\s*(?:-\s*([1-9]\d*)\s*)?$/);
+      if (!m || +m[1] > +(m[2] || m[1]) || +(m[2] || m[1]) > total || selected.length + (+(m[2] || m[1]) - +m[1] + 1) > 500) throw Error('Invalid page range (max 500 output pages)');
+      for (var n = +m[1]; n <= +(m[2] || m[1]); n++) selected.push(n - 1);
+    });
+    return selected;
+  }
+  async function fileToolPdf(api, buffers, pages) {
+    var out = await api.PDFDocument.create(), count = 0;
+    for (var i = 0; i < buffers.length; i++) {
+      var doc = await api.PDFDocument.load(buffers[i], { updateMetadata: false });
+      var ix = pages == null ? doc.getPageIndices() : fileToolPages(pages, doc.getPageCount());
+      count += ix.length;
+      if (count > 500) throw Error('Maximum 500 output pages');
+      var copied = await out.copyPages(doc, ix);
+      copied.forEach(function (p) { out.addPage(p); });
+    }
+    if (!count) throw Error('No pages selected');
+    return { bytes: await out.save(), count: count };
+  }
+  function fileToolInspect(bytes) {
+    var hex = Array.from(bytes, function (v) { return ('0' + v.toString(16)).slice(-2); }).join(' ');
+    var checks = [['25 50 44 46 2d', 'PDF'], ['89 50 4e 47 0d 0a 1a 0a', 'PNG'], ['ff d8 ff', 'JPEG'], ['47 49 46 38 37 61', 'GIF87a'], ['47 49 46 38 39 61', 'GIF89a'], ['50 4b 03 04', 'ZIP'], ['50 4b 05 06', 'ZIP'], ['1f 8b 08', 'GZIP'], ['7f 45 4c 46', 'ELF'], ['00 61 73 6d', 'WebAssembly'], ['53 51 4c 69 74 65 20 66 6f 72 6d 61 74 20 33 00', 'SQLite 3']];
+    var match = checks.find(function (row) { return hex === row[0] || hex.indexOf(row[0] + ' ') === 0; });
+    return { hex: hex, ascii: Array.from(bytes, function (v) { return v >= 32 && v < 127 ? String.fromCharCode(v) : '.'; }).join(''), signature: match ? match[1] : '' };
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -13989,5 +14270,6 @@
            globToRegExp: globToRegExp, globMatch: globMatch, globTestAll: globTestAll, todoExtract: todoExtract, LOC_LANGS: LOC_LANGS, locCount: locCount, CC_TYPES: CC_TYPES, ccParseLine: ccParseLine, changelogGen: changelogGen, ccLint: ccLint, htmlToJsx: htmlToJsx, h2jStyle: h2jStyle, patchApply: patchApply, merge3Texts: merge3Texts, jsonToDDL: jsonToDDL, rowsToInsert: rowsToInsert, jsonFlatten: jsonFlatten, jsonUnflatten: jsonUnflatten, jsonDeepMerge: jsonDeepMerge, jsonPaths: jsonPaths, jsSchemaGen: jsSchemaGen, jsSchemaMerge: jsSchemaMerge, jsoncStrip: jsoncStrip,
            glassCss: glassCss, neumCss: neumCss, gridCss: gridCss, flexCss: flexCss, xfrmCss: xfrmCss, kfCss: kfCss, KF_PRESETS: KF_PRESETS, filterCss: filterCss, spinnerCss: spinnerCss, buttonCss: buttonCss, scrollbarCss: scrollbarCss, clampCalc: clampCalc, FONT_STACKS: FONT_STACKS, specificityCalc: specificityCalc,
            harmColors: harmColors, CVD_MATRICES: CVD_MATRICES, cvdSimulate: cvdSimulate, NAMED_COLORS: NAMED_COLORS, namedColorFilter: namedColorFilter, rgbToCmyk: rgbToCmyk, cmykToRgb: cmykToRgb, rgbToHsv: rgbToHsv, hsvToRgb: hsvToRgb, rgbToHwb: rgbToHwb, hwbToRgb: hwbToRgb, colorAll: colorAll,
+           fileToolZip: fileToolZip, fileToolZipList: fileToolZipList, fileToolZipExtract: fileToolZipExtract, fileToolPages: fileToolPages, fileToolPdf: fileToolPdf, fileToolInspect: fileToolInspect,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

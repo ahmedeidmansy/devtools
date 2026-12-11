@@ -188,6 +188,10 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Colour-blindness simulator (protanopia, deuteranopia, tritanopia approximations)
 - CSS named colours reference: all 148 with swatches and filter
 - Colour spaces: CMYK / HSV / HWB alongside hex, RGB, HSL
+- Create ZIP archives and browse or download individual ZIP entries locally.
+- Merge PDFs in a chosen order or extract selected pages with vendored pdf-lib 1.17.1 (MIT). Page copying does not preserve all document-level features.
+- Base64 file converter and 32-byte file header/metadata inspector.
+- Handoffs: inspect a newly created ZIP or select pages from a newly merged PDF without downloading and re-uploading the intermediate file.
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

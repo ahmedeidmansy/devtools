@@ -1,0 +1,34 @@
+'use strict';
+const assert = require('node:assert/strict');
+const D = require('../devtools.js');
+const zip = require('../vendor/fflate/fflate.js');
+const pdf = require('../vendor/pdf-lib/pdf-lib.min.js');
+async function test() {
+  const a = { name: 'résumé.txt', bytes: new TextEncoder().encode('hello') };
+  const b = { name: 'empty.txt', bytes: new Uint8Array() };
+  const z = D.fileToolZip(zip, [a, b]);
+  assert.deepEqual(D.fileToolZipList(zip, z).map(x => x.name), [a.name, b.name]);
+  assert.deepEqual(D.fileToolZipExtract(zip, z, a.name), a.bytes);
+  assert.deepEqual(D.fileToolZipExtract(zip, z, b.name), b.bytes);
+  assert.throws(() => D.fileToolZip(zip, [a, a]));
+  assert.throws(() => D.fileToolZip(zip, [{ name: '../x', bytes: a.bytes }]));
+  const names = Object.create(null);
+  for (let i = 0; i < 1001; i++) names[i + '.txt'] = b.bytes;
+  assert.throws(() => D.fileToolZipList(zip, zip.zipSync(names)), /1000/);
+  assert.throws(() => D.fileToolZipExtract(zip, z, 'not-present'));
+  assert.throws(() => D.fileToolZipExtract(zip, zip.zipSync({ 'too-big': new Uint8Array(5 * 1024 * 1024 + 1) }), 'too-big'));
+  assert.deepEqual(D.fileToolPages('3, 1-2', 3), [2, 0, 1]);
+  for (const input of ['', '0', '2-1', '6', '1,', '1-99999999999999999']) assert.throws(() => D.fileToolPages(input, 5));
+  const d1 = await pdf.PDFDocument.create(), d2 = await pdf.PDFDocument.create();
+  d1.addPage([100, 100]); d1.addPage([200, 200]); d2.addPage([300, 300]);
+  const [p1, p2] = await Promise.all([d1.save(), d2.save()]);
+  const merged = await D.fileToolPdf(pdf, [p1, p2], null);
+  assert.equal(merged.count, 3);
+  assert.deepEqual((await pdf.PDFDocument.load(merged.bytes)).getPages().map(p => p.getWidth()), [100, 200, 300]);
+  const split = await D.fileToolPdf(pdf, [merged.bytes], '3,1');
+  assert.deepEqual((await pdf.PDFDocument.load(split.bytes)).getPages().map(p => p.getWidth()), [300, 100]);
+  assert.deepEqual(D.fileToolInspect(new TextEncoder().encode('%PDF-')), {hex: '25 50 44 46 2d', ascii: '%PDF-', signature: 'PDF'});
+  assert.equal(D.fileToolInspect(new Uint8Array()).signature, '');
+  console.log('file tools ok');
+}
+test().catch(err => { console.error(err); process.exitCode = 1; });
