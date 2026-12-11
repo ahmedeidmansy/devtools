@@ -3603,6 +3603,11 @@
     { search: 'image redaction opaque black boxes hide personal data screenshot حجب تنقيح صورة' },
     { search: 'image text watermark photo copyright label علامة مائية صورة' },
     { search: 'image to ASCII art text terminal فن نصي صورة' },
+    { search: 'prompt template fill preview variables json قالب مطالبة متغيرات' },
+    { search: 'chat message jsonl transcript role content محادثة رسائل' },
+    { search: 'markdown outline table contents toc headings anchors جدول محتويات عناوين' },
+    { search: 'git remote url parser scp ssh https عنوان مستودع' },
+    { search: 'responsive image srcset width density descriptor attribute صور متجاوبة' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7621,6 +7626,29 @@
       w20Count: "Boxes added: {n}",
       w20Confirm: "Add at least one box and clear any unfinished selection before exporting.",
       w20Replace: "Replace the current redaction image and discard its boxes?",
+      w21Prompt: "Prompt template preview",
+      w21PromptD: "Substitute named values from a JSON object into a text template. Missing values stay visible. Nothing is sent to a model.",
+      w21Chat: "Chat messages to JSONL or text",
+      w21ChatD: "Convert an array of simple role and text messages without dropping unsupported fields: those inputs are rejected.",
+      w21Toc: "Markdown outline and table of contents",
+      w21TocD: "Build a nested outline from Markdown headings. Anchor links are approximate and depend on your renderer.",
+      w21Git: "Git remote URL parser",
+      w21GitD: "Separate the protocol, host, user and repository path from a remote address. No network requests.",
+      w21Src: "Responsive image srcset builder",
+      w21SrcD: "Enter one image URL and width or density descriptor per line and get a srcset attribute value.",
+      w21Tpl: "Template text",
+      w21Vars: "JSON values",
+      w21Missing: "Unfilled variables: ",
+      w21ChatIn: "JSON message array",
+      w21Transcript: "Plain text transcript",
+      w21Markdown: "Markdown source",
+      w21Plain: "Outline only",
+      w21Anchor: "Include approximate anchor links",
+      w21Remote: "Git remote address",
+      w21SrcIn: "Image URL and descriptor rows",
+      w21Width: "Width (w)",
+      w21Density: "Pixel density (x)",
+      w21Run: "Generate",
       genBtn: 'Generate',
     },
     ar: {
@@ -8047,6 +8075,29 @@
       w20Count: "عدد المربعات المضافة: {n}",
       w20Confirm: "أضف مربعًا واحدًا على الأقل وأكمل التحديد المعلّق قبل التصدير.",
       w20Replace: "هل تريد استبدال صورة الحجب الحالية وحذف مربعاتها؟",
+      w21Prompt: "معاينة قالب مطالبة",
+      w21PromptD: "استبدل المتغيرات المسماة بقيم من كائن JSON في قالب نصي. تظل القيم الناقصة ظاهرة. لا يُرسل شيء إلى أي نموذج.",
+      w21Chat: "تحويل رسائل المحادثة إلى JSONL أو نص",
+      w21ChatD: "حوّل مصفوفة رسائل بسيطة تضم الدور والنص. تُرفض المدخلات ذات الحقول غير المدعومة بدل حذفها.",
+      w21Toc: "مخطط Markdown وجدول المحتويات",
+      w21TocD: "أنشئ مخططًا متداخلًا من العناوين في Markdown. روابط العناوين تقريبية وتعتمد على طريقة العرض.",
+      w21Git: "تحليل عنوان مستودع Git البعيد",
+      w21GitD: "افصل البروتوكول والمضيف والمستخدم ومسار المستودع من العنوان. لا تُرسل طلبات عبر الشبكة.",
+      w21Src: "إنشاء srcset للصور المتجاوبة",
+      w21SrcD: "أدخل عنوان صورة ووصف العرض أو الكثافة في كل سطر للحصول على قيمة سمة srcset.",
+      w21Tpl: "نص القالب",
+      w21Vars: "قيم JSON",
+      w21Missing: "متغيرات بلا قيم: ",
+      w21ChatIn: "مصفوفة الرسائل بصيغة JSON",
+      w21Transcript: "نص المحادثة",
+      w21Markdown: "مصدر Markdown",
+      w21Plain: "المخطط فقط",
+      w21Anchor: "أضف روابط عناوين تقريبية",
+      w21Remote: "عنوان مستودع Git البعيد",
+      w21SrcIn: "سطور عناوين الصور وقيمها",
+      w21Width: "العرض (w)",
+      w21Density: "كثافة البكسل (x)",
+      w21Run: "ولّد",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -12884,6 +12935,37 @@
     w20Card('w20Mark', 'mark');
     w20Card('w20AsciiArt', 'ascii');
 
+    /* ---- Developer text utility cards ---- */
+    function w21Add(key, inputs, modes, run) {
+      var out = w12out(), notes = el('p', { class: 'muted', 'aria-live': 'polite' });
+      var boxes = inputs.map(function (entry) { return el('textarea', { class: 'dt', dir: 'ltr', spellcheck: 'false', 'aria-label': entry[0], placeholder: entry[0], style: 'min-height:84px' }); });
+      var select = modes ? el('select', { class: 'dt', 'aria-label': S.w19Mode }, modes.map(function (entry) { return el('option', { value: entry[0], text: entry[1] }); })) : null;
+      function clear() { out.textContent = ''; out.classList.remove('err'); notes.textContent = ''; }
+      function convert() {
+        clear();
+        try {
+          var result = run(boxes.map(function (box) { return box.value; }), select ? select.value : '');
+          out.textContent = typeof result === 'string' ? result : result.body;
+          if (typeof result === 'object' && result.missing.length) notes.textContent = S.w21Missing + result.missing.join(', ');
+        } catch (e) { out.classList.add('err'); out.textContent = S.w19Error + e.message; }
+      }
+      wrap.appendChild(el('h2', { text: S[key] }));
+      wrap.appendChild(el('p', { class: 'muted', text: S[key + 'D'] }));
+      boxes.forEach(function (box, i) {
+        if (inputs[i][1]) box.value = inputs[i][1];
+        box.addEventListener('input', clear); wrap.appendChild(box);
+      });
+      if (select) select.addEventListener('change', clear);
+      var button = el('button', { type: 'button', text: S.w21Run, onclick: convert });
+      wrap.appendChild(el('div', { class: 'dtrow' }, select ? [select, button] : [button]));
+      wrap.appendChild(notes); wrap.appendChild(out);
+    }
+    w21Add('w21Prompt', [[S.w21Tpl, 'Summarize {{ topic }} for {{ audience }}.'], [S.w21Vars, '{"topic":"CSS grid","audience":"new developers"}']], null, function (s) { return fillPromptTemplate(s[0], JSON.parse(s[1] || '{}')); });
+    w21Add('w21Chat', [[S.w21ChatIn, '[{"role":"user","content":"Hello"}]']], [['jsonl', 'JSONL'], ['transcript', S.w21Transcript]], function (s, mode) { return chatTextFormat(s[0], mode); });
+    w21Add('w21Toc', [[S.w21Markdown, '# Guide\n## Setup\n## Usage']], [['plain', S.w21Plain], ['anchors', S.w21Anchor]], function (s, mode) { return markdownOutline(window.markdownit(), s[0], mode === 'anchors'); });
+    w21Add('w21Git', [[S.w21Remote, 'git@example.org:group/project.git']], null, function (s) { return JSON.stringify(gitRemoteParts(s[0]), null, 2); });
+    w21Add('w21Src', [[S.w21SrcIn, 'thumbnail.webp 480w\nlarge.webp 960w']], [['width', S.w21Width], ['density', S.w21Density]], function (s, mode) { return responsiveSrcset(s[0], mode); });
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -14520,6 +14602,80 @@
     return rows.join('\n');
   }
 
+  /* ---- Developer text helpers ---- */
+  function fillPromptTemplate(template, variables) {
+    if (!variables || typeof variables !== 'object' || Array.isArray(variables)) throw Error('Expected a JSON object');
+    if (typeof template !== 'string' || template.length > 100000) throw Error('Expected a template no longer than 100000 characters');
+    var found = new Set(), missing = new Set(), size = 0;
+    var body = template.replace(/\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}/g, function (token, key) {
+      found.add(key);
+      if (!Object.prototype.hasOwnProperty.call(variables, key)) { missing.add(key); return token; }
+      var v = variables[key];
+      var value = typeof v === 'string' ? v : JSON.stringify(v);
+      size += value.length; if (size > 1000000) throw Error('Expanded values exceed 1000000 characters');
+      return value;
+    });
+    return { body: body, variables: Array.from(found), missing: Array.from(missing) };
+  }
+  function chatTextFormat(raw, mode) {
+    if (raw.length > 250000) throw Error('Input exceeds 250000 characters');
+    var items = JSON.parse(raw);
+    if (!Array.isArray(items) || items.length > 1000) throw Error('Expected an array of at most 1000 messages');
+    var result = items.map(function (row, i) {
+      if (!row || Array.isArray(row) || typeof row !== 'object' || typeof row.role !== 'string' || !/^(system|developer|user|assistant|tool)$/.test(row.role) || typeof row.content !== 'string' || Object.keys(row).some(function (k) { return k !== 'role' && k !== 'content'; })) throw Error('Message ' + (i + 1) + ': expected only role and string content');
+      return mode === 'transcript' ? row.role.toUpperCase() + '\n' + row.content : JSON.stringify({ role: row.role, content: row.content });
+    });
+    return result.join(mode === 'transcript' ? '\n\n' : '\n');
+  }
+  function markdownOutline(md, source, withLinks) {
+    if (source.length > 200000) throw Error('Input exceeds 200000 characters');
+    var tokens = md.parse(source, {}), result = [], used = new Set();
+    for (var i = 0; i < tokens.length; i++) {
+      var open = tokens[i], inner = tokens[i + 1];
+      if (open.type !== 'heading_open' || open.level !== 0 || !inner || inner.type !== 'inline') continue;
+      var text = (inner.children || []).map(function (t) { return ['text', 'code_inline', 'image'].indexOf(t.type) >= 0 ? t.content : (t.type === 'softbreak' || t.type === 'hardbreak') ? ' ' : ''; }).join('').trim();
+      if (!text) continue;
+      var root = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_\-\s]/gu, '').replace(/ /g, '-').replace(/[\t\n\r]/g, '');
+      if (!root) root = 'section';
+      var id = root, j = 1;
+      while (used.has(id)) id = root + '-' + j++;
+      used.add(id);
+      result.push({ depth: +open.tag.slice(1), label: text, id: id });
+    }
+    var base = result.reduce(function (level, h) { return Math.min(level, h.depth); }, 6);
+    return result.map(function (h) {
+      var title = h.label.replace(/[\\\[\]<>`]/g, '\\$&');
+      return '  '.repeat(h.depth - base) + '- ' + (withLinks ? '[' + title + '](#' + encodeURIComponent(h.id) + ')' : title);
+    }).join('\n');
+  }
+  function gitRemoteParts(input) {
+    var value = String(input).trim(), protocol, host, user, path, port;
+    if (value.length > 2000 || /\s/.test(value)) throw Error('Enter one remote address without whitespace');
+    if (/^(https?|ssh|git):\/\//i.test(value)) {
+      var u = new URL(value);
+      if (!u.hostname || u.password || u.search || u.hash) throw Error('Passwords, query strings and fragments are not supported');
+      protocol = u.protocol.slice(0, -1); host = u.hostname; user = u.username; path = u.pathname.replace(/^\/+/, ''); port = u.port;
+    } else {
+      var s = value.match(/^(?:([^@:/]+)@)?([a-z\d.-]+):([^:]+)$/i);
+      if (!s || /^[a-z]:[\\/]/i.test(value)) throw Error('Expected an HTTPS, SSH, git:// or SCP-style remote');
+      protocol = 'ssh (SCP-style)'; user = s[1] || ''; host = s[2]; path = s[3]; port = '';
+    }
+    if (!path || /[\\\x00-\x1f?#]/.test(path)) throw Error('Missing or unsupported repository path');
+    return { protocol: protocol, host: host, port: port, user: user, path: path, repository: path.replace(/\/$/, '').split('/').pop().replace(/\.git$/i, '') };
+  }
+  function responsiveSrcset(s, mode) {
+    var rows = String(s).split(/\r?\n/).filter(function (ln) { return ln.trim(); }), used = new Set();
+    if (!rows.length || rows.length > 100) throw Error('Enter 1–100 candidate rows');
+    return rows.map(function (row) {
+      var p = row.trim().match(/^(\S+)\s+(\S+)$/);
+      if (!p || /[,<>"'&]/.test(p[1]) || /^(?!https?:)[a-z][\w+.-]*:/i.test(p[1])) throw Error('Use one HTTP(S) or relative image URL, a space and a descriptor on each line');
+      var n = mode === 'width' ? p[2].match(/^([1-9]\d*)w$/) : p[2].match(/^((?:\d+(?:\.\d+)?|\.\d+))x$/);
+      if (!n || +n[1] <= 0 || !Number.isFinite(+n[1]) || used.has(+n[1])) throw Error('Descriptors must be positive, unique and all of the chosen type');
+      used.add(+n[1]);
+      return p[1] + ' ' + +n[1] + (mode === 'width' ? 'w' : 'x');
+    }).join(',\n');
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -14581,5 +14737,6 @@
            harmColors: harmColors, CVD_MATRICES: CVD_MATRICES, cvdSimulate: cvdSimulate, NAMED_COLORS: NAMED_COLORS, namedColorFilter: namedColorFilter, rgbToCmyk: rgbToCmyk, cmykToRgb: cmykToRgb, rgbToHsv: rgbToHsv, hsvToRgb: hsvToRgb, rgbToHwb: rgbToHwb, hwbToRgb: hwbToRgb, colorAll: colorAll,
            fileToolZip: fileToolZip, fileToolZipList: fileToolZipList, fileToolZipExtract: fileToolZipExtract, fileToolPages: fileToolPages, fileToolPdf: fileToolPdf, fileToolInspect: fileToolInspect,
            rasterRect: rasterRect, rasterDragRect: rasterDragRect, rasterTurn: rasterTurn, rasterAscii: rasterAscii,
+           fillPromptTemplate: fillPromptTemplate, chatTextFormat: chatTextFormat, markdownOutline: markdownOutline, gitRemoteParts: gitRemoteParts, responsiveSrcset: responsiveSrcset,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
