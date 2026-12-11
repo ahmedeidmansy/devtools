@@ -1865,6 +1865,7 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
     var rg = D.exifParse(jpegBE.buffer.slice(jpegBE.byteOffset, jpegBE.byteOffset + jpegBE.length));
     assert.ok(rg.ok, rg.err);
     assert.strictEqual(rg.fields.GPSDecimal, '51.500000, -0.075000');
+    assert.ok(!('GPSIFD' in rg.fields) && !('ExifIFD' in rg.fields), 'pointer tags hidden');
   })();
   // code-to-image tokenizer + opts
   var toks = D.codeImageTokens('const x = "s"; // c', 'js');

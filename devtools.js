@@ -6495,6 +6495,7 @@
       if (entry + 12 > dv.byteLength) return;
       var tag = dv.getUint16(entry, le);
       var name = tags[tag];
+      if (tag === 0x8769 || tag === 0x8825) name = null;
       if (name && !out[name]) {
         var v = exifReadValue(dv, tiff, entry, le);
         if (v !== null && v !== '' && !(Array.isArray(v) && !v.length)) out[name] = v;
