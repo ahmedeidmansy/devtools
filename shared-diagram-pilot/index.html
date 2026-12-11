@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://hvtavexqkikgtfdpoksp.supabase.co wss://hvtavexqkikgtfdpoksp.supabase.co; img-src blob: data:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Private diagram pilot | DevTools</title><link rel="stylesheet" href="pilot.css"></head>
+<body><main><a class="back" href="../">Back to DevTools</a><header><div><small>DEVTOOLS / PRIVATE PILOT</small><h1>Shared diagrams</h1></div><span id="connection" role="status">Signed out</span></header>
+<p class="desc">Owner-only pilot using synthetic data. Shared sample text is stored by Supabase in London, not end-to-end encrypted. Do not enter private or real project diagrams. This does not change the separate offline Mermaid tool.</p>
+<section id="login" class="card"><h2>Owner sign-in</h2><p>Only the project owner's approved GitHub account can open the room. This page places no GitHub credential in DevTools.</p><button id="sign-in">Continue with GitHub</button></section>
+<p id="result" role="status"></p>
+<section id="pilot" hidden><div class="line"><span id="revision"></span><button id="sign-out" class="secondary">Sign out</button></div>
+<section class="grid"><div class="card"><label for="source">Your Mermaid draft</label><textarea id="source" maxlength="8000" spellcheck="false" disabled></textarea><div class="actions"><button id="save" disabled>Save shared revision</button><button id="sync" class="secondary">Check for updates</button><button id="download" class="secondary">Export draft</button></div></div><div class="card"><h2>Local preview</h2><div id="preview" aria-live="polite"></div></div></section>
+<section id="conflict" class="card" hidden><h2>A newer revision was saved</h2><p>Your draft is still in the editor. Use the latest version, or combine it with your draft before saving.</p><label for="remote">Latest shared source</label><textarea id="remote" readonly></textarea><div class="actions"><button id="review" class="secondary">Keep draft for review</button><button id="take" class="secondary">Use latest shared source</button></div></section></section>
+<footer>Saves are versioned, not merged character by character. Unsaved drafts can be recovered in the same browser tab. No shared file or invitation is created from this page.</footer></main>
+<script src="vendor/supabase.js"></script><script src="pilot.js"></script></body></html>

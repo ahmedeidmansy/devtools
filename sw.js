@@ -1,9 +1,12 @@
-const CACHE = 'devtools-v42';
+const CACHE = 'devtools-v43';
 const FILES = ['./', 'index.html', 'style.css', 'devtools.js', 'boot.js', 'ai-worker.js', 'schema-worker.js', 'browser-workbench.js', 'js-sandbox-worker.mjs', 'sqlite-workbench-worker.js', 'local-projects.js', 'diagram-frame.js', 'vendor/readme/markdown-it.min.js', 'vendor/readme/highlight.min.js', 'vendor/fflate/fflate.js', 'vendor/diff3/diff3.js', 'project-recipes.js', 'git-snapshot-worker.js', 'vendor/isomorphic-git/git-read.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('devtools-v') === 0 && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  const requested = new URL(e.request.url);
+  // Auth redirects and authenticated pilot traffic must never enter the offline cache.
+  if (requested.pathname.startsWith(new URL('shared-diagram-pilot/', self.registration.scope).pathname) || requested.origin === 'https://hvtavexqkikgtfdpoksp.supabase.co') return;
   // Owner-managed QR targets must come from the current deployment, never an old offline cache.
   if (new URL(e.request.url).pathname.startsWith(new URL('go/', self.registration.scope).pathname)) return;
   e.respondWith(fetch(e.request).then(async r => {
