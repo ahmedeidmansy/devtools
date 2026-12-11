@@ -3524,6 +3524,17 @@
     { search: 'text binary bits bytes utf8 نص ثنائي بتات' },
     { search: 'rot13 caesar cipher shift letters شيفرة قيصر إزاحة' },
     { search: 'quoted printable email encoding mime ترميز بريد' },
+    { search: 'unit converter data bytes length mass temperature speed angle time وحدات تحويل' },
+    { search: 'file transfer download upload time bandwidth speed مدة تنزيل رفع نقل' },
+    { search: 'percentage calculator percent change نسبة مئوية حاسبة' },
+    { search: 'prime factorisation gcd lcm number theory أولي عوامل قاسم مضاعف' },
+    { search: 'roman numerals convert أرقام رومانية' },
+    { search: 'number words spell out english رقم كلمات إنجليزية' },
+    { search: 'iso 8601 duration parse period مدة' },
+    { search: 'week number day of year leap quarter أسبوع سنة كبيسة' },
+    { search: 'date format strftime tokens تنسيق تاريخ' },
+    { search: 'ascii85 z85 base85 encode decode ترميز' },
+    { search: 'crc32 adler32 checksum integrity بصمة تحقق سلامة' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7392,6 +7403,17 @@
       tbn: 'Text to binary and back', tbnD: 'The UTF-8 bytes of a text as 8-bit binary groups, or binary back to text.', tbnTo: 'Text to binary', tbnFrom: 'Binary to text', tbnErr: 'Not valid binary: ',
       rot: 'ROT13 / Caesar cipher', rotD: 'Shift letters by N positions in the alphabet. ROT13 (shift 13) is its own inverse. Digits and symbols are untouched. This is obfuscation, not encryption.', rotShift: 'Shift (1-25)', rotBtn: 'Apply shift', rot13: 'ROT13',
       qp: 'Quoted-printable encode / decode', qpD: 'The email encoding: UTF-8 text to quoted-printable with =XX escapes and 76-column soft line breaks, or back to text.', qpEnc: 'Encode', qpDec: 'Decode', qpErr: 'Could not decode: ',
+      unt: 'Unit converter', untD: 'Data (SI and binary), length, mass, temperature, speed, angle and time.', untDim: 'Quantity', untVal: 'Value', untFrom: 'From', untTo: 'To', untBtn: 'Convert', untErr: 'Not a number. ',
+      xfer: 'File transfer time calculator', xferD: 'How long a download or upload takes: file size and line speed, in decimal (MB) or binary (MiB) units.', xferSize: 'File size', xferSpeed: 'Speed', xferBtn: 'Calculate', xferErr: 'Check the numbers: ',
+      pct: 'Percentage calculator', pctD: 'Three kinds: what is X% of Y, X is what percent of Y, and the percentage change from X to Y.', pctOf: 'X% of Y', pctWhat: 'X is what % of Y', pctChange: 'Change from X to Y', pctBtn: 'Calculate', pctErr: 'Enter two numbers. ',
+      numth: 'Number theory', numthD: 'Primality, prime factorisation (up to 2^53), and GCD / LCM of two integers of any size.', numthPrime: 'Is it prime?', numthFact: 'Factorise', numthGl: 'GCD and LCM', numthIsP: ' is prime', numthNotP: ' is not prime', numthErr: 'Not an integer in range. ',
+      roman: 'Roman numerals', romanD: 'Integers 1 to 3999 to Roman numerals and back, with strict validation (no IIII or IC).', romanTo: 'Number to Roman', romanFrom: 'Roman to number', romanErr: 'Not convertible: ',
+      nwords: 'Number to words (English)', nwordsD: 'Spells out an integer in English words, up to trillions.', nwordsBtn: 'Spell out', nwordsErr: 'Not an integer in range. ',
+      isodur: 'ISO-8601 duration parser', isodurD: 'Reads durations like P1Y2M3DT4H5M6S or PT15M and shows the parts and the normalised form.', isodurBtn: 'Parse', isodurErr: 'Not a duration: ',
+      wkday: 'Week number and day of year', wkdayD: 'For a date: ISO week number, day of year, quarter, weekday and whether the year is a leap year.', wkdayBtn: 'Calculate', wkdayErr: 'Not a date: ', wkdayRes: 'Day {doy} of {days} · ISO week {week} ({year}) · quarter {q} · {leap}', wkdayLeap: 'leap year', wkdayNoLeap: 'not a leap year',
+      dfmt: 'Date format translator', dfmtD: 'Format a date with strftime-style tokens: %Y %y %m %d %e %H %I %M %S %p %B %b %A %a %j %%. Uses your local time zone.', dfmtFmt: 'Format', dfmtBtn: 'Format', dfmtErr: 'Could not format: ',
+      a85: 'Ascii85 / Z85 encode / decode', a85D: 'Base-85 encodings: Ascii85 (with the z shortcut for zero blocks) and Z85 for ZeroMQ. Text is treated as UTF-8; Z85 input must be a whole number of 4-byte groups.', a85Var: 'Variant', a85Enc: 'Encode', a85Dec: 'Decode', a85Err: 'Failed: ',
+      crc: 'CRC-32 / Adler-32 checksums', crcD: 'Checksums of a text (UTF-8), in hex. For integrity checks, not security: use the hash generator for that.', crcBtn: 'Checksum',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -7667,6 +7689,17 @@
       tbn: 'نص إلى ثنائي والعكس', tbnD: 'بايتات UTF-8 للنص كمجموعات ثنائية من ٨ بتات، أو الثنائي إلى نص.', tbnTo: 'نص إلى ثنائي', tbnFrom: 'ثنائي إلى نص', tbnErr: 'ثنائي غير صالح: ',
       rot: 'ROT13 / شيفرة قيصر', rotD: 'إزاحة الأحرف N مواضع في الأبجدية. ROT13 (إزاحة ١٣) عكس نفسه. الأرقام والرموز لا تتغير. هذه تعمية وليست تشفيرًا.', rotShift: 'الإزاحة (1-25)', rotBtn: 'طبّق الإزاحة', rot13: 'ROT13',
       qp: 'ترميز Quoted-printable وفكه', qpD: 'ترميز البريد الإلكتروني: نص UTF-8 إلى quoted-printable بمحارف =XX وفواصل أسطر مرنة عند ٧٦ عمودًا، أو العودة إلى نص.', qpEnc: 'رمّز', qpDec: 'فك', qpErr: 'تعذّر الفك: ',
+      unt: 'محوّل الوحدات', untD: 'بيانات (عشرية وثنائية) وطول وكتلة ودرجة حرارة وسرعة وزاوية وزمن.', untDim: 'الكمية', untVal: 'القيمة', untFrom: 'من', untTo: 'إلى', untBtn: 'حوّل', untErr: 'ليس رقمًا. ',
+      xfer: 'حاسبة مدة نقل الملفات', xferD: 'كم يستغرق تنزيل أو رفع ملف: حجم الملف وسرعة الخط، بالوحدات العشرية (MB) أو الثنائية (MiB).', xferSize: 'حجم الملف', xferSpeed: 'السرعة', xferBtn: 'احسب', xferErr: 'تحقق من الأرقام: ',
+      pct: 'حاسبة النسبة المئوية', pctD: 'ثلاثة أنواع: كم يساوي X% من Y، وX كم بالمئة من Y، ونسبة التغيّر من X إلى Y.', pctOf: 'X% من Y', pctWhat: 'X كم % من Y', pctChange: 'التغيّر من X إلى Y', pctBtn: 'احسب', pctErr: 'أدخل رقمين. ',
+      numth: 'نظرية الأعداد', numthD: 'اختبار أولية وتحليل إلى عوامل أولية (حتى 2^53)، والقاسم المشترك الأكبر والمضاعف المشترك الأصغر لعددين صحيحين أيًّا كان حجمهما.', numthPrime: 'هل هو أولي؟', numthFact: 'حلّل', numthGl: 'ق.م.أ وم.م.أ', numthIsP: ' عدد أولي', numthNotP: ' ليس أوليًا', numthErr: 'ليس عددًا صحيحًا في النطاق. ',
+      roman: 'الأرقام الرومانية', romanD: 'الأعداد الصحيحة من 1 إلى 3999 إلى أرقام رومانية والعكس، مع تحقق صارم (لا IIII ولا IC).', romanTo: 'عدد إلى روماني', romanFrom: 'روماني إلى عدد', romanErr: 'لا يمكن التحويل: ',
+      nwords: 'العدد إلى كلمات (إنجليزية)', nwordsD: 'يكتب العدد الصحيح بالكلمات الإنجليزية، حتى التريليونات.', nwordsBtn: 'اكتب بالكلمات', nwordsErr: 'ليس عددًا صحيحًا في النطاق. ',
+      isodur: 'قارئ مدد ISO-8601', isodurD: 'يقرأ مددًا مثل P1Y2M3DT4H5M6S أو PT15M ويعرض الأجزاء والصيغة المطبّعة.', isodurBtn: 'اقرأ', isodurErr: 'ليست مدة: ',
+      wkday: 'رقم الأسبوع واليوم من السنة', wkdayD: 'لأي تاريخ: رقم أسبوع ISO واليوم من السنة والربع ويوم الأسبوع وما إذا كانت السنة كبيسة.', wkdayBtn: 'احسب', wkdayErr: 'ليس تاريخًا: ', wkdayRes: 'اليوم {doy} من {days} · أسبوع ISO رقم {week} ({year}) · الربع {q} · {leap}', wkdayLeap: 'سنة كبيسة', wkdayNoLeap: 'ليست كبيسة',
+      dfmt: 'مترجم تنسيق التواريخ', dfmtD: 'نسّق تاريخًا برموز بأسلوب strftime: %Y %y %m %d %e %H %I %M %S %p %B %b %A %a %j %%. يستخدم منطقتك الزمنية المحلية.', dfmtFmt: 'التنسيق', dfmtBtn: 'نسّق', dfmtErr: 'تعذّر التنسيق: ',
+      a85: 'ترميز Ascii85 / Z85 وفكه', a85D: 'ترميزات بأساس ٨٥: Ascii85 (مع اختصار z للكتل الصفرية) وZ85 لـ ZeroMQ. يُعامل النص كـ UTF-8؛ ومدخل Z85 يجب أن يكون مجموعات كاملة من ٤ بايتات.', a85Var: 'النوع', a85Enc: 'رمّز', a85Dec: 'فك', a85Err: 'فشل: ',
+      crc: 'بصمتا CRC-32 / Adler-32', crcD: 'بصمات نص (UTF-8) بالصيغة الست عشرية. لفحوص السلامة، وليس للأمان: استخدم مولّد البصمات لذلك.', crcBtn: 'احسب البصمة',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
@@ -11451,6 +11484,107 @@
     ]));
     wrap.appendChild(qpOut);
 
+    /* ---- wave-13 cards ---- */
+    function w13num(aria, val) { return el('input', { class: 'dt', type: 'text', inputmode: 'decimal', value: val || '', 'aria-label': aria, dir: 'ltr', style: 'max-width:10em' }); }
+    function w13sel(aria, opts, def) { var s = el('select', { class: 'dt', 'aria-label': aria }, opts.map(function (o) { var n = el('option', { value: o, text: o }); if (o === def) n.setAttribute('selected', 'selected'); return n; })); return s; }
+
+    var untDim = w13sel(S.untDim, unitDims().concat(['temp']), 'data');
+    var untVal = w13num(S.untVal, '1');
+    var untFrom = w13sel(S.untFrom, unitList('data'), 'KiB');
+    var untTo = w13sel(S.untTo, unitList('data'), 'MiB');
+    var untOut = w12out();
+    function untRefresh() { var dim = untDim.value; var us = dim === 'temp' ? ['C', 'F', 'K'] : unitList(dim); [untFrom, untTo].forEach(function (sel, si) { sel.innerHTML = ''; us.forEach(function (u) { var o = el('option', { value: u, text: u }); if (u === us[si === 0 ? 0 : Math.min(1, us.length - 1)]) o.setAttribute('selected', 'selected'); sel.appendChild(o); }); }); }
+    untDim.addEventListener('change', untRefresh);
+    wrap.appendChild(el('h2', { text: S.unt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.uniD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [untDim, untVal, untFrom, el('span', { text: '\u2192' }), untTo]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var v = parseFloat(untVal.value); if (!isFinite(v)) { untOut.classList.add('err'); untOut.textContent = S.untErr; return; } var r = unitConvert(untDim.value, v, untFrom.value, untTo.value); untOut.classList.toggle('err', !r.ok); untOut.textContent = r.ok ? (untVal.value + ' ' + untFrom.value + ' = ' + (+r.out.toPrecision(12)) + ' ' + untTo.value) : S.untErr + r.err; }, text: S.untBtn })
+    ]));
+    wrap.appendChild(untOut);
+
+    var xferSize = w13num(S.xferSize, '100'), xferSizeU = w13sel(S.xferSize, ['B', 'KB', 'MB', 'GB', 'TB', 'KiB', 'MiB', 'GiB', 'TiB'], 'MiB');
+    var xferSpeed = w13num(S.xferSpeed, '100'), xferSpeedU = w13sel(S.xferSpeed, ['Kbit', 'Mbit', 'Gbit'], 'Mbit');
+    var xferOut = w12out();
+    wrap.appendChild(el('h2', { text: S.xfer }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.xferD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [xferSize, xferSizeU]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [xferSpeed, xferSpeedU, el('button', { onclick: function () { var sz = parseFloat(xferSize.value) * (UNITS.data[xferSizeU.value] || 0), sp = parseFloat(xferSpeed.value) * (UNITS.data[xferSpeedU.value] || 0); var r = transferTime(sz, sp); show(xferOut, r.ok ? { ok: true, out: r.human + ' (' + (+r.seconds.toPrecision(6)) + ' s)' } : r, S.xferErr); }, text: S.xferBtn })]));
+    wrap.appendChild(xferOut);
+
+    var pctMode = el('select', { class: 'dt', 'aria-label': S.pct }, [el('option', { value: 'of', text: S.pctOf }), el('option', { value: 'what', text: S.pctWhat }), el('option', { value: 'change', text: S.pctChange })]);
+    var pctA = w13num(S.pct, ''), pctB = w13num(S.pct, ''), pctOut = w12out();
+    wrap.appendChild(el('h2', { text: S.pct }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pctD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [pctMode, pctA, pctB, el('button', { onclick: function () { var a = parseFloat(pctA.value), b = parseFloat(pctB.value); if (!isFinite(a) || !isFinite(b)) { pctOut.classList.add('err'); pctOut.textContent = S.pctErr; return; } var r = pctCalc(pctMode.value, a, b); pctOut.classList.toggle('err', !r.ok); pctOut.textContent = r.ok ? String(+r.out.toPrecision(10)) : S.pctErr + r.err; }, text: S.pctBtn })]));
+    wrap.appendChild(pctOut);
+
+    var ntN = w13num(S.numth, ''), ntA = w13num(S.numth, '48'), ntB = w13num(S.numth, '36'), ntOut = w12out();
+    wrap.appendChild(el('h2', { text: S.numth }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.numthD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ntN,
+      el('button', { onclick: function () { var n = parseInt(ntN.value, 10); if (!Number.isSafeInteger(n)) { ntOut.classList.add('err'); ntOut.textContent = S.numthErr; return; } ntOut.classList.remove('err'); ntOut.textContent = n + (isPrime(n) ? S.numthIsP : S.numthNotP); }, text: S.numthPrime }),
+      el('button', { onclick: function () { var n = parseInt(ntN.value, 10); var r = factorize(n); show(ntOut, r.ok ? { ok: true, out: n + ' = ' + r.factors.join(' \u00d7 ') } : r, S.numthErr); }, text: S.numthFact })
+    ]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ntA, ntB,
+      el('button', { onclick: function () { try { if (!/^-?\d+$/.test(ntA.value.trim()) || !/^-?\d+$/.test(ntB.value.trim())) throw new Error('x'); ntOut.classList.remove('err'); ntOut.textContent = 'gcd = ' + gcdBig(ntA.value.trim(), ntB.value.trim()) + ' \u00b7 lcm = ' + lcmBig(ntA.value.trim(), ntB.value.trim()); } catch (e) { ntOut.classList.add('err'); ntOut.textContent = S.numthErr; } }, text: S.numthGl })
+    ]));
+    wrap.appendChild(ntOut);
+
+    var romIn = el('input', { class: 'dt', type: 'text', placeholder: '1994 / MCMXCIV', 'aria-label': S.roman, dir: 'ltr' }), romOut = w12out();
+    wrap.appendChild(el('h2', { text: S.roman }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.romanD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [romIn,
+      el('button', { onclick: function () { show(romOut, toRoman(parseInt(romIn.value, 10)), S.romanErr); }, text: S.romanTo }),
+      el('button', { onclick: function () { var r = fromRoman(romIn.value); show(romOut, r.ok ? { ok: true, out: String(r.out) } : r, S.romanErr); }, text: S.romanFrom })
+    ]));
+    wrap.appendChild(romOut);
+
+    var nwIn = w13num(S.nwords, ''), nwOut = w12out();
+    wrap.appendChild(el('h2', { text: S.nwords }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.nwordsD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [nwIn, el('button', { onclick: function () { var r = numberToWords(parseInt(nwIn.value.trim(), 10)); show(nwOut, r, S.nwordsErr); }, text: S.nwordsBtn })]));
+    wrap.appendChild(nwOut);
+
+    var durIn = el('input', { class: 'dt', type: 'text', placeholder: 'P1DT2H30M', 'aria-label': S.isodur, dir: 'ltr' }), durOut = w12out();
+    wrap.appendChild(el('h2', { text: S.isodur }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.isodurD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [durIn, el('button', { onclick: function () { var r = isoDurParse(durIn.value); show(durOut, r.ok ? { ok: true, out: isoDurFormat(r) + '  \u00b7  ' + [r.years + 'Y', r.months + 'M', r.weeks + 'W', r.days + 'D', r.hours + 'h', r.minutes + 'm', r.seconds + 's'].join(' ') } : r, S.isodurErr); }, text: S.isodurBtn })]));
+    wrap.appendChild(durOut);
+
+    var wkIn = el('input', { class: 'dt', type: 'text', placeholder: 'YYYY-MM-DD', 'aria-label': S.wkday, dir: 'ltr', style: 'max-width:11em' }), wkOut = w12out();
+    wrap.appendChild(el('h2', { text: S.wkday }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.wkdayD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [wkIn, el('button', { onclick: function () { var r = weekInfo(wkIn.value.trim()); show(wkOut, r.ok ? { ok: true, out: S.wkdayRes.replace('{doy}', r.doy).replace('{days}', r.daysInYear).replace('{week}', r.isoWeek).replace('{year}', r.isoYear).replace('{q}', r.quarter).replace('{leap}', r.leap ? S.wkdayLeap : S.wkdayNoLeap) } : r, S.wkdayErr); }, text: S.wkdayBtn })]));
+    wrap.appendChild(wkOut);
+
+    var dfDate = el('input', { class: 'dt', type: 'text', placeholder: '2023-11-14T22:13:20Z', 'aria-label': S.dfmt, dir: 'ltr' });
+    var dfFmt = el('input', { class: 'dt', type: 'text', value: '%Y-%m-%d %H:%M:%S', 'aria-label': S.dfmtFmt, dir: 'ltr' });
+    var dfmOut = w12out();
+    wrap.appendChild(el('h2', { text: S.dfmt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.dfmtD }));
+    wrap.appendChild(dfDate);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [dfFmt, el('button', { onclick: function () { show(dfmOut, dfmtFormat(dfDate.value.trim(), dfFmt.value), S.dfmtErr); }, text: S.dfmtBtn })]));
+    wrap.appendChild(dfmOut);
+
+    var a85In = w12ta(S.a85), a85Out = w12out();
+    var a85Var = el('select', { class: 'dt', 'aria-label': S.a85Var }, [el('option', { value: 'a85', text: 'Ascii85 (RFC 1924 / btoa)' }), el('option', { value: 'z85', text: 'Z85 (ZeroMQ)' })]);
+    wrap.appendChild(el('h2', { text: S.a85 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.a85D }));
+    wrap.appendChild(a85In);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [a85Var,
+      el('button', { onclick: function () { var r = ascii85Encode(new TextEncoder().encode(a85In.value), a85Var.value === 'z85'); show(a85Out, r, S.a85Err); }, text: S.a85Enc }),
+      el('button', { onclick: function () { var r = ascii85Decode(a85In.value, a85Var.value === 'z85'); show(a85Out, r.ok ? { ok: true, out: new TextDecoder('utf-8').decode(r.bytes) } : r, S.a85Err); }, text: S.a85Dec })
+    ]));
+    wrap.appendChild(a85Out);
+
+    var crcIn = w12ta(S.crc), crcOut = w12out();
+    wrap.appendChild(el('h2', { text: S.crc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.crcD }));
+    wrap.appendChild(crcIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = checksumText(crcIn.value); crcOut.classList.remove('err'); crcOut.textContent = 'CRC-32: ' + r.crc32 + '\nAdler-32: ' + r.adler32; }, text: S.crcBtn })]));
+    wrap.appendChild(crcOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -11780,6 +11914,206 @@
     return { ok: true, out: new TextDecoder('utf-8').decode(new Uint8Array(bytes)) };
   }
 
+  /* ---- wave-13: unit converter ---- */
+  var UNITS = {
+    data: { B: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12, PB: 1e15, KiB: 1024, MiB: 1048576, GiB: 1073741824, TiB: 1099511627776, PiB: 1125899906842624, bit: 0.125, Kbit: 125, Mbit: 125e3, Gbit: 125e6 },
+    length: { m: 1, km: 1000, cm: 0.01, mm: 0.001, um: 1e-6, in: 0.0254, ft: 0.3048, yd: 0.9144, mi: 1609.344, nmi: 1852 },
+    mass: { kg: 1, g: 0.001, mg: 1e-6, t: 1000, lb: 0.45359237, oz: 0.028349523125, st: 6.35029318 },
+    speed: { 'm/s': 1, 'km/h': 1 / 3.6, mph: 0.44704, knot: 0.514444, 'ft/s': 0.3048 },
+    angle: { deg: 1, rad: 180 / Math.PI, grad: 0.9, turn: 360 },
+    time: { s: 1, ms: 0.001, us: 1e-6, min: 60, h: 3600, day: 86400, week: 604800 }
+  };
+  function unitDims() { return Object.keys(UNITS); }
+  function unitList(dim) { return Object.keys(UNITS[dim] || {}); }
+  function unitConvert(dim, value, from, to) {
+    if (dim === 'temp') {
+      var c;
+      if (from === 'C') c = value; else if (from === 'F') c = (value - 32) * 5 / 9; else if (from === 'K') c = value - 273.15; else return { ok: false, err: 'Unknown unit' };
+      if (to === 'C') return { ok: true, out: c };
+      if (to === 'F') return { ok: true, out: c * 9 / 5 + 32 };
+      if (to === 'K') return { ok: true, out: c + 273.15 };
+      return { ok: false, err: 'Unknown unit' };
+    }
+    var t = UNITS[dim];
+    if (!t || !t[from] || !t[to]) return { ok: false, err: 'Unknown unit' };
+    return { ok: true, out: value * t[from] / t[to] };
+  }
+  /* ---- wave-13: transfer time ---- */
+  function fmtDuration(sec) {
+    if (!isFinite(sec)) return '?';
+    if (sec === 0) return '0 s';
+    if (sec < 1) return Math.round(sec * 1000) + ' ms';
+    var s = Math.round(sec), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+    var parts = [];
+    if (d) parts.push(d + ' d'); if (h) parts.push(h + ' h'); if (m) parts.push(m + ' min'); if (ss || !parts.length) parts.push(ss + ' s');
+    return parts.join(' ');
+  }
+  function transferTime(sizeBytes, bitsPerSec) {
+    if (!(sizeBytes >= 0) || !(bitsPerSec > 0)) return { ok: false, err: 'Need a size and a positive speed' };
+    return { ok: true, seconds: sizeBytes * 8 / bitsPerSec, human: fmtDuration(sizeBytes * 8 / bitsPerSec) };
+  }
+  /* ---- wave-13: percentage ---- */
+  function pctCalc(mode, a, b) {
+    if (mode === 'of') return { ok: true, out: a * b / 100 };
+    if (mode === 'what') { if (b === 0) return { ok: false, err: 'Division by zero' }; return { ok: true, out: a / b * 100 }; }
+    if (mode === 'change') { if (a === 0) return { ok: false, err: 'Division by zero' }; return { ok: true, out: (b - a) / Math.abs(a) * 100 }; }
+    return { ok: false, err: 'Unknown mode' };
+  }
+  /* ---- wave-13: number theory ---- */
+  function isPrime(n) {
+    if (!Number.isInteger(n) || n < 2) return false;
+    if (n % 2 === 0) return n === 2;
+    for (var i = 3; i <= Math.sqrt(n); i += 2) if (n % i === 0) return false;
+    return true;
+  }
+  function factorize(n) {
+    if (!Number.isInteger(n) || n < 2 || n > 9007199254740991) return { ok: false, err: 'Need an integer from 2 to 2^53-1' };
+    var f = [], d = 2;
+    while (d * d <= n) { while (n % d === 0) { f.push(d); n /= d; } d += d === 2 ? 1 : 2; if (d > 1e7) return { ok: false, err: 'Factor too large to find quickly' }; }
+    if (n > 1) f.push(n);
+    return { ok: true, factors: f };
+  }
+  function gcdBig(a, b) { a = BigInt(a); b = BigInt(b); if (a < 0n) a = -a; if (b < 0n) b = -b; while (b) { var t = a % b; a = b; b = t; } return a; }
+  function lcmBig(a, b) { var g = gcdBig(a, b); return g === 0n ? 0n : BigInt(a) / g * BigInt(b); }
+  /* ---- wave-13: Roman numerals ---- */
+  var ROMAN_T = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  function toRoman(n) {
+    if (!Number.isInteger(n) || n < 1 || n > 3999) return { ok: false, err: 'Need an integer from 1 to 3999' };
+    var out = '';
+    ROMAN_T.forEach(function (p) { while (n >= p[0]) { out += p[1]; n -= p[0]; } });
+    return { ok: true, out: out };
+  }
+  function fromRoman(s) {
+    var t = s.toUpperCase().trim();
+    if (!/^M{0,3}(CM|CD|D?C{0,3})?(XC|XL|L?X{0,3})?(IX|IV|V?I{0,3})?$/.test(t) || t === '') return { ok: false, err: 'Not a valid Roman numeral' };
+    var n = 0, i = 0;
+    ROMAN_T.forEach(function (p) { while (t.substr(i, p[1].length) === p[1]) { n += p[0]; i += p[1].length; } });
+    return { ok: true, out: n };
+  }
+  /* ---- wave-13: number to English words ---- */
+  var NW_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  var NW_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  var NW_SCALES = ['', 'thousand', 'million', 'billion', 'trillion'];
+  function nwHundred(n) {
+    var out = [];
+    if (n >= 100) { out.push(NW_ONES[Math.floor(n / 100)] + ' hundred'); n %= 100; }
+    if (n >= 20) { out.push(NW_TENS[Math.floor(n / 10)] + (n % 10 ? '-' + NW_ONES[n % 10] : '')); }
+    else if (n > 0) out.push(NW_ONES[n]);
+    return out.join(' ');
+  }
+  function numberToWords(n) {
+    if (!Number.isSafeInteger(n)) return { ok: false, err: 'Need a safe integer' };
+    if (n < 0) { var r = numberToWords(-n); return r.ok ? { ok: true, out: 'minus ' + r.out } : r; }
+    if (n < 20) return { ok: true, out: NW_ONES[n] };
+    var groups = [], g = 0, m = n;
+    while (m > 0) { groups.push(m % 1000); m = Math.floor(m / 1000); }
+    if (groups.length > NW_SCALES.length) return { ok: false, err: 'Too large (trillions max)' };
+    var parts = [];
+    for (var i = groups.length - 1; i >= 0; i--) if (groups[i]) parts.push(nwHundred(groups[i]) + (NW_SCALES[i] ? ' ' + NW_SCALES[i] : ''));
+    return { ok: true, out: parts.join(' ') };
+  }
+  /* ---- wave-13: ISO-8601 duration ---- */
+  function isoDurParse(s) {
+    var m = /^P(?:(\d+(?:[.,]\d+)?)Y)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)W)?(?:(\d+(?:[.,]\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(s.trim());
+    if (!m || m[0] === 'P' || m[0] === 'PT') return { ok: false, err: 'Not an ISO-8601 duration (e.g. P1DT2H30M)' };
+    function num(i) { return m[i] ? parseFloat(m[i].replace(',', '.')) : 0; }
+    return { ok: true, years: num(1), months: num(2), weeks: num(3), days: num(4), hours: num(5), minutes: num(6), seconds: num(7) };
+  }
+  function isoDurFormat(d) {
+    var out = 'P';
+    if (d.years) out += d.years + 'Y'; if (d.months) out += d.months + 'M'; if (d.weeks) out += d.weeks + 'W'; if (d.days) out += d.days + 'D';
+    var t = '';
+    if (d.hours) t += d.hours + 'H'; if (d.minutes) t += d.minutes + 'M'; if (d.seconds) t += d.seconds + 'S';
+    if (t) out += 'T' + t;
+    return out === 'P' ? 'PT0S' : out;
+  }
+  /* ---- wave-13: week number / day of year ---- */
+  function weekInfo(dateStr) {
+    var d = new Date(dateStr + (dateStr.length === 10 ? 'T00:00:00Z' : ''));
+    if (isNaN(d.getTime())) return { ok: false, err: 'Not a date (YYYY-MM-DD)' };
+    var y = d.getUTCFullYear();
+    var start = Date.UTC(y, 0, 1), doy = Math.floor((d.getTime() - start) / 86400000) + 1;
+    var t = new Date(d.getTime()); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    var yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    var week = Math.ceil((((t.getTime() - yearStart) / 86400000) + 1) / 7);
+    var leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    return { ok: true, doy: doy, isoWeek: week, isoYear: t.getUTCFullYear(), quarter: Math.floor((d.getUTCMonth()) / 3) + 1, leap: leap, daysInYear: leap ? 366 : 365, weekday: d.getUTCDay() };
+  }
+  /* ---- wave-13: date format translator (strftime subset) ---- */
+  var DFMT_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DFMT_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function dfmtFormat(dateStr, fmt) {
+    var d = new Date(dateStr);
+    if (isNaN(d.getTime())) return { ok: false, err: 'Not a date' };
+    function p2(n) { return ('0' + n).slice(-2); }
+    var map = {
+      Y: String(d.getFullYear()), y: p2(d.getYear() % 100), m: p2(d.getMonth() + 1), d: p2(d.getDate()), e: String(d.getDate()),
+      H: p2(d.getHours()), I: p2((d.getHours() % 12) || 12), M: p2(d.getMinutes()), S: p2(d.getSeconds()), p: d.getHours() < 12 ? 'AM' : 'PM',
+      B: DFMT_MONTHS[d.getMonth()], b: DFMT_MONTHS[d.getMonth()].slice(0, 3), A: DFMT_DAYS[d.getDay()], a: DFMT_DAYS[d.getDay()].slice(0, 3),
+      j: ('00' + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000)).slice(-3), '%': '%'
+    };
+    return { ok: true, out: fmt.replace(/%([YymdeHIMS pBbaAj%])/g, function (_, k) { return map[k] !== undefined ? map[k] : '%' + k; }) };
+  }
+  /* ---- wave-13: Ascii85 / Z85 ---- */
+  function ascii85Encode(bytes, useZ85) {
+    var alpha = useZ85 ? '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#' : null;
+    var out = '', i, n, j, chars;
+    for (i = 0; i < bytes.length; i += 4) {
+      var chunk = bytes.length - i >= 4 ? 4 : bytes.length - i;
+      if (useZ85 && chunk < 4) return { ok: false, err: 'Z85 needs a byte count that is a multiple of 4 (got ' + bytes.length + ')' };
+      n = 0;
+      for (j = 0; j < 4; j++) n = n * 256 + (j < chunk ? bytes[i + j] : 0);
+      if (!useZ85 && chunk === 4 && n === 0) { out += 'z'; continue; }
+      chars = [];
+      for (j = 0; j < 5; j++) { chars.unshift(useZ85 ? alpha[n % 85] : String.fromCharCode(n % 85 + 33)); n = Math.floor(n / 85); }
+      out += chars.join('').slice(0, chunk + 1);
+    }
+    return { ok: true, out: out };
+  }
+  function ascii85Decode(s, useZ85) {
+    var alpha = useZ85 ? '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#' : null;
+    var bytes = [], group = [], i, v;
+    function flushGroup() {
+      var n = 0, j;
+      for (j = 0; j < 5; j++) n = n * 85 + (j < group.length ? group[j] : 84);
+      var b = [0, 0, 0, 0];
+      for (j = 3; j >= 0; j--) { b[j] = n % 256; n = Math.floor(n / 256); }
+      for (j = 0; j < group.length - 1; j++) bytes.push(b[j]);
+    }
+    for (i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (/\s/.test(ch)) continue;
+      if (!useZ85 && ch === 'z' && group.length === 0) { bytes.push(0, 0, 0, 0); continue; }
+      v = useZ85 ? alpha.indexOf(ch) : ch.charCodeAt(0) - 33;
+      if (v < 0 || v > 84) return { ok: false, err: 'Bad character at offset ' + i };
+      group.push(v);
+      if (group.length === 5) { flushGroup(); group = []; }
+    }
+    if (group.length === 1) return { ok: false, err: 'Dangling single character' };
+    if (group.length > 1) flushGroup();
+    return { ok: true, bytes: new Uint8Array(bytes) };
+  }
+  /* ---- wave-13: CRC32 / Adler-32 ---- */
+  var CRC32_T = (function () {
+    var t = [], n, c, k;
+    for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32Bytes(b) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < b.length; i++) c = CRC32_T[(c ^ b[i]) & 255] ^ (c >>> 8);
+    return ((c ^ 0xFFFFFFFF) >>> 0);
+  }
+  function adler32Bytes(b) {
+    var a = 1, s2 = 0, i;
+    for (i = 0; i < b.length; i++) { a = (a + b[i]) % 65521; s2 = (s2 + a) % 65521; }
+    return ((s2 << 16) | a) >>> 0;
+  }
+  function checksumText(t) {
+    var b = new TextEncoder().encode(t);
+    return { ok: true, crc32: ('0000000' + crc32Bytes(b).toString(16)).slice(-8), adler32: ('0000000' + adler32Bytes(b).toString(16)).slice(-8) };
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -11833,5 +12167,6 @@
            uuid7: uuid7, idInfo: idInfo, contrastRatio: contrastRatio, HTTP_STATUS: HTTP_STATUS, httpStatusRows: httpStatusRows,
            jsonToCode: jsonToCode, jwtVerifyHs256: jwtVerifyHs256, pemWrap: pemWrap, rsaKeyPairPEM: rsaKeyPairPEM,
            wsInspect: wsInspect, wsConvert: wsConvert, wsVisible: wsVisible, rrReplace: rrReplace, linesToComma: linesToComma, commaToLines: commaToLines, pfxLines: pfxLines, wordFreq: wordFreq, stripDiacritics: stripDiacritics, smartToStraight: smartToStraight, straightToSmart: straightToSmart, invisScan: invisScan, invisStrip: invisStrip, fwToHw: fwToHw, hwToFw: hwToFw, digitsConvert: digitsConvert, textToHex: textToHex, hexToText: hexToText, textToBin: textToBin, binToText: binToText, caesar: caesar, qpEncode: qpEncode, qpDecode: qpDecode,
+           UNITS: UNITS, unitDims: unitDims, unitList: unitList, unitConvert: unitConvert, fmtDuration: fmtDuration, transferTime: transferTime, pctCalc: pctCalc, isPrime: isPrime, factorize: factorize, gcdBig: gcdBig, lcmBig: lcmBig, toRoman: toRoman, fromRoman: fromRoman, numberToWords: numberToWords, isoDurParse: isoDurParse, isoDurFormat: isoDurFormat, weekInfo: weekInfo, dfmtFormat: dfmtFormat, ascii85Encode: ascii85Encode, ascii85Decode: ascii85Decode, crc32Bytes: crc32Bytes, adler32Bytes: adler32Bytes, checksumText: checksumText,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

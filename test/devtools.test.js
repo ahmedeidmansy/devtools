@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 147, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 158, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 147);
+assert.strictEqual(D.TOOLS_META.length, 158);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 147);
+assert.strictEqual(D.TOOLS_META.length, 158);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2233,4 +2233,67 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
     assert.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
   });
   console.log('wave-12 additions ok');
+}
+
+// ---- wave-13 additions ----
+{
+  assert.strictEqual(D.unitConvert('data', 1, 'KiB', 'B').out, 1024);
+  assert.strictEqual(D.unitConvert('temp', 32, 'F', 'C').out, 0);
+  assert.strictEqual(Math.round(D.unitConvert('temp', 0, 'C', 'K').out * 100) / 100, 273.15);
+  assert.strictEqual(Math.round(D.unitConvert('length', 1, 'mi', 'km').out * 1000) / 1000, 1.609);
+  assert.strictEqual(D.unitConvert('speed', 3.6, 'km/h', 'm/s').out, 1);
+  assert.strictEqual(D.transferTime(1e6, 8e6).seconds, 1);
+  assert.strictEqual(D.transferTime(0, 8e6).human, '0 s');
+  assert.strictEqual(D.pctCalc('of', 25, 200).out, 50);
+  assert.strictEqual(D.pctCalc('what', 50, 200).out, 25);
+  assert.strictEqual(D.pctCalc('change', 100, 150).out, 50);
+  assert.strictEqual(D.pctCalc('what', 1, 0).ok, false);
+  assert.ok(D.isPrime(97)); assert.ok(!D.isPrime(1)); assert.ok(!D.isPrime(91)); assert.ok(D.isPrime(2));
+  assert.deepStrictEqual(D.factorize(360).factors, [2, 2, 2, 3, 3, 5]);
+  assert.strictEqual(String(D.gcdBig(48, 36)), '12');
+  assert.strictEqual(String(D.lcmBig(21, 6)), '42');
+  assert.strictEqual(D.toRoman(1994).out, 'MCMXCIV');
+  assert.strictEqual(D.fromRoman('MCMXCIV').out, 1994);
+  assert.strictEqual(D.toRoman(4000).ok, false);
+  assert.strictEqual(D.fromRoman('IIII').ok, false);
+  assert.strictEqual(D.fromRoman('IC').ok, false);
+  assert.strictEqual(D.numberToWords(0).out, 'zero');
+  assert.strictEqual(D.numberToWords(42).out, 'forty-two');
+  assert.strictEqual(D.numberToWords(1994).out, 'one thousand nine hundred ninety-four');
+  assert.strictEqual(D.numberToWords(-5).out, 'minus five');
+  let d = D.isoDurParse('P1Y2M3DT4H5M6S');
+  assert.deepStrictEqual([d.years, d.months, d.days, d.hours, d.minutes, d.seconds], [1, 2, 3, 4, 5, 6]);
+  assert.strictEqual(D.isoDurFormat(d), 'P1Y2M3DT4H5M6S');
+  assert.strictEqual(D.isoDurParse('PT15M').minutes, 15);
+  assert.strictEqual(D.isoDurParse('hello').ok, false);
+  let w = D.weekInfo('2026-12-11');
+  assert.strictEqual(w.doy, 345); assert.strictEqual(w.isoWeek, 50); assert.strictEqual(w.leap, false); assert.strictEqual(w.weekday, 5);
+  let w2 = D.weekInfo('2021-01-01'); assert.strictEqual(w2.isoYear, 2020); assert.strictEqual(w2.isoWeek, 53);
+  assert.ok(D.weekInfo('2024-06-01').leap);
+  const f = D.dfmtFormat('2023-11-14T22:13:20Z', '%Y-%m-%d %H:%M:%S');
+  assert.ok(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(f.out));
+  assert.strictEqual(D.dfmtFormat('nope', '%Y').ok, false);
+  assert.strictEqual(D.ascii85Encode(new TextEncoder().encode('Man '), false).out, '9jqo^');
+  assert.strictEqual(new TextDecoder().decode(D.ascii85Decode('9jqo^', false).bytes), 'Man ');
+  assert.strictEqual(D.ascii85Encode(new Uint8Array(4), false).out, 'z');
+  assert.deepStrictEqual(Array.from(D.ascii85Decode('z', false).bytes), [0, 0, 0, 0]);
+  for (const s2 of ['a', 'ab', 'abc', 'abcd', 'abcde', 'hello world, longer ascii85 test!']) {
+    const enc = D.ascii85Encode(new TextEncoder().encode(s2), false);
+    assert.strictEqual(new TextDecoder().decode(D.ascii85Decode(enc.out, false).bytes), s2);
+  }
+  for (const arr of [[0, 0, 0, 0], [1, 2, 3, 4], [0x86, 0x4F, 0xD7, 0xFB, 0x6F, 0xB9, 0x99, 0xF7], [255, 255, 255, 255]]) {
+    const enc = D.ascii85Encode(new Uint8Array(arr), true);
+    assert.ok(enc.ok);
+    assert.strictEqual(enc.out.length, arr.length / 4 * 5);
+    assert.deepStrictEqual(Array.from(D.ascii85Decode(enc.out, true).bytes), arr);
+  }
+  assert.strictEqual(D.ascii85Encode(new Uint8Array([1, 2, 3]), true).ok, false);
+  const c = D.checksumText('123456789');
+  assert.strictEqual(c.crc32, 'cbf43926');
+  assert.strictEqual(c.adler32, '091e01de');
+  ['uni','xfer','pct','numth','roman','nwords','isodur','wkday','dfmt','a85','crc'].forEach(function (k) {
+    assert.ok(typeof D.STR.en[k] === 'string' && D.STR.en[k].length > 3, 'en.' + k);
+    assert.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
+  });
+  console.log('wave-13 additions ok');
 }

@@ -1,4 +1,4 @@
-const CACHE = 'devtools-v70';
+const CACHE = 'devtools-v71';
 const FILES = ['./', 'index.html', 'style.css', 'devtools.js', 'boot.js', 'ai-worker.js', 'schema-worker.js', 'browser-workbench.js', 'js-sandbox-worker.mjs', 'sqlite-workbench-worker.js', 'local-projects.js', 'diagram-frame.js', 'vendor/readme/markdown-it.min.js', 'vendor/readme/highlight.min.js', 'vendor/fflate/fflate.js', 'vendor/diff3/diff3.js', 'project-recipes.js', 'git-snapshot-worker.js', 'vendor/isomorphic-git/git-read.min.js', 'vendor/bcryptjs/bcrypt.js', 'emoji-data.js', 'handoff-audit.js', 'handoff-ui.js', 'rag-evidence.js', 'rag-evidence-ui.js', 'vendor/prettier/standalone.js', 'vendor/prettier/babel.js', 'vendor/prettier/estree.js', 'vendor/openpgp/openpgp.min.js'];
 self.addEventListener('install', e => {
   // Per-file network precache: any failure rejects the install, so the previous

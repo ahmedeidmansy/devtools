@@ -121,6 +121,17 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Text to binary and back (UTF-8)
 - ROT13 / Caesar cipher
 - Quoted-printable encode / decode (RFC email encoding, 76-column soft breaks)
+- Unit converter: data (SI/binary), length, mass, temperature, speed, angle, time
+- File transfer time calculator (size and line speed, MB or MiB)
+- Percentage calculator (X% of Y, X as % of Y, change from X to Y)
+- Number theory: primality, prime factorisation (to 2^53), BigInt GCD / LCM
+- Roman numerals (1-3999, strict validation)
+- Number to English words (to trillions)
+- ISO-8601 duration parser (P1Y2M3DT4H5M6S and friends)
+- Week number and day of year (ISO week, quarter, leap year)
+- Date format translator (strftime-style tokens)
+- Ascii85 / Z85 encode and decode
+- CRC-32 / Adler-32 checksums
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule
