@@ -3653,6 +3653,11 @@
     { search: 'subtitle caption converter srt webvtt plain text cues time' },
     { search: 'ascii aligned text table from delimited data fixed width monospace' },
     { search: 'markdown footnote audit missing unused duplicate definitions check' },
+    { search: 'absolute posix relative path calculator normalize linux unix path' },
+    { search: 'html local anchor id audit duplicate missing fragment links' },
+    { search: 'package npm scripts inventory pre post lifecycle package.json' },
+    { search: 'intl plural rules categories locale ordinal cardinal examples' },
+    { search: 'markdown heading to html snippets h1 h2 outline template' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7887,6 +7892,19 @@
       w32FootD: "Find missing, unused and duplicate simple Markdown footnotes. Skips fenced code. This is not a full Markdown parser.",
       w32Cues: "Caption text",
       w32Data: "Delimited text",
+      w33Path: "POSIX relative path",
+      w33PathD: "Normalize two absolute POSIX paths and calculate the relative path from the first directory to the second path. No filesystem access.",
+      w33Anch: "HTML fragment link audit",
+      w33AnchD: "Find duplicate IDs and unresolved fragment-only links in pasted HTML. Reads inert markup and does not visit links.",
+      w33Scripts: "Package scripts inventory",
+      w33ScriptsD: "List scripts in package.json and show matching pre/post names when present. Commands are displayed, never executed.",
+      w33Plural: "Locale plural categories",
+      w33PluralD: "Inspect cardinal or ordinal categories for sample numbers using your browser’s Intl.PluralRules data.",
+      w33Head: "Markdown headings to HTML",
+      w33HeadD: "Extract top-level Markdown heading blocks as escaped HTML heading tags. Body text and inline formatting are dropped.",
+      w33Paths: "Base directory and target path on separate lines",
+      w33Cardinal: "Cardinal",
+      w33Ordinal: "Ordinal",
       genBtn: 'Generate',
     },
     ar: {
@@ -8529,6 +8547,19 @@
       w32FootD: "اعثر على حواشي Markdown البسيطة المفقودة أو غير المستخدمة أو المكررة. يتجاوز مقاطع الكود المسيّجة، وليس محللاً كاملاً.",
       w32Cues: "نص الترجمة",
       w32Data: "نص مفصول",
+      w33Path: "مسار POSIX نسبي",
+      w33PathD: "وحّد مسارين مطلقين بصيغة POSIX واحسب المسار النسبي من المجلد الأول إلى الهدف. لا يُفتح نظام الملفات.",
+      w33Anch: "تدقيق روابط الأجزاء في HTML",
+      w33AnchD: "اعثر على المعرّفات المكررة وروابط الأجزاء التي لا تقابل معرّفًا في HTML الملصق. لا تُفتح الروابط.",
+      w33Scripts: "جرد أوامر package.json",
+      w33ScriptsD: "اعرض الأوامر وأسماء pre وpost المطابقة عند وجودها. تُعرض الأوامر ولا تُنفّذ.",
+      w33Plural: "فئات الجمع حسب اللغة",
+      w33PluralD: "افحص فئات الأعداد الأصلية أو الترتيبية لعينة باستخدام بيانات Intl.PluralRules في المتصفح.",
+      w33Head: "عناوين Markdown إلى HTML",
+      w33HeadD: "استخرج كتل العناوين العليا كوسوم HTML مهروبة. يُحذف نص المتن والتنسيق المضمّن.",
+      w33Paths: "مجلد البداية ومسار الهدف في سطرين",
+      w33Cardinal: "أعداد أصلية",
+      w33Ordinal: "أعداد ترتيبية",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13637,6 +13668,12 @@
     w21Add('w32Table', [[S.w32Data,'team,month,total\nA,Jan,15\nB,February,20']], [[',',S.w23Comma],[';',S.w23Semi],['\t',S.w23Tab],['|',S.w23Pipe]], function(s,m){return plainTable(s[0],m);});
     w21Add('w32Foot', [[S.w21Markdown,'A statement.[^source]\n\n[^source]: Source details.\n[^draft]: Unused draft.']], null, function(s){return JSON.stringify(markdownFootnoteAudit(s[0]),null,2);});
 
+    w21Add('w33Path', [[S.w33Paths,'/project/src/app\n/project/assets/logo.svg']], null, function(s){return JSON.stringify(parsePathPair(s[0]),null,2);});
+    w21Add('w33Anch', [[S.w29Html,'<h2 id="intro">Intro</h2>\n<a href="#intro">Intro</a>\n<a href="#missing">Broken</a>']], null, function(s){return JSON.stringify(pageAnchorAudit(s[0],function(html){var t=document.createElement('template');t.innerHTML=html;return t.content;}),null,2);});
+    w21Add('w33Scripts', [['package.json','{"scripts":{"prebuild":"echo prepare","build":"tsc","test":"node --test"}}']], null, function(s){return JSON.stringify(packageScriptInventory(s[0]),null,2);});
+    w21Add('w33Plural', [[S.w27Locale,'ar'],[S.w27Values,'0 1 2 3 11 100 0.5']], [['cardinal',S.w33Cardinal],['ordinal',S.w33Ordinal]], function(s,m){return JSON.stringify(localePluralForms(s[1],s[0],m),null,2);});
+    w21Add('w33Head', [[S.w21Markdown,'# Main heading\n\n## With **emphasis**\n\nParagraph text.']], null, function(s){return simpleHeadings(window.markdownit(),s[0]);});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -15948,6 +15985,42 @@
     return {missing:Array.from(refs).filter(function(id){return !defs.has(id);}),unused:Array.from(defs.keys()).filter(function(id){return !refs.has(id);}),duplicates:Array.from(defs).filter(function(x){return x[1].length>1;}).map(function(x){return {id:x[0],lines:x[1]};})};
   }
 
+  /* ---- Local document and project checks ---- */
+  function parsePathPair(lines) {
+    var p=lines.trim().split(/\r?\n/).map(function(x){return x.trim();});
+    if(p.length!==2||!p.every(function(x){return x.startsWith('/')&&!x.startsWith('//')&&!/[\\\x00-\x1f]/.test(x)&&x.length<=2000;}))throw Error('Enter two absolute POSIX paths, one per line');
+    function parts(x){var a=[];x.split('/').forEach(function(k){if(k==='..')a.pop();else if(k&&k!=='.')a.push(k);});return a;}
+    var a=parts(p[0]),b=parts(p[1]),i=0;while(i<a.length&&a[i]===b[i])i++;
+    return {from:'/'+a.join('/'),to:'/'+b.join('/'),relative:Array(a.length-i).fill('..').concat(b.slice(i)).join('/')||'.'};
+  }
+  function pageAnchorAudit(source, parse) {
+    if(source.length>120000)throw Error('Input is too long');
+    var root=parse(source), ids=new Map(), refs=new Set();
+    Array.from(root.querySelectorAll('[id]')).forEach(function(n){var id=n.getAttribute('id');if(id)ids.set(id,(ids.get(id)||0)+1);});
+    Array.from(root.querySelectorAll('a[href]')).forEach(function(n){var href=n.getAttribute('href');if(href.length<2||href[0]!=='#')return;try{refs.add(decodeURIComponent(href.slice(1)));}catch(_){refs.add(href.slice(1));}});
+    return {ids:ids.size,fragmentLinks:refs.size,missing:Array.from(refs).filter(function(x){return !ids.has(x);}),duplicateIds:Array.from(ids).filter(function(x){return x[1]>1;}).map(function(x){return x[0];})};
+  }
+  function packageScriptInventory(source) {
+    if(source.length>100000)throw Error('Input is too long');
+    var p=JSON.parse(source);if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Expected a package.json object');
+    var scripts=p.scripts||{};if(Array.isArray(scripts)||typeof scripts!=='object'||!Object.values(scripts).every(function(x){return typeof x==='string';}))throw Error('Expected a scripts object of command strings');
+    var keys=Object.keys(scripts).sort();
+    return keys.map(function(name){return {name:name,command:scripts[name],pre:keys.includes('pre'+name)?'pre'+name:null,post:keys.includes('post'+name)?'post'+name:null};});
+  }
+  function localePluralForms(raw, locale, mode) {
+    if(raw.length>2000||locale.length>70)throw Error('Input is too long');
+    var values=raw.trim().split(/\s+/);if(values.length>50||!values.every(tableNumber))throw Error('Enter up to 50 decimal numbers');
+    var rule=new Intl.PluralRules(locale.trim()||undefined,{type:mode,maximumFractionDigits:12});
+    return {locale:rule.resolvedOptions().locale,categories:rule.resolvedOptions().pluralCategories,examples:values.map(function(v){return {value:Number(v),category:rule.select(Number(v))};})};
+  }
+  function simpleHeadings(markdown, source) {
+    if(source.length>100000)throw Error('Input is too long');
+    var out=[], tokens=markdown.parse(source,{});
+    function clean(t){return (t.children||[]).map(function(x){return ['text','code_inline','image'].includes(x.type)?x.content: x.type==='softbreak'?' ':'';}).join('').trim();}
+    tokens.forEach(function(t,i){if(t.type!=='heading_open'||t.level!==0)return;var body=clean(tokens[i+1]);if(body)out.push('<'+t.tag+'>'+htmlEncode(body)+'</'+t.tag+'>');});
+    return out.join('\n');
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -16021,5 +16094,6 @@
            stackFrames: stackFrames, cssVariableAudit: cssVariableAudit, logLevelCount: logLevelCount, jsonRecordChanges: jsonRecordChanges,
            javaProperties: javaProperties, simplePoCoverage: simplePoCoverage, weekdaysBetween: weekdaysBetween, textEncodingRepair: textEncodingRepair,
            convertCaption: convertCaption, plainTable: plainTable, markdownFootnoteAudit: markdownFootnoteAudit,
+           parsePathPair: parsePathPair, pageAnchorAudit: pageAnchorAudit, packageScriptInventory: packageScriptInventory, localePluralForms: localePluralForms, simpleHeadings: simpleHeadings,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

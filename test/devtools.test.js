@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 276, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 281, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 276);
+assert.strictEqual(D.TOOLS_META.length, 281);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 276);
+assert.strictEqual(D.TOOLS_META.length, 281);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2741,4 +2741,15 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.plainTable('a,b\n1,22',','),'a | b \n--+---\n1 | 22');
   assert.throws(()=>D.plainTable('नाम,x\na,b',','));
   assert.deepStrictEqual(D.markdownFootnoteAudit('Text.[^a][^b] `[^code]`\n[^a]: Text\n[^a]: Twice\n[^unused]: Unused\n```\n[^fenced]\n```'),{missing:['b'],unused:['unused'],duplicates:[{id:'a',lines:[2,3]}]});
+}
+
+// Local project and markup checks
+{
+  assert.deepStrictEqual(D.parsePathPair('/a/src/app/../lib\n/a/out/x'),{from:'/a/src/lib',to:'/a/out/x',relative:'../../out/x'});
+  assert.throws(()=>D.parsePathPair('a/x\n/b'));
+  assert.deepStrictEqual(D.packageScriptInventory('{"scripts":{"build":"tsc","prebuild":"echo check"}}')[0],{name:'build',command:'tsc',pre:'prebuild',post:null});
+  assert.throws(()=>D.packageScriptInventory('{"scripts":{"build":3}}'));
+  assert.deepStrictEqual(D.localePluralForms('1 2 3 4 11','en','ordinal').examples.map(x=>x.category),['one','two','few','other','other']);
+  const md=require('../vendor/readme/markdown-it.min.js')();
+  assert.strictEqual(D.simpleHeadings(md,'# A & B\n\n## **Repeat**\n\n> ### Nested'),'<h1>A &amp; B</h1>\n<h2>Repeat</h2>');
 }
