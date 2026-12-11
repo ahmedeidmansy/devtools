@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 61, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 72, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 61);
+assert.strictEqual(D.TOOLS_META.length, 72);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 61);
+assert.strictEqual(D.TOOLS_META.length, 72);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1225,3 +1225,151 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.harParse('{"log":{"entries":[null]}}').ok,false);
   assert.strictEqual(D.jsonDiff('{"x":9007199254740993}', '{}').ok,false);
 }
+
+// ---- 2026-12-11 competitor-sweep additions ----
+(async function () {
+  // Base32 RFC 4648 vectors
+  assert.strictEqual(D.b32encode(''), '');
+  assert.strictEqual(D.b32encode('f'), 'MY======');
+  assert.strictEqual(D.b32encode('fo'), 'MZXQ====');
+  assert.strictEqual(D.b32encode('foo'), 'MZXW6===');
+  assert.strictEqual(D.b32encode('foob'), 'MZXW6YQ=');
+  assert.strictEqual(D.b32encode('fooba'), 'MZXW6YTB');
+  assert.strictEqual(D.b32encode('foobar'), 'MZXW6YTBOI======');
+  assert.strictEqual(D.b32decode('MZXW6YTBOI').out, 'foobar');
+  assert.strictEqual(D.b32decode('mzxw6ytboi======').out, 'foobar'); // case + padding tolerant
+  assert.strictEqual(D.b32decode(D.b32encode('مرحبا 🦴')).out, 'مرحبا 🦴');
+  assert.strictEqual(D.b32decode('MZXW6!').ok, false);
+  // Base58 known vectors
+  assert.strictEqual(D.b58encode('hello world'), 'StV1DL6CwTryKyV');
+  assert.strictEqual(D.b58decode('StV1DL6CwTryKyV').out, 'hello world');
+  assert.strictEqual(D.b58decode(D.b58encode('abc 😀')).out, 'abc 😀');
+  assert.strictEqual(D.b58decode('0OIl').ok, false);
+  // Backslash escape round trip and errors
+  assert.strictEqual(D.bkEscape('a\nb\t"c"\\d'), 'a\\nb\\t\\"c\\"\\\\d');
+  assert.strictEqual(D.bkUnescape('a\\nb\\t\\"c\\"\\\\d').out, 'a\nb\t"c"\\d');
+  assert.strictEqual(D.bkUnescape('x\\q').ok, false);
+  assert.strictEqual(D.bkUnescape('trail\\').ok, false);
+  // TOML parse/stringify
+  var tp = D.tomlParse('[server]\nhost = "example.com" # the host\nport = 0x1F90\non = true\nwhen = 2026-12-11T10:00:00Z\nlist = [1, 2.5, "x"]\n[server.tls]\nenabled = false\na.b = 1\n');
+  assert.strictEqual(tp.ok, true);
+  assert.strictEqual(tp.obj.server.port, 8080);
+  assert.strictEqual(tp.obj.server.when, '2026-12-11T10:00:00Z');
+  assert.strictEqual(tp.dates, 1);
+  assert.deepStrictEqual(tp.obj.server.list, [1, 2.5, 'x']);
+  assert.strictEqual(tp.obj.server.tls.enabled, false);
+  assert.strictEqual(tp.obj.server.tls.a.b, 1);
+  var tpArr = D.tomlParse('[[item]]\nname = "a"\n[[item]]\nname = "b"\n');
+  assert.strictEqual(tpArr.ok, true); assert.strictEqual(tpArr.obj.item.length, 2); assert.strictEqual(tpArr.obj.item[1].name, 'b');
+  var tpInline = D.tomlParse('x = {a = 1, b = "y"}');
+  assert.strictEqual(tpInline.ok, true); assert.strictEqual(tpInline.obj.x.b, 'y');
+  assert.strictEqual(D.tomlParse('key no equals').ok, false);
+  assert.strictEqual(D.tomlParse('a = "unterminated').ok, false);
+  var ts1 = D.tomlStringify({srv: {host: 'a b', port: 8080, on: true, list: [1, 'x'], none: null}});
+  assert.strictEqual(ts1.ok, true); assert.ok(/\[srv\]/.test(ts1.out) && /host = "a b"/.test(ts1.out) && ts1.skipped === 1);
+  var rt = D.tomlParse(D.tomlStringify({a: {b: {c: [1, 2]}}, rows: [{n: 'x'}, {n: 'y'}]}).out);
+  assert.strictEqual(rt.ok, true); assert.deepStrictEqual(rt.obj.a.b.c, [1, 2]); assert.strictEqual(rt.obj.rows[1].n, 'y');
+  assert.strictEqual(D.tomlStringify([1]).ok, false);
+  // XML parse/stringify
+  var xp = D.xmlParse('<?xml version="1.0"?><root a="1"><item>one</item><item>two &amp; three</item><empty/></root>');
+  assert.strictEqual(xp.ok, true);
+  assert.strictEqual(xp.obj.root['@a'], '1');
+  assert.deepStrictEqual(xp.obj.root.item, ['one', 'two & three']);
+  var xcd = D.xmlParse('<r><![CDATA[a <b> c]]></r>');
+  assert.strictEqual(xcd.ok, true); assert.strictEqual(xcd.obj.r, 'a <b> c');
+  assert.strictEqual(D.xmlParse('<a><b></a>').ok, false);
+  assert.strictEqual(D.xmlParse('no tags').ok, false);
+  var xs = D.xmlStringify({root: {'@a': '1', item: ['x', 'y'], t: {'#text': 'hi'}}});
+  assert.ok(/<root a="1">/.test(xs.out) && /<item>x<\/item>/.test(xs.out) && /&amp;/.test(D.xmlStringify({r: 'a & b'}).out));
+  var xrt = D.xmlParse(D.xmlStringify({r: {'@a': '"<>&', '#text': 'body <here>'}}).out);
+  assert.strictEqual(xrt.ok, true); assert.strictEqual(xrt.obj.r['@a'], '"<>&'); assert.strictEqual(xrt.obj.r['#text'], 'body <here>');
+  // URL parser
+  var up = D.urlParseParts('https://user@example.com:8080/a/b?x=1&x=2&y=%D9%85#frag');
+  assert.strictEqual(up.ok, true); assert.strictEqual(up.assumed, false);
+  assert.strictEqual(up.params.length, 3); assert.strictEqual(up.params[2][1], 'م');
+  assert.strictEqual(D.urlParseParts('example.com/path').assumed, true);
+  assert.strictEqual(D.urlParseParts('http://[::1').ok, false);
+  // HOTP RFC 4226 vectors
+  var hotpKey = new TextEncoder().encode('12345678901234567890');
+  var expected = ['755224', '287082', '359152', '969429', '338314', '254676', '287922', '162583', '399871', '520489'];
+  for (var i = 0; i < 10; i++) {
+    var hr = await D.hotpCode(hotpKey, i, 6);
+    assert.strictEqual(hr.out, expected[i], 'HOTP counter ' + i);
+  }
+  // TOTP RFC 6238 SHA-1 vectors (secret is the ASCII above in Base32)
+  var totpSec = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+  assert.strictEqual((await D.totpCode(totpSec, 59000, 8, 30)).out, '94287082');
+  assert.strictEqual((await D.totpCode(totpSec, 1111111109000, 8, 30)).out, '07081804');
+  assert.strictEqual((await D.totpCode(totpSec, 1234567890000, 8, 30)).out, '89005924');
+  assert.strictEqual((await D.totpCode('not!!base32', 0, 6, 30)).ok, false);
+  // Password strength
+  var weak = D.passwordStrength('password');
+  assert.strictEqual(weak.score, 0); assert.ok(weak.bits <= 6);
+  var strong = D.passwordStrength('kX9#mQ2$vL8&nP4@wZ6!');
+  assert.ok(strong.score >= 3, JSON.stringify(strong)); assert.ok(strong.bits > 90);
+  assert.ok(D.passwordStrength('aaaaaa').penalties.length > 0);
+  assert.ok(D.passwordStrength('qwerty123').score <= 1);
+  // UUID v7 + id inspection
+  var u7 = D.uuid7(undefined, 1700000000000);
+  assert.ok(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(u7.out), u7.out);
+  var u7info = D.idInfo(u7.out);
+  assert.strictEqual(u7info.version, '7'); assert.strictEqual(u7info.time, '2023-11-14T22:13:20.000Z');
+  var u4info = D.idInfo('550e8400-e29b-41d4-a716-446655440000');
+  assert.strictEqual(u4info.version, '4'); assert.strictEqual(u4info.time, null);
+  var ul = D.ulid(1700000000000);
+  assert.strictEqual(D.idInfo(ul.out).time, '2023-11-14T22:13:20.000Z');
+  assert.strictEqual(D.idInfo('nope').ok, false);
+  // Contrast
+  var bw = D.contrastRatio('#000', '#fff');
+  assert.strictEqual(bw.ratio, 21); assert.strictEqual(bw.aaaNormal, true);
+  var same = D.contrastRatio('#fff', '#fff');
+  assert.strictEqual(same.ratio, 1); assert.strictEqual(same.aaNormal, false);
+  var known = D.contrastRatio('#777777', '#ffffff');
+  assert.ok(Math.abs(known.ratio - 4.48) < 0.05, known.ratio);
+  assert.strictEqual(D.contrastRatio('xyz', '#fff').ok, false);
+  // HTTP status data
+  assert.ok(D.HTTP_STATUS.length >= 55);
+  assert.strictEqual(D.httpStatusRows('404')[0][1], 'Not Found');
+  assert.ok(D.httpStatusRows('redirect').length >= 3);
+  assert.strictEqual(D.httpStatusRows('zzz').length, 0);
+  // JSON to code
+  var sample = {name: 'a', age: 3, ok: true, tags: ['x'], addr: {city: 'c'}, when: null};
+  var go = D.jsonToCode(sample, 'go', 'Person');
+  assert.ok(/type Person struct/.test(go.out) && /Age int64 `json:"age"`/.test(go.out) && /type Addr struct/.test(go.out));
+  var py = D.jsonToCode(sample, 'py', 'Person');
+  assert.ok(/@dataclass/.test(py.out) && /class Person:/.test(py.out) && /when: Optional\[Any\] = None/.test(py.out));
+  var pdy = D.jsonToCode(sample, 'pydantic', 'Person');
+  assert.ok(/class Person\(BaseModel\):/.test(pdy.out));
+  var zd = D.jsonToCode(sample, 'zod', 'Person');
+  assert.ok(/z\.object\(\{/.test(zd.out) && /age: z\.number\(\)\.int\(\)/.test(zd.out));
+  var cs = D.jsonToCode(sample, 'csharp', 'Person');
+  assert.ok(/public class Person/.test(cs.out) && /\[JsonPropertyName\("age"\)\]/.test(cs.out) && /public long Age/.test(cs.out));
+  var tsc = D.jsonToCode(sample, 'ts', 'Person');
+  assert.ok(/export interface Person/.test(tsc.out));
+  assert.strictEqual(D.jsonToCode(sample, 'rust', 'X').ok, false);
+  // JWT HS256 verify
+  var key = require('crypto').createHmac('sha256', 's3cr3t');
+  var h64 = function (o) { return Buffer.from(JSON.stringify(o)).toString('base64url'); };
+  var head = h64({alg: 'HS256', typ: 'JWT'}), pay = h64({sub: '1', exp: 4102444800});
+  key.update(head + '.' + pay);
+  var tok = head + '.' + pay + '.' + key.digest().toString('base64url');
+  var vr = await D.jwtVerifyHs256(tok, 's3cr3t');
+  assert.strictEqual(vr.checked, true); assert.strictEqual(vr.match, true);
+  assert.strictEqual((await D.jwtVerifyHs256(tok, 'wrong')).match, false);
+  var rs = await D.jwtVerifyHs256(h64({alg: 'RS256'}) + '.' + pay + '.x', 'k');
+  assert.strictEqual(rs.checked, false); assert.strictEqual(rs.alg, 'RS256');
+  // RSA key pair
+  var kp = await D.rsaKeyPairPEM(2048);
+  assert.ok(kp.ok, kp.err);
+  assert.ok(/^-----BEGIN PUBLIC KEY-----/.test(kp.pub));
+  assert.ok(/^-----BEGIN PRIVATE KEY-----/.test(kp.priv));
+  var mod = require('crypto').createPublicKey(kp.pub);
+  assert.strictEqual(mod.asymmetricKeyType, 'rsa');
+  // bcrypt vendored library matches OpenBSD vectors
+  var bcrypt = require('../vendor/bcryptjs/bcrypt.js');
+  assert.strictEqual(bcrypt.hashSync('U*U', '$2a$05$CCCCCCCCCCCCCCCCCCCCC.'), '$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW');
+  assert.strictEqual(bcrypt.hashSync('', '$2a$05$CCCCCCCCCCCCCCCCCCCCC.'), '$2a$05$CCCCCCCCCCCCCCCCCCCCC.7uG0VCzI2bS7j6ymqJi9CdcdxiRTWNy');
+  assert.ok(bcrypt.compareSync('U*U', '$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW'));
+  assert.ok(!bcrypt.compareSync('U*v', '$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW'));
+  console.log('competitor sweep additions ok');
+})().then(function () { console.log('all done'); }, function (e) { console.error(e); process.exit(1); });

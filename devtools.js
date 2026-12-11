@@ -3413,7 +3413,7 @@
     { search: 'ascii table character codes reference جدول اسكي رموز أكواد' },
     { search: 'sql formatter beautify query format select تنسيق استعلام قاعدة بيانات' },
     { search: 'time zone timezone compare convert world clock meeting منطقة زمنية توقيت مقارنة تحويل' },
-    { search: 'json to typescript interface types generate ts تحويل جيسون تايب سكريبت واجهات' },
+    { search: 'json to code typescript go python pydantic zod csharp models generate تحويل جيسون نماذج كود بايثون جو' },
     { search: 'qr code generator svg barcode رمز كيو آر باركود توليد' },
     { search: 'mock data generator fake test json csv sql insert mockaroo بيانات وهمية اختبار توليد' },
     { search: 'sqlite viewer database db file query sql tableplus browser قاعدة بيانات سكولايت عارض استعلام' },
@@ -3438,6 +3438,17 @@
     { search: 'env dotenv example template compare keys missing duplicate secrets masked إعدادات بيئة مقارنة مفاتيح أسرار' },
     { search: 'curl convert code fetch python requests http parse command no execute تحويل كيرل كود طلب' },
     { search: 'har analyzer timings errors cors redact headers cookies tokens network devtools تحليل هار طلبات شبكة أخطاء إخفاء' },
+    { search: 'toml json converter config files تومل تحويل إعدادات' },
+    { search: 'xml json converter markup svg إكس إم ال تحويل' },
+    { search: 'base32 base58 encode decode bitcoin بيس ترميز فك' },
+    { search: 'url parser split link query parameters host port تحليل رابط معاملات' },
+    { search: 'backslash escape unescape string literal code تهريب شرطة مائلة نص' },
+    { search: 'totp hotp 2fa two factor authenticator one time password code otp رمز تحقق خطوتين مصادقة' },
+    { search: 'password strength entropy crack time meter estimate قوة كلمة مرور تقدير' },
+    { search: 'bcrypt hash verify password cost بصمة تشفير كلمات مرور تحقق' },
+    { search: 'rsa key pair generator pem public private مفاتيح تشفير توليد عام خاص' },
+    { search: 'http status codes reference response 404 500 أكواد استجابة مرجع' },
+    { search: 'colour color contrast checker wcag accessibility aa aaa تباين ألوان إتاحة وصول' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -3957,6 +3968,822 @@
     return copy;
   }
 
+  /* ---- 2026-12-11 competitor sweep: TOML, XML, Base32/Base58, URL parser, TOTP/HOTP,
+     password strength, RSA key pairs, JWT HS256 verify, UUID v7 + ID decoder,
+     WCAG contrast, HTTP status reference, JSON to code ---- */
+
+  /* Base32 (RFC 4648 alphabet, padding optional) */
+  var B32A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  function b32encodeBytes(bytes) {
+    var out = '', val = 0, bits = 0;
+    for (var i = 0; i < bytes.length; i++) {
+      val = (val << 8) | bytes[i]; bits += 8;
+      while (bits >= 5) { out += B32A[(val >>> (bits - 5)) & 31]; bits -= 5; }
+    }
+    if (bits > 0) out += B32A[(val << (5 - bits)) & 31];
+    while (out.length % 8 !== 0) out += '=';
+    return out;
+  }
+  function b32decodeBytes(s) {
+    var clean = String(s).replace(/[\s=]+/g, '').toUpperCase();
+    if (!/^[A-Z2-7]*$/.test(clean)) return { ok: false, err: 'invalid Base32 characters' };
+    var val = 0, bits = 0, out = [];
+    for (var i = 0; i < clean.length; i++) {
+      val = (val << 5) | B32A.indexOf(clean[i]); bits += 5;
+      if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; }
+    }
+    return { ok: true, bytes: new Uint8Array(out) };
+  }
+  function b32encode(s) { return b32encodeBytes(new TextEncoder().encode(String(s))); }
+  function b32decode(s) {
+    var r = b32decodeBytes(s);
+    if (!r.ok) return r;
+    try { return { ok: true, out: new TextDecoder('utf-8', { fatal: true }).decode(r.bytes) }; }
+    catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  }
+  /* Base58 (Bitcoin alphabet) */
+  var B58A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  function b58encode(s) {
+    var bytes = new TextEncoder().encode(String(s));
+    if (!bytes.length) return '';
+    var zeros = 0; while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+    var n = 0n;
+    for (var i = zeros; i < bytes.length; i++) n = n * 256n + BigInt(bytes[i]);
+    var out = '';
+    while (n > 0n) { out = B58A[Number(n % 58n)] + out; n = n / 58n; }
+    return '1'.repeat(zeros) + out;
+  }
+  function b58decode(s) {
+    var clean = String(s).replace(/\s+/g, '');
+    if (!/^[1-9A-HJ-NP-Za-km-z]*$/.test(clean)) return { ok: false, err: 'invalid Base58 characters' };
+    var zeros = 0; while (zeros < clean.length && clean[zeros] === '1') zeros++;
+    var n = 0n;
+    for (var i = zeros; i < clean.length; i++) n = n * 58n + BigInt(B58A.indexOf(clean[i]));
+    var hex = n.toString(16); if (hex.length % 2) hex = '0' + hex;
+    var bytes = [];
+    for (var z = 0; z < zeros; z++) bytes.push(0);
+    for (var j = 0; j < hex.length; j += 2) bytes.push(parseInt(hex.slice(j, j + 2), 16));
+    try { return { ok: true, out: new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)) }; }
+    catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  }
+
+  /* Backslash escape / unescape for embedding text in code strings */
+  function bkEscape(s) {
+    return String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/"/g, '\\"').replace(/'/g, "\\'");
+  }
+  function bkUnescape(s) {
+    s = String(s);
+    var out = '', i = 0;
+    while (i < s.length) {
+      var c = s[i];
+      if (c !== '\\') { out += c; i++; continue; }
+      if (i + 1 >= s.length) return { ok: false, err: 'trailing backslash at position ' + i };
+      var e = s[i + 1];
+      if (e === 'n') out += '\n'; else if (e === 'r') out += '\r'; else if (e === 't') out += '\t';
+      else if (e === '\\') out += '\\'; else if (e === '"') out += '"'; else if (e === "'") out += "'";
+      else return { ok: false, err: 'unknown escape \\' + e + ' at position ' + i };
+      i += 2;
+    }
+    return { ok: true, out: out };
+  }
+
+  /* TOML subset: sections, dotted keys, key = value, arrays, inline tables, dates kept as strings */
+  function tomlParse(text) {
+    var src = String(text), pos = 0, line = 1, dates = 0;
+    function err(msg) { return { ok: false, err: 'line ' + line + ': ' + msg }; }
+    function peek() { return src[pos]; }
+    function next() { if (src[pos] === '\n') line++; return src[pos++]; }
+    function skipWsNl(nl) {
+      for (;;) {
+        while (pos < src.length && /[ \t\r]/.test(src[pos])) pos++;
+        if (src[pos] === '#' ) { while (pos < src.length && src[pos] !== '\n') pos++; }
+        if (nl && src[pos] === '\n') { next(); continue; }
+        break;
+      }
+    }
+    function bareKey() {
+      var m = /^[A-Za-z0-9_-]+/.exec(src.slice(pos));
+      if (!m) return null;
+      pos += m[0].length; return m[0];
+    }
+    function basicStr() {
+      var out = '';
+      next(); // opening quote
+      while (pos < src.length) {
+        var c = next();
+        if (c === '"') return { ok: true, out: out };
+        if (c === '\n') return err('unterminated string');
+        if (c === '\\') {
+          var e = next();
+          if (e === 'n') out += '\n'; else if (e === 't') out += '\t'; else if (e === 'r') out += '\r';
+          else if (e === 'b') out += '\b'; else if (e === 'f') out += '\f'; else if (e === '"') out += '"';
+          else if (e === '\\') out += '\\';
+          else if (e === 'u' || e === 'U') {
+            var n = e === 'u' ? 4 : 8, h = src.slice(pos, pos + n);
+            if (!/^[0-9A-Fa-f]+$/.test(h) || h.length < n) return err('bad unicode escape');
+            pos += n; out += String.fromCodePoint(parseInt(h, 16));
+          } else return err('unknown escape \\' + e);
+        } else out += c;
+      }
+      return err('unterminated string');
+    }
+    function literalStr() {
+      var e = src.indexOf("'", pos + 1);
+      if (e < 0) return err('unterminated literal string');
+      var out = src.slice(pos + 1, e);
+      if (/\r?\n/.test(out)) return err('unterminated literal string');
+      pos = e + 1; return { ok: true, out: out };
+    }
+    function value() {
+      skipWsNl(false);
+      var c = peek();
+      if (c === '"') return basicStr();
+      if (c === "'") return literalStr();
+      if (c === '[') {
+        next(); var arr = [];
+        for (;;) {
+          skipWsNl(true);
+          if (peek() === ']') { next(); return { ok: true, out: arr }; }
+          var v = value(); if (!v.ok) return v;
+          arr.push(v.out); skipWsNl(true);
+          if (peek() === ',') { next(); continue; }
+          if (peek() === ']') { next(); return { ok: true, out: arr }; }
+          return err('expected , or ] in array');
+        }
+      }
+      if (c === '{') {
+        next(); var obj = {};
+        for (;;) {
+          skipWsNl(false);
+          if (peek() === '}') { next(); return { ok: true, out: obj }; }
+          var k = keyPath(); if (!k.ok) return k;
+          skipWsNl(false);
+          if (next() !== '=') return err('expected = in inline table');
+          var v = value(); if (!v.ok) return v;
+          setPath(obj, k.out, v.out); skipWsNl(false);
+          if (peek() === ',') { next(); continue; }
+          if (peek() === '}') { next(); return { ok: true, out: obj }; }
+          return err('expected , or } in inline table');
+        }
+      }
+      var m = /^[^\s,\]}#]+/.exec(src.slice(pos));
+      if (!m) return err('expected a value');
+      pos += m[0].length;
+      var t = m[0];
+      if (t === 'true') return { ok: true, out: true };
+      if (t === 'false') return { ok: true, out: false };
+      if (/^(\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?|\d{2}:\d{2}(:\d{2}(\.\d+)?)?)$/.test(t)) { dates++; return { ok: true, out: t }; }
+      var num = t.replace(/_/g, '');
+      if (/^[+-]?(0x[0-9a-fA-F]+|0o[0-7]+|0b[01]+)$/.test(num)) {
+        var sign = num[0] === '-' ? -1 : 1, body = num.replace(/^[+-]/, '');
+        var base = body.slice(0, 2) === '0x' ? 16 : body.slice(0, 2) === '0o' ? 8 : 2;
+        return { ok: true, out: sign * parseInt(body.slice(2), base) };
+      }
+      if (/^[+-]?(\d+(\.\d+)?([eE][+-]?\d+)?|inf|nan)$/.test(num)) return { ok: true, out: Number(num) };
+      return err('unrecognised value "' + t + '"');
+    }
+    function keyPath() {
+      var parts = [];
+      for (;;) {
+        skipWsNl(false);
+        var c = peek(), k;
+        if (c === '"') { var s = basicStr(); if (!s.ok) return s; k = s.out; }
+        else if (c === "'") { var l = literalStr(); if (!l.ok) return l; k = l.out; }
+        else { k = bareKey(); if (k === null) return err('expected a key'); }
+        parts.push(k); skipWsNl(false);
+        if (peek() === '.') { next(); continue; }
+        break;
+      }
+      return { ok: true, out: parts };
+    }
+    function setPath(obj, parts, v) {
+      for (var i = 0; i < parts.length - 1; i++) {
+        var k = parts[i];
+        if (obj[k] === undefined) obj[k] = {};
+        if (Array.isArray(obj[k])) obj[k] = obj[k][obj[k].length - 1];
+        if (typeof obj[k] !== 'object' || obj[k] === null) obj[k] = {};
+        obj = obj[k];
+      }
+      obj[parts[parts.length - 1]] = v;
+    }
+    var root = {}, cur = root;
+    while (pos < src.length) {
+      skipWsNl(true);
+      if (pos >= src.length) break;
+      if (peek() === '[') {
+        next();
+        var arrTable = false;
+        if (peek() === '[') { next(); arrTable = true; }
+        var p = keyPath(); if (!p.ok) return p;
+        skipWsNl(false);
+        if (next() !== ']') return err('expected ] after section name');
+        if (arrTable && next() !== ']') return err('expected ]] after array-of-tables name');
+        cur = root;
+        for (var i = 0; i < p.out.length; i++) {
+          var k = p.out[i], last = i === p.out.length - 1;
+          if (last && arrTable) {
+            if (cur[k] === undefined) cur[k] = [];
+            if (!Array.isArray(cur[k])) return err('[' + p.out.join('.') + '] conflicts with an earlier key');
+            cur[k].push({}); cur = cur[k][cur[k].length - 1];
+          } else {
+            if (cur[k] === undefined) cur[k] = {};
+            if (Array.isArray(cur[k])) cur[k] = cur[k][cur[k].length - 1];
+            if (typeof cur[k] !== 'object' || cur[k] === null) return err('[' + p.out.join('.') + '] conflicts with an earlier value');
+            cur = cur[k];
+          }
+        }
+        continue;
+      }
+      var kp = keyPath(); if (!kp.ok) return kp;
+      skipWsNl(false);
+      if (next() !== '=') return err('expected = after key');
+      var v2 = value(); if (!v2.ok) return v2;
+      setPath(cur, kp.out, v2.out);
+      skipWsNl(false);
+      if (pos < src.length && peek() !== '\n') return err('unexpected text after value');
+    }
+    return { ok: true, obj: root, dates: dates };
+  }
+  function tomlStringify(v) {
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return { ok: false, err: 'TOML needs a JSON object at the top level' };
+    var skipped = 0;
+    function escKey(k) { return /^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k); }
+    function escStr(s) { return JSON.stringify(String(s)); }
+    function scalar(x) {
+      if (x === null) return null;
+      if (typeof x === 'boolean') return x ? 'true' : 'false';
+      if (typeof x === 'number') { if (!isFinite(x)) return null; return String(x); }
+      if (typeof x === 'string') return escStr(x);
+      return null;
+    }
+    var head = [], secs = [];
+    function walk(obj, path) {
+      var scalars = [], tables = [], aots = [];
+      Object.keys(obj).forEach(function (k) {
+        var x = obj[k];
+        if (x === null) { skipped++; return; }
+        if (Array.isArray(x) && x.length && x.every(function (e) { return typeof e === 'object' && e !== null && !Array.isArray(e); })) aots.push(k);
+        else if (typeof x === 'object' && !Array.isArray(x)) tables.push(k);
+        else scalars.push(k);
+      });
+      scalars.forEach(function (k) {
+        var x = obj[k];
+        if (Array.isArray(x)) {
+          var parts = x.map(function (e) { return scalar(e) === null && typeof e !== 'string' ? escStr(e === null ? '' : String(e)) : scalar(e); });
+          head.push(escKey(k) + ' = [' + parts.join(', ') + ']');
+        } else head.push(escKey(k) + ' = ' + scalar(x));
+      });
+      tables.forEach(function (k) {
+        var p = path.concat([k]);
+        secs.push('', '[' + p.map(escKey).join('.') + ']');
+        walkInto(obj[k], p);
+      });
+      aots.forEach(function (k) {
+        obj[k].forEach(function (row) {
+          var p = path.concat([k]);
+          secs.push('', '[[' + p.map(escKey).join('.') + ']]');
+          walkInto(row, p);
+        });
+      });
+    }
+    var out = [];
+    function walkInto(obj, path) {
+      Object.keys(obj).forEach(function (k) {
+        var x = obj[k];
+        if (x === null) { skipped++; return; }
+        if (Array.isArray(x)) {
+          if (x.length && x.every(function (e) { return typeof e === 'object' && e !== null && !Array.isArray(e); })) {
+            x.forEach(function (row) {
+              var p = path.concat([k]);
+              out.push('', '[[' + p.map(escKey).join('.') + ']]');
+              walkInto(row, p);
+            });
+            return;
+          }
+          var parts = x.map(function (e) { var s = scalar(e); return s === null ? escStr('') : s; });
+          out.push(escKey(k) + ' = [' + parts.join(', ') + ']');
+          return;
+        }
+        if (typeof x === 'object') {
+          var p = path.concat([k]);
+          out.push('', '[' + p.map(escKey).join('.') + ']');
+          walkInto(x, p);
+          return;
+        }
+        out.push(escKey(k) + ' = ' + scalar(x));
+      });
+    }
+    walkInto(v, []);
+    return { ok: true, out: out.join('\n').replace(/^\n+/, '') + '\n', skipped: skipped };
+  }
+
+  /* XML subset parser: elements, attributes, text, CDATA, comments, entity refs */
+  function xmlParse(text) {
+    var src = String(text), pos = 0, line = 1;
+    function err(msg) { return { ok: false, err: 'line ' + line + ': ' + msg }; }
+    function adv(n) { for (var i = 0; i < n; i++) { if (src[pos] === '\n') line++; pos++; } }
+    function starts(s) { return src.slice(pos, pos + s.length) === s; }
+    function entity(s) {
+      return s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, function (_, e) {
+        if (e === 'lt') return '<'; if (e === 'gt') return '>'; if (e === 'amp') return '&';
+        if (e === 'quot') return '"'; if (e === 'apos') return "'";
+        return String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1));
+      });
+    }
+    function name() {
+      var m = /^[A-Za-z_؀-ۿ豈-﷿][\w.؀-ۿ豈-﷿:-]*/.exec(src.slice(pos));
+      if (!m) return null;
+      adv(m[0].length); return m[0];
+    }
+    function skipMisc() {
+      for (;;) {
+        while (pos < src.length && /\s/.test(src[pos])) adv(1);
+        if (starts('<!--')) { var e = src.indexOf('-->', pos); if (e < 0) return false; adv(e - pos + 3); continue; }
+        if (starts('<?')) { var p = src.indexOf('?>', pos); if (p < 0) return false; adv(p - pos + 2); continue; }
+        if (starts('<!DOCTYPE') || starts('<!doctype')) { var d = src.indexOf('>', pos); if (d < 0) return false; adv(d - pos + 1); continue; }
+        return true;
+      }
+    }
+    function parseElement() {
+      adv(1); // <
+      var tag = name();
+      if (!tag) return err('expected an element name');
+      var attrs = {}, children = [], text = '';
+      for (;;) {
+        while (pos < src.length && /\s/.test(src[pos])) adv(1);
+        if (pos >= src.length) return err('unterminated <' + tag + '>');
+        if (starts('/>')) { adv(2); return { ok: true, tag: tag, attrs: attrs, children: children, text: text }; }
+        if (starts('>')) { adv(1); break; }
+        var an = name();
+        if (!an) return err('bad attribute in <' + tag + '>');
+        while (pos < src.length && /\s/.test(src[pos])) adv(1);
+        if (src[pos] !== '=') return err('expected = after attribute ' + an);
+        adv(1);
+        while (pos < src.length && /\s/.test(src[pos])) adv(1);
+        var q = src[pos];
+        if (q !== '"' && q !== "'") return err('attribute ' + an + ' needs quotes');
+        adv(1);
+        var end = src.indexOf(q, pos);
+        if (end < 0) return err('unterminated attribute ' + an);
+        attrs[an] = entity(src.slice(pos, end));
+        adv(end - pos + 1);
+      }
+      for (;;) {
+        if (pos >= src.length) return err('missing </' + tag + '>');
+        if (starts('</')) {
+          adv(2);
+          var ct = name();
+          if (ct !== tag) return err('expected </' + tag + '> but found </' + (ct || '?') + '>');
+          while (pos < src.length && /\s/.test(src[pos])) adv(1);
+          if (src[pos] !== '>') return err('bad closing tag for ' + tag);
+          adv(1);
+          return { ok: true, tag: tag, attrs: attrs, children: children, text: text };
+        }
+        if (starts('<!--')) { var c = src.indexOf('-->', pos); if (c < 0) return err('unterminated comment'); adv(c - pos + 3); continue; }
+        if (starts('<![CDATA[')) {
+          var cd = src.indexOf(']]>', pos); if (cd < 0) return err('unterminated CDATA');
+          text += src.slice(pos + 9, cd); adv(cd - pos + 3); continue;
+        }
+        if (starts('<?')) { var pi = src.indexOf('?>', pos); if (pi < 0) return err('unterminated processing instruction'); adv(pi - pos + 2); continue; }
+        if (starts('<')) { var sub = parseElement(); if (!sub.ok) return sub; children.push(sub); continue; }
+        var amp = src.indexOf('<', pos);
+        text += entity(src.slice(pos, amp));
+        adv(amp - pos);
+      }
+    }
+    function collapse(elx) {
+      var hasKids = elx.children.length > 0, hasAttrs = Object.keys(elx.attrs).length > 0;
+      var txt = elx.text.replace(/^\s+|\s+$/g, '');
+      if (!hasKids && !hasAttrs) return txt;
+      var o = {};
+      Object.keys(elx.attrs).forEach(function (k) { o['@' + k] = elx.attrs[k]; });
+      if (txt) o['#text'] = txt;
+      elx.children.forEach(function (c) {
+        var v = collapse(c);
+        if (o[c.tag] === undefined) o[c.tag] = v;
+        else if (Array.isArray(o[c.tag])) o[c.tag].push(v);
+        else o[c.tag] = [o[c.tag], v];
+      });
+      return o;
+    }
+    if (!skipMisc()) return err('unterminated markup before the root element');
+    if (!starts('<') || starts('</')) return err('no root element found');
+    var rootEl = parseElement();
+    if (!rootEl.ok) return rootEl;
+    var out = {}; out[rootEl.tag] = collapse(rootEl);
+    return { ok: true, obj: out, root: rootEl.tag };
+  }
+  function xmlEscapeText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function xmlEscapeAttr(s) { return xmlEscapeText(s).replace(/"/g, '&quot;'); }
+  function xmlName(n) {
+    var s = String(n).replace(/[^\w.:-]/g, '_');
+    if (!/^[A-Za-z_]/.test(s)) s = '_' + s;
+    return s;
+  }
+  function xmlStringify(v, rootName) {
+    function emit(name, val, ind) {
+      var pad = new Array(ind + 1).join('  ');
+      if (val === null || typeof val !== 'object') return [pad + '<' + name + '>' + xmlEscapeText(val === null ? '' : String(val)) + '</' + name + '>'];
+      if (Array.isArray(val)) {
+        var lines = [];
+        val.forEach(function (x) { emit(name, x, ind).forEach(function (l) { lines.push(l); }); });
+        return lines;
+      }
+      var attrs = '', kids = [], text = null;
+      Object.keys(val).forEach(function (k) {
+        if (k[0] === '@') attrs += ' ' + xmlName(k.slice(1)) + '="' + xmlEscapeAttr(val[k]) + '"';
+        else if (k === '#text') text = String(val[k]);
+        else kids.push(k);
+      });
+      if (!kids.length) return [pad + '<' + name + attrs + '>' + (text === null ? '' : xmlEscapeText(text)) + '</' + name + '>'];
+      var lines = [pad + '<' + name + attrs + '>'];
+      if (text !== null && text.trim()) lines.push(pad + '  ' + xmlEscapeText(text));
+      kids.forEach(function (k) { emit(xmlName(k), val[k], ind + 1).forEach(function (l) { lines.push(l); }); });
+      lines.push(pad + '</' + name + '>');
+      return lines;
+    }
+    var out = ['<?xml version="1.0" encoding="UTF-8"?>'];
+    if (typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length === 1 && !/^[@#]/.test(Object.keys(v)[0])) {
+      var k = Object.keys(v)[0];
+      emit(xmlName(k), v[k], 0).forEach(function (l) { out.push(l); });
+    } else {
+      emit(xmlName(rootName || 'root'), v, 0).forEach(function (l) { out.push(l); });
+    }
+    return { ok: true, out: out.join('\n') + '\n' };
+  }
+
+  /* URL parser */
+  function urlParseParts(text) {
+    var s = String(text).trim();
+    if (!s) return { ok: false, err: 'empty input' };
+    var u = null, assumed = false, hasScheme = /^[A-Za-z][A-Za-z0-9+.-]*:/.test(s);
+    try { u = new URL(s); } catch (e) {
+      if (hasScheme) return { ok: false, err: 'not a URL' };
+      try { u = new URL('https://' + s); assumed = true; }
+      catch (e2) { return { ok: false, err: 'not a URL' }; }
+    }
+    var rows = [
+      ['scheme', u.protocol.replace(/:$/, '')], ['username', u.username], ['password', u.password],
+      ['hostname', u.hostname], ['port', u.port || ''], ['path', u.pathname],
+      ['query', u.search.replace(/^\?/, '')], ['fragment', u.hash.replace(/^#/, '')], ['origin', u.origin]
+    ];
+    var params = [];
+    u.searchParams.forEach(function (v, k) { params.push([k, v]); });
+    return { ok: true, assumed: assumed, rows: rows, params: params, href: u.href };
+  }
+
+  /* HOTP (RFC 4226) and TOTP (RFC 6238, SHA-1) */
+  function hotpCode(secretBytes, counter, digits) {
+    digits = digits || 6;
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    if (!isFinite(counter) || counter < 0 || counter > 9007199254740991) return Promise.resolve({ ok: false, err: 'bad counter' });
+    var msg = new Uint8Array(8), c = Math.floor(counter);
+    for (var i = 7; i >= 0; i--) { msg[i] = c % 256; c = Math.floor(c / 256); }
+    return subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign'])
+      .then(function (k) { return subtle.sign('HMAC', k, msg); })
+      .then(function (sig) {
+        var h = new Uint8Array(sig), off = h[19] & 0xf;
+        var code = ((h[off] & 0x7f) << 24) | (h[off + 1] << 16) | (h[off + 2] << 8) | h[off + 3];
+        var d = Math.pow(10, digits);
+        return { ok: true, out: String(code % d).padStart(digits, '0') };
+      }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+  }
+  function totpCode(secretB32, timeMs, digits, period) {
+    var s = b32decodeBytes(secretB32);
+    if (!s.ok) return Promise.resolve({ ok: false, err: s.err });
+    if (!s.bytes.length) return Promise.resolve({ ok: false, err: 'empty secret' });
+    var p = period || 30;
+    var counter = Math.floor(Math.floor(timeMs / 1000) / p);
+    return hotpCode(s.bytes, counter, digits);
+  }
+
+  /* Password strength: pool entropy minus pattern penalties */
+  var PWS_COMMON = ['password', 'qwerty', 'letmein', 'welcome', 'admin', 'iloveyou', 'dragon', 'monkey', 'football', 'shadow', 'master', 'sunshine', 'princess', 'superman', 'batman', 'trustno1', 'whatever', '123456', '1234567', '12345678', '123456789', '1234567890', '12345', '1234', '111111', '000000', 'abc123', 'password1', 'qwerty123', '1q2w3e', '1q2w3e4r', 'qazwsx', 'p@ssw0rd', 'passw0rd', 'hunter2'];
+  function passwordStrength(pw) {
+    pw = String(pw);
+    if (!pw) return { ok: false, err: 'empty password' };
+    var pool = 0;
+    if (/[a-z]/.test(pw)) pool += 26;
+    if (/[A-Z]/.test(pw)) pool += 26;
+    if (/[0-9]/.test(pw)) pool += 10;
+    if (/[^a-zA-Z0-9\s-퟿-�]/.test(pw)) pool += 33;
+    if (/[^\x00-\x7F]/.test(pw)) pool += 60;
+    var bits = pw.length * Math.log2(Math.max(pool, 1));
+    var penalties = [];
+    var low = pw.toLowerCase().replace(/[@4]/g, 'a').replace(/1/g, 'l').replace(/3/g, 'e').replace(/0/g, 'o').replace(/5/g, 's').replace(/\$/g, 's').replace(/7/g, 't');
+    if (PWS_COMMON.indexOf(low) >= 0) { penalties.push('common password'); bits = Math.min(bits, 6); }
+    PWS_COMMON.forEach(function (w) { if (w.length >= 6 && low.indexOf(w) >= 0 && low !== w) { penalties.push('contains "' + w + '"'); bits -= 12; } });
+    var m, re = /(.)\1{2,}/g;
+    while ((m = re.exec(pw))) { penalties.push('repeated "' + m[1] + '"'); bits -= (m[0].length - 2) * 2; }
+    var rows = ['abcdefghijklmnopqrstuvwxyz', 'zyxwvutsrqponmlkjihgfedcba', '0123456789', '9876543210', 'qwertyuiop', 'poiuytrewq', 'asdfghjkl', 'lkjhgfdsa', 'zxcvbnm', 'mnbvcxz'];
+    rows.forEach(function (row) {
+      for (var i = 0; i + 4 <= row.length; i++) {
+        var run = row.slice(i, i + 4);
+        if (low.indexOf(run) >= 0) { penalties.push('sequence "' + run + '"'); bits -= 6; break; }
+      }
+    });
+    if (/(19|20)\d{2}/.test(pw)) { penalties.push('looks like a year'); bits -= 4; }
+    if (/^[a-z]+[0-9!@#$%^&*]{1,4}$/i.test(pw)) { penalties.push('word plus short tail'); bits -= 6; }
+    bits = Math.max(0, Math.min(bits, 160));
+    var score = bits < 28 ? 0 : bits < 36 ? 1 : bits < 60 ? 2 : bits < 90 ? 3 : 4;
+    var guesses = Math.pow(2, Math.max(bits - 1, 0));
+    return { ok: true, bits: Math.round(bits), score: score, penalties: penalties.slice(0, 6),
+             secsOnline: guesses / 100, secsFastHash: guesses / 1e10, secsSlowHash: guesses / 1e5 };
+  }
+
+  /* UUID v7 (RFC 9562) and UUID/ULID inspection */
+  function uuid7(rand, timeMs) {
+    var t = (timeMs === undefined ? Date.now() : Math.floor(Number(timeMs)));
+    if (!isFinite(t) || t < 0 || t > 281474976710655) return { ok: false, err: 'time out of UUIDv7 range' };
+    var rnd = new Uint8Array(10);
+    if (rand) { for (var i = 0; i < 10; i++) rnd[i] = rand[i]; }
+    else if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(rnd);
+    else for (var j = 0; j < 10; j++) rnd[j] = Math.floor(Math.random() * 256);
+    var b = new Uint8Array(16), tt = t;
+    for (var k = 5; k >= 0; k--) { b[k] = tt % 256; tt = Math.floor(tt / 256); }
+    for (var x = 0; x < 10; x++) b[6 + x] = rnd[x];
+    b[6] = (b[6] & 0x0f) | 0x70; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = []; for (var q = 0; q < 16; q++) h[q] = ('0' + b[q].toString(16)).slice(-2);
+    return { ok: true, out: h[0]+h[1]+h[2]+h[3]+'-'+h[4]+h[5]+'-'+h[6]+h[7]+'-'+h[8]+h[9]+'-'+h[10]+h[11]+h[12]+h[13]+h[14]+h[15] };
+  }
+  function idInfo(s) {
+    s = String(s).trim();
+    var um = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.exec(s);
+    if (um) {
+      var hex = s.replace(/-/g, '').toLowerCase();
+      var ver = parseInt(hex[12], 16), vc = parseInt(hex[16], 16);
+      var variant = vc < 8 ? 'NCS (legacy)' : vc < 12 ? 'RFC 9562' : vc < 14 ? 'Microsoft (legacy)' : 'reserved';
+      var time = null;
+      if (ver === 7) time = new Date(parseInt(hex.slice(0, 12), 16)).toISOString();
+      else if (ver === 1) {
+        var t100 = BigInt('0x' + hex.slice(13, 16) + hex.slice(8, 12) + hex.slice(0, 8)) - 122192928000000000n;
+        time = new Date(Number(t100 / 10000n)).toISOString();
+      }
+      return { ok: true, kind: 'UUID', version: String(ver), variant: variant, time: time };
+    }
+    if (/^[0-9A-HJKMNP-TV-Z]{26}$/i.test(s)) {
+      var up = s.toUpperCase(), t = 0;
+      for (var i = 0; i < 10; i++) { t = t * 32 + CROCK.indexOf(up[i]); }
+      return { ok: true, kind: 'ULID', version: '', variant: '', time: new Date(t).toISOString() };
+    }
+    return { ok: false, err: 'not a UUID or ULID' };
+  }
+
+  /* WCAG 2.1 contrast ratio between two colours */
+  function contrastRatio(a, b) {
+    var pa = parseColor(a), pb = parseColor(b);
+    if (!pa.ok) return { ok: false, err: 'first colour: ' + pa.err };
+    if (!pb.ok) return { ok: false, err: 'second colour: ' + pb.err };
+    function lum(p) {
+      var rgb = p.rgb.split(',').map(function (x) { return +x / 255; });
+      var lin = rgb.map(function (c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+      return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+    }
+    var l1 = lum(pa), l2 = lum(pb);
+    var r = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    r = Math.round(r * 100) / 100;
+    return { ok: true, ratio: r, aaNormal: r >= 4.5, aaLarge: r >= 3, aaaNormal: r >= 7, aaaLarge: r >= 4.5 };
+  }
+
+  /* HTTP status codes reference (code, name, one-line meaning) */
+  var HTTP_STATUS = [
+    [100, 'Continue', 'The server got the request headers; the client can send the body.'],
+    [101, 'Switching Protocols', 'The server agrees to change protocol, for example to WebSocket.'],
+    [102, 'Processing', 'WebDAV: the request was received and is still being worked on.'],
+    [103, 'Early Hints', 'Preload headers sent before the final response.'],
+    [200, 'OK', 'The request succeeded.'],
+    [201, 'Created', 'The request succeeded and a new resource was created.'],
+    [202, 'Accepted', 'Received but not processed yet; used for asynchronous work.'],
+    [203, 'Non-Authoritative Information', 'A proxy changed the response metadata.'],
+    [204, 'No Content', 'Success, with no body to return.'],
+    [205, 'Reset Content', 'Success; the client should reset the document view.'],
+    [206, 'Partial Content', 'Answer to a Range request: only part of the resource.'],
+    [207, 'Multi-Status', 'WebDAV: per-resource statuses in the body.'],
+    [208, 'Already Reported', 'WebDAV: members already listed, not repeated.'],
+    [226, 'IM Used', 'Response is a delta-encoding of the resource.'],
+    [300, 'Multiple Choices', 'Several representations exist; the client picks one.'],
+    [301, 'Moved Permanently', 'The resource has a new permanent URL; update bookmarks and links.'],
+    [302, 'Found', 'Temporary redirect to another URL.'],
+    [303, 'See Other', 'Fetch the result with a GET to another URL.'],
+    [304, 'Not Modified', 'Cached copy is still valid; use it.'],
+    [307, 'Temporary Redirect', 'Temporary redirect; the method and body stay the same.'],
+    [308, 'Permanent Redirect', 'Permanent redirect; the method and body stay the same.'],
+    [400, 'Bad Request', 'The server cannot understand the request.'],
+    [401, 'Unauthorized', 'Authentication is missing or failed.'],
+    [402, 'Payment Required', 'Reserved; some APIs use it for billing limits.'],
+    [403, 'Forbidden', 'Authenticated or not, you are not allowed.'],
+    [404, 'Not Found', 'No resource at this URL.'],
+    [405, 'Method Not Allowed', 'The URL exists but not for this HTTP method.'],
+    [406, 'Not Acceptable', 'No response matches the Accept headers.'],
+    [407, 'Proxy Authentication Required', 'Authenticate with the proxy first.'],
+    [408, 'Request Timeout', 'The server gave up waiting for the request.'],
+    [409, 'Conflict', 'The request conflicts with the current state, e.g. an edit clash.'],
+    [410, 'Gone', 'The resource existed and was deleted permanently.'],
+    [411, 'Length Required', 'Content-Length header is required.'],
+    [412, 'Precondition Failed', 'An If-* header condition was not met.'],
+    [413, 'Content Too Large', 'The request body is bigger than the server allows.'],
+    [414, 'URI Too Long', 'The request URL is longer than the server allows.'],
+    [415, 'Unsupported Media Type', 'The body format is not supported.'],
+    [416, 'Range Not Satisfiable', 'The requested Range does not overlap the resource.'],
+    [417, 'Expectation Failed', 'The Expect header cannot be met.'],
+    [418, "I'm a Teapot", 'April Fools 1998 (RFC 2324); some servers use it playfully to refuse.'],
+    [421, 'Misdirected Request', 'Sent to a server that cannot produce a response for this authority.'],
+    [422, 'Unprocessable Content', 'Well-formed request with semantic errors, e.g. validation failures.'],
+    [423, 'Locked', 'WebDAV: the resource is locked.'],
+    [424, 'Failed Dependency', 'WebDAV: a preceding request failed.'],
+    [425, 'Too Early', 'The server will not replay an early-data request.'],
+    [426, 'Upgrade Required', 'The client must switch protocol, e.g. to TLS.'],
+    [428, 'Precondition Required', 'The server requires If-* headers to avoid lost updates.'],
+    [429, 'Too Many Requests', 'Rate limit hit; slow down and retry.'],
+    [431, 'Request Header Fields Too Large', 'Headers, individually or in total, are too big.'],
+    [451, 'Unavailable For Legal Reasons', 'Blocked for legal demands, named after Fahrenheit 451.'],
+    [500, 'Internal Server Error', 'Generic server-side failure.'],
+    [501, 'Not Implemented', 'The server does not support this method or feature.'],
+    [502, 'Bad Gateway', 'A proxy or gateway got an invalid reply from upstream.'],
+    [503, 'Service Unavailable', 'Down for maintenance or overloaded; try later.'],
+    [504, 'Gateway Timeout', 'A proxy or gateway waited too long for upstream.'],
+    [505, 'HTTP Version Not Supported', 'The server refuses this HTTP version.'],
+    [506, 'Variant Also Negotiates', 'Content negotiation misconfiguration.'],
+    [507, 'Insufficient Storage', 'WebDAV: no space left to store the representation.'],
+    [508, 'Loop Detected', 'WebDAV: an infinite loop was found while processing.'],
+    [510, 'Not Extended', 'Further extensions to the request are required.'],
+    [511, 'Network Authentication Required', 'A captive portal wants you to sign in.']
+  ];
+  function httpStatusRows(q) {
+    q = String(q || '').trim().toLowerCase();
+    if (!q) return HTTP_STATUS;
+    return HTTP_STATUS.filter(function (r) {
+      return String(r[0]).indexOf(q) >= 0 || r[1].toLowerCase().indexOf(q) >= 0 || r[2].toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  /* JSON sample to typed models in several languages */
+  function jsonToCode(value, target, rootName) {
+    if (target === 'ts') return tsFromJSON(value, rootName);
+    function infer(v) {
+      if (v === null) return { k: 'null' };
+      if (Array.isArray(v)) {
+        var el = null;
+        v.forEach(function (x) { var t = infer(x); el = el ? merge(el, t) : t; });
+        return { k: 'arr', el: el };
+      }
+      if (typeof v === 'object') {
+        var props = {};
+        Object.keys(v).forEach(function (k) { props[k] = { t: infer(v[k]), opt: false }; });
+        return { k: 'obj', props: props };
+      }
+      if (typeof v === 'number') return { k: Number.isInteger(v) && Math.abs(v) < 9007199254740992 ? 'int' : 'num' };
+      if (typeof v === 'boolean') return { k: 'bool' };
+      return { k: 'str' };
+    }
+    function merge(a, b) {
+      if (a.k === 'null') return b; if (b.k === 'null') return a;
+      if ((a.k === 'int' && b.k === 'num') || (a.k === 'num' && b.k === 'int')) return { k: 'num' };
+      if (a.k !== b.k) return { k: 'any' };
+      if (a.k === 'arr') return { k: 'arr', el: a.el && b.el ? merge(a.el, b.el) : (a.el || b.el) };
+      if (a.k === 'obj') {
+        var props = {};
+        Object.keys(a.props).forEach(function (k) {
+          if (b.props[k]) props[k] = { t: merge(a.props[k].t, b.props[k].t), opt: a.props[k].opt || b.props[k].opt };
+          else props[k] = { t: a.props[k].t, opt: true };
+        });
+        Object.keys(b.props).forEach(function (k) { if (!a.props[k]) props[k] = { t: b.props[k].t, opt: true }; });
+        return { k: 'obj', props: props };
+      }
+      return a;
+    }
+    function nullable(t) { return t.k === 'null'; }
+    var pascal = function (s) { var r = String(s).replace(/[^A-Za-z0-9]+(.)?/g, function (_, c) { return c ? c.toUpperCase() : ''; }); r = r.charAt(0).toUpperCase() + r.slice(1); if (!r || /^\d/.test(r)) r = 'Item' + r; return r; };
+    var camel = function (s) { var p = pascal(s); return p.charAt(0).toLowerCase() + p.slice(1); };
+    var snake = function (s) { var r = String(s).replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toLowerCase().replace(/^_+|_+$/g, ''); if (!r || /^\d/.test(r)) r = 'field_' + r; return r; };
+    var names = {};
+    var uniq = function (base) { var n = base, c = 2; while (names[n]) n = base + c++; names[n] = true; return n; };
+    var decls = [];
+    var root = rootName || 'Root';
+    var rootT = infer(value);
+    var emitters = {
+      go: {
+        prim: { int: 'int64', num: 'float64', bool: 'bool', str: 'string', null: 'interface{}', any: 'interface{}' },
+        pre: function () {},
+        obj: function (name, fields) {
+          return 'type ' + name + ' struct {\n' + fields.map(function (f) {
+            return '\t' + f.name + ' ' + f.type + ' `json:"' + f.key + (f.opt ? ',omitempty' : '') + '"`';
+          }).join('\n') + '\n}';
+        },
+        arr: function (t) { return '[]' + t; },
+        optWrap: function (t) { return t; }
+      },
+      py: {
+        prim: { int: 'int', num: 'float', bool: 'bool', str: 'str', null: 'Any', any: 'Any' },
+        obj: function (name, fields) {
+          return '@dataclass\nclass ' + name + ':\n' + (fields.length ? fields.map(function (f) {
+            return '    ' + f.name + ': ' + (f.opt ? 'Optional[' + f.type + '] = None' : f.type);
+          }).join('\n') : '    pass');
+        },
+        arr: function (t) { return 'list[' + t + ']'; },
+        name: snake,
+        header: 'from dataclasses import dataclass\nfrom typing import Any, Optional'
+      },
+      pydantic: {
+        prim: { int: 'int', num: 'float', bool: 'bool', str: 'str', null: 'Any', any: 'Any' },
+        obj: function (name, fields) {
+          return 'class ' + name + '(BaseModel):\n' + (fields.length ? fields.map(function (f) {
+            return '    ' + f.name + ': ' + (f.opt ? 'Optional[' + f.type + '] = None' : f.type);
+          }).join('\n') : '    pass');
+        },
+        arr: function (t) { return 'list[' + t + ']'; },
+        name: snake,
+        header: 'from typing import Any, Optional\n\nfrom pydantic import BaseModel'
+      },
+      zod: {
+        prim: { int: 'z.number().int()', num: 'z.number()', bool: 'z.boolean()', str: 'z.string()', null: 'z.unknown()', any: 'z.unknown()' },
+        obj: function (name, fields) {
+          return 'const ' + name + ' = z.object({\n' + fields.map(function (f) {
+            var t = f.type + (f.opt ? '.optional()' : '');
+            return '  ' + (/^[A-Za-z_$][\w$]*$/.test(f.key) ? f.key : JSON.stringify(f.key)) + ': ' + t + ',';
+          }).join('\n') + '\n});';
+        },
+        arr: function (t) { return 'z.array(' + t + ')'; },
+        name: camel,
+        header: 'import { z } from "zod";'
+      },
+      csharp: {
+        prim: { int: 'long', num: 'double', bool: 'bool', str: 'string', null: 'object', any: 'object' },
+        obj: function (name, fields) {
+          return 'public class ' + name + '\n{\n' + fields.map(function (f) {
+            var t = f.type + ((f.opt || !/^(long|double|bool)$/.test(f.type.replace(/^List<.*>$/, 'x'))) ? '?' : '');
+            return '    [JsonPropertyName("' + f.key + '")]\n    public ' + t + ' ' + f.name + ' { get; set; }';
+          }).join('\n\n') + '\n}';
+        },
+        arr: function (t) { return 'List<' + t + '>'; },
+        name: pascal,
+        header: 'using System.Collections.Generic;\nusing System.Text.Json.Serialization;'
+      }
+    };
+    var E = emitters[target];
+    if (!E) return { ok: false, err: 'unknown target ' + target };
+    function emit(t, hint) {
+      if (E.prim[t.k]) return E.prim[t.k];
+      if (t.k === 'arr') { if (!t.el) return E.arr(E.prim.any); return E.arr(emit(t.el, hint.replace(/s$/, ''))); }
+      var nm = uniq(pascal(hint));
+      var fields = Object.keys(t.props).map(function (k) {
+        var ft = t.props[k];
+        return { key: k, name: (E.name || pascal)(k), type: emit(ft.t, k), opt: ft.opt || nullable(ft.t) };
+      });
+      decls.push(E.obj(nm, fields));
+      return nm;
+    }
+    var top = emit(rootT, root);
+    var body = decls.reverse().join('\n\n');
+    if (rootT.k !== 'obj') body += (body ? '\n\n' : '') + (target === 'zod' ? 'const ' + pascal(root) + 'Value = ' + top + ';' : target === 'go' ? '// top-level type: ' + top : target === 'csharp' ? '// top-level type: ' + top : pascal(root) + ' = ' + top);
+    return { ok: true, out: (E.header ? E.header + '\n\n' : '') + body + '\n' };
+  }
+
+  /* JWT HS256 verification (HMAC-SHA256 via WebCrypto) */
+  function jwtVerifyHs256(token, secret) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    var parts = String(token).trim().split('.');
+    if (parts.length !== 3) return Promise.resolve({ ok: false, err: 'a JWT has exactly three dot-separated parts' });
+    var h = b64urlToText(parts[0]);
+    if (!h.ok) return Promise.resolve({ ok: false, err: 'header: ' + h.err });
+    var alg = '';
+    try { alg = (JSON.parse(h.out) || {}).alg || ''; } catch (e) { return Promise.resolve({ ok: false, err: 'header is not JSON' }); }
+    if (alg !== 'HS256') return Promise.resolve({ ok: true, checked: false, alg: alg || '?' });
+    var data = new TextEncoder().encode(parts[0] + '.' + parts[1]);
+    return subtle.importKey('raw', new TextEncoder().encode(String(secret)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      .then(function (k) { return subtle.sign('HMAC', k, data); })
+      .then(function (sig) {
+        var b = new Uint8Array(sig), bin = '';
+        for (var i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+        var mine = _btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        var theirs = parts[2].replace(/=+$/, '');
+        return { ok: true, checked: true, alg: 'HS256', match: mine === theirs };
+      }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+  }
+
+  /* RSA-OAEP key pair as PEM (SPKI public / PKCS8 private) */
+  function pemWrap(label, der) {
+    var b = new Uint8Array(der), bin = '';
+    for (var i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    var b64 = _btoa(bin), lines = [];
+    for (var j = 0; j < b64.length; j += 64) lines.push(b64.slice(j, j + 64));
+    return '-----BEGIN ' + label + '-----\n' + lines.join('\n') + '\n-----END ' + label + '-----';
+  }
+  function rsaKeyPairPEM(bits) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    bits = bits === 4096 ? 4096 : 2048;
+    return subtle.generateKey({ name: 'RSA-OAEP', modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt'])
+      .then(function (pair) {
+        return Promise.all([subtle.exportKey('spki', pair.publicKey), subtle.exportKey('pkcs8', pair.privateKey)]);
+      })
+      .then(function (eks) {
+        return { ok: true, pub: pemWrap('PUBLIC KEY', eks[0]), priv: pemWrap('PRIVATE KEY', eks[1]), bits: bits };
+      }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -4066,7 +4893,7 @@
       asc: 'ASCII table', ascD: 'Codes 0-127 in decimal, hex and binary. Type to filter by code, hex or character name.', ascPh: 'filter, e.g. LF or 0x41 or a', ascBtn: 'Show', ascErr: 'Nothing found: ',
       sql: 'SQL formatter', sqlD: 'Uppercases keywords, breaks lines at clauses, indents subqueries. Strings and comments are kept as written. Dialect-neutral.', sqlPh: 'paste SQL here', sqlBtn: 'Format', sqlErr: 'Could not format: ',
       tz: 'Time zone compare', tzD: 'Convert one local time to several zones, with daylight saving applied. Zones are IANA names such as Europe/London, one per line.', tzTime: 'Local time (YYYY-MM-DD HH:MM)', tzFrom: 'From zone, e.g. Europe/London', tzTo: 'To zones, one per line', tzBtn: 'Convert', tzErr: 'Could not convert: ',
-      ts: 'JSON to TypeScript', tsD: 'Generates interfaces from a JSON sample. Arrays of objects are merged, missing keys become optional.', tsPh: 'paste a JSON sample', tsRoot: 'Root type name', tsBtn: 'Generate', tsErr: 'Could not generate: ',
+      ts: 'JSON to code models', tsD: 'Generates typed models from a JSON sample: TypeScript interfaces, Go structs, Python dataclasses, Pydantic models, Zod schemas or C# classes. Arrays of objects are merged; missing keys become optional.', tsPh: 'paste a JSON sample', tsRoot: 'Root type name', tsBtn: 'Generate', tsErr: 'Could not generate: ',
       qr: 'QR code generator', qrD: 'Made in your browser. Download as SVG. Nothing is sent anywhere.', qrPh: 'text or link to encode', qrBtn: 'Make QR code', qrErr: 'Could not make QR code: ', qrDl: 'Download SVG', qrInfo: 'Version {v}, {n}x{n} modules, mask {m}',
       sq3: 'SQLite viewer', sq3D: 'Open a .sqlite or .db file, browse tables and run SQL. The file never leaves your device. The engine (sql.js, MIT) loads on first use, then works offline.', sq3File: 'Open database file', sq3New: 'New empty database', sq3Run: 'Run', sq3Csv: 'Download CSV', sq3Db: 'Download database', sq3Loading: 'Loading engine...', sq3Err: 'Error: ', sq3Tables: 'Tables: ', sq3None: '(none)', sq3Rows: ' rows', sq3Cut: ' (showing first 1000)', sq3Done: 'Done. Changes: ',
       db: 'DBML to ER diagram', dbD: 'Write your schema in DBML: Table, Ref, Enum. Get an ER diagram you can download as SVG, plus PostgreSQL CREATE statements. Runs on your device.', dbBtn: 'Draw diagram', dbSqlBtn: 'Make SQL', dbDl: 'Download SVG', dbErr: 'DBML error: ',
@@ -4102,6 +4929,48 @@
       harxFile: 'Open .har file', harxIn: '...or paste HAR JSON here', harxGo: 'Analyze', harxSummary: '{n} requests, {e} errors, sum of request times {t} ms, {b} bytes',
       harxErr: 'Cannot read this HAR: ', harxLarge: 'File exceeds the 20 MB limit.', harxReading: 'Reading file...', harxReadError: 'Could not read this file as UTF-8 text.',
       harxSens: 'Suggested redactions ({n})', harxNone: 'No sensitive headers, cookies, URL parameters or bodies found.', harxDl: 'Download redacted HAR', harxFlags: 'Flags', harxTop: 'Slowest first.',
+      tj: 'TOML \u2194 JSON converter', tjD: 'Reads a TOML subset: sections, dotted keys, strings, numbers, booleans, arrays and inline tables. Date and time values are kept as strings because JSON has no date type. Writes JSON objects back to TOML; null is skipped because TOML has no null.',
+      tjPh: 'TOML here, or a JSON object', tjToJSON: 'TOML to JSON', tjToTOML: 'JSON to TOML', tjErr: 'Convert failed: ',
+      tjDates: '{n} date/time value(s) kept as strings.', tjSkipped: '{n} null value(s) skipped: TOML has no null.',
+      xj: 'XML \u2194 JSON converter', xjD: 'Parses XML elements, attributes, text, comments and CDATA on your device. Attributes become "@name" and text becomes "#text"; repeated elements become arrays. JSON converts back with escaped values; names that are not valid XML tags are sanitised.',
+      xjPh: 'XML here, or a JSON value', xjToJSON: 'XML to JSON', xjToXML: 'JSON to XML', xjErr: 'Convert failed: ',
+      b32: 'Base32 and Base58 encode / decode', b32D: 'Base32 (RFC 4648 alphabet, padding optional) and Base58 (the Bitcoin alphabet, without 0, O, I and l). Both UTF-8 safe.',
+      b32Ph: 'text to encode, or code to decode', b32Enc: 'Base32 encode', b32Dec: 'Base32 decode', b58Enc: 'Base58 encode', b58Dec: 'Base58 decode', b32Err: 'Could not decode: ',
+      urlp: 'URL parser', urlpD: 'Splits a link into scheme, host, port, path, query parameters and fragment. Runs live as you type.',
+      urlpPh: 'e.g. https://example.com:8080/a/b?x=1&y=2#top', urlpErr: 'Not a URL: ', urlpAssumed: 'no scheme given; https assumed', urlpParams: 'Query parameters', urlpNone: '(none)',
+      bke: 'Backslash escape / unescape', bkeD: 'Escapes line breaks, tabs, quotes and backslashes so text can sit inside a code string literal (\\n, \\t, \\", \\\\), and unescapes them back.',
+      bkePh: 'text to escape or unescape', bkeEnc: 'Escape', bkeDec: 'Unescape', bkeErr: 'Bad escape: ',
+      totp: 'TOTP / HOTP codes', totpD: 'Computes the 6-digit codes an authenticator app shows, from a Base32 secret (spaces are ignored). TOTP refreshes every 30 seconds live; HOTP uses a counter you set (RFC 4226/6238, SHA-1). Everything is computed on your device.',
+      totpSecret: 'Base32 secret', totpGo: 'Compute HOTP', totpCounter: 'Counter (HOTP)', totpErr: 'Bad secret: ',
+      totpNow: 'Current TOTP code', totpLeft: 'seconds left',
+      totpNote: 'Anyone holding the same secret makes the same codes. Paste only secrets for your own accounts, and prefer a test secret.',
+      pws: 'Password strength estimator', pwsD: 'Estimates entropy from length and character sets, then applies penalties for repeats, sequences, common words and years. Shows rough crack times for a throttled online attack, an offline attack on a fast hash (GPU rig) and one on a slow bcrypt-class hash. Nothing is stored or sent.',
+      pwsPh: 'type a password to test', pwsBits: 'estimated entropy: {n} bits',
+      pwsOnline: 'Online, throttled', pwsFast: 'Offline, fast hash (GPU)', pwsSlow: 'Offline, bcrypt-class hash',
+      pwsWarn: 'Estimates only: anything an attacker already knows about you (names, teams, years) cuts real strength far more than any meter shows.',
+      pwsS0: 'very weak', pwsS1: 'weak', pwsS2: 'fair', pwsS3: 'strong', pwsS4: 'very strong',
+      pwsTInst: 'instant', pwsTSec: 'seconds', pwsTMin: 'minutes', pwsTHour: 'hours', pwsTDay: 'days', pwsTMon: 'months', pwsTYear: 'years', pwsTCent: 'years',
+      bcr: 'Bcrypt hash and verify', bcrD: 'Hashes a password with bcrypt (cost 4-15 here) or checks a password against an existing bcrypt hash. Uses the bcryptjs library (Apache licence), computed on your device.',
+      bcrPw: 'password', bcrCost: 'Cost', bcrGo: 'Hash', bcrHashPh: 'bcrypt hash to check against', bcrCheck: 'Verify',
+      bcrMatch: 'Match: the password fits this hash.', bcrNoMatch: 'Does not match this hash.',
+      bcrErr: 'Bcrypt failed: ', bcrLoad: 'Loading the bcrypt library...',
+      rsa: 'RSA key pair generator', rsaD: 'Generates an RSA-OAEP key pair in your browser (WebCrypto) and shows it as PEM. The private key never leaves your device.',
+      rsaBits: 'Key size', rsaGo: 'Generate pair', rsaPub: 'Public key (PEM)', rsaPriv: 'Private key (PEM)',
+      rsaWarn: 'Anyone who gets the private key can decrypt or sign as you. Store it somewhere safe; this page keeps no copy.',
+      rsaErr: 'Could not generate: ', rsaBusy: 'Generating... 4096-bit can take a few seconds.',
+      http: 'HTTP status codes', httpD: 'Standard 1xx-5xx response codes with a one-line meaning each. Type to filter by code or name.',
+      httpPh: 'filter, e.g. 404 or redirect', httpNone: 'Nothing found.',
+      con: 'Colour contrast checker (WCAG)', conD: 'Contrast ratio between text and background colours, with WCAG 2.1 pass or fail for AA and AAA at normal and large text. Large text means at least 18pt or 14pt bold.',
+      conFg: 'Text colour', conBg: 'Background', conRatio: 'Ratio',
+      conPass: 'pass', conFail: 'fail', conErr: 'Unrecognised colour: ',
+      conAAN: 'AA normal text (needs 4.5)', conAAL: 'AA large text (needs 3)', conAAAN: 'AAA normal text (needs 7)', conAAAL: 'AAA large text (needs 4.5)',
+      conPreview: 'Sample text at this combination',
+      jwtSecret: 'Optional: check an HS256 signature with a secret', jwtSecretPh: 'HS256 secret', jwtVerify: 'Verify signature',
+      jwtSigOk: 'HS256 signature is VALID for this secret', jwtSigBad: 'HS256 signature does NOT match this secret',
+      jwtSigSkip: 'Algorithm {a}: only HS256 can be checked here', jwtVErr: 'Check failed: ',
+      idsV7: 'New UUID v7', idsDec: 'Decode', idsDecPh: 'paste a UUID or ULID to inspect',
+      idsKind: 'Type', idsVer: 'Version', idsVar: 'Variant', idsTime: 'Embedded time', idsNoTime: 'no embedded time', idsBad: 'Not a UUID or ULID: ',
+      tsTarget: 'Target',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -4211,7 +5080,7 @@
       asc: 'جدول ASCII', ascD: 'الرموز 0-127 بالعشري والست عشري والثنائي. اكتب للتصفية بالرقم أو الست عشري أو اسم الرمز.', ascPh: 'تصفية، مثل LF أو 0x41 أو a', ascBtn: 'اعرض', ascErr: 'لا نتائج: ',
       sql: 'منسّق SQL', sqlD: 'يكبّر الكلمات المفتاحية، ويكسر الأسطر عند العبارات، ويزيح الاستعلامات الفرعية. النصوص والتعليقات تبقى كما كُتبت. لا يرتبط بلهجة معينة.', sqlPh: 'الصق SQL هنا', sqlBtn: 'نسّق', sqlErr: 'تعذّر التنسيق: ',
       tz: 'مقارنة المناطق الزمنية', tzD: 'حوّل وقتًا محليًا إلى عدة مناطق مع احتساب التوقيت الصيفي. المناطق بأسماء IANA مثل Europe/London، واحدة في كل سطر.', tzTime: 'الوقت المحلي (YYYY-MM-DD HH:MM)', tzFrom: 'من منطقة، مثل Europe/London', tzTo: 'إلى مناطق، واحدة في كل سطر', tzBtn: 'حوّل', tzErr: 'تعذّر التحويل: ',
-      ts: 'JSON إلى TypeScript', tsD: 'يولّد واجهات من عينة JSON. تُدمج مصفوفات الكائنات، والمفاتيح الناقصة تصير اختيارية.', tsPh: 'الصق عينة JSON', tsRoot: 'اسم النوع الجذري', tsBtn: 'ولّد', tsErr: 'تعذّر التوليد: ',
+      ts: 'JSON إلى نماذج كود', tsD: 'يولّد نماذج معرّفة الأنواع من عيّنة JSON: واجهات TypeScript أو هياكل Go أو dataclasses بايثون أو نماذج Pydantic أو مخططات Zod أو أصناف C#. مصفوفات الكائنات تُدمج والمفاتيح الناقصة تصير اختيارية.', tsPh: 'الصق عينة JSON', tsRoot: 'اسم النوع الجذري', tsBtn: 'ولّد', tsErr: 'تعذّر التوليد: ',
       qr: 'مولّد رمز QR', qrD: 'يُنشأ داخل متصفحك. نزّله بصيغة SVG. لا يُرسل شيء لأي جهة.', qrPh: 'النص أو الرابط المراد ترميزه', qrBtn: 'أنشئ الرمز', qrErr: 'تعذّر إنشاء الرمز: ', qrDl: 'تنزيل SVG', qrInfo: 'الإصدار {v}، {n}×{n} وحدة، القناع {m}',
       sq3: 'عارض SQLite', sq3D: 'افتح ملف .sqlite أو .db، تصفّح الجداول ونفّذ استعلامات SQL. الملف لا يغادر جهازك. المحرّك (sql.js بترخيص MIT) يُحمَّل عند أول استخدام ثم يعمل دون اتصال.', sq3File: 'افتح ملف قاعدة بيانات', sq3New: 'قاعدة بيانات فارغة جديدة', sq3Run: 'نفّذ', sq3Csv: 'تنزيل CSV', sq3Db: 'تنزيل القاعدة', sq3Loading: 'جارٍ تحميل المحرّك...', sq3Err: 'خطأ: ', sq3Tables: 'الجداول: ', sq3None: '(لا شيء)', sq3Rows: ' صف', sq3Cut: ' (يعرض أول 1000)', sq3Done: 'تم. عدد التغييرات: ',
       db: 'DBML إلى مخطط علاقات', dbD: 'اكتب مخطط قاعدة بياناتك بلغة DBML: Table وRef وEnum. تحصل على مخطط علاقات تنزّله بصيغة SVG، مع أوامر CREATE لـ PostgreSQL. يعمل على جهازك.', dbBtn: 'ارسم المخطط', dbSqlBtn: 'ولّد SQL', dbDl: 'تنزيل SVG', dbErr: 'خطأ في DBML: ',
@@ -4247,6 +5116,48 @@
       harxFile: 'افتح ملف ‎.har', harxIn: '...أو الصق محتوى HAR هنا', harxGo: 'حلّل', harxSummary: '{n} طلبًا، {e} أخطاء، الإجمالي {t} مللي ثانية، {b} بايت',
       harxErr: 'تعذّرت قراءة ملف HAR: ', harxLarge: 'الملف أكبر من حد 20 ميجابايت.', harxReading: 'جارٍ قراءة الملف...', harxReadError: 'تعذّرت قراءة هذا الملف كنص UTF-8.',
       harxSens: 'إخفاءات مقترحة ({n})', harxNone: 'لم يُعثر على ترويسات أو كوكيز أو معاملات رابط أو محتوى حساس.', harxDl: 'تنزيل HAR بعد الإخفاء', harxFlags: 'ملاحظات', harxTop: 'الأبطأ أولًا.',
+      tj: 'محوّل TOML \u2194 JSON', tjD: 'يقرأ مجموعة من TOML: أقسام، مفاتيح منقّطة، نصوص، أرقام، قيم منطقية، مصفوفات وجداول مضمّنة. قيم التاريخ والوقت تبقى نصوصًا لأن JSON لا يعرف نوع تاريخ. ويكتب كائنات JSON كـ TOML؛ قيم null تُتخطّى لأن TOML لا يعرفها.',
+      tjPh: 'TOML هنا، أو كائن JSON', tjToJSON: 'TOML إلى JSON', tjToTOML: 'JSON إلى TOML', tjErr: 'فشل التحويل: ',
+      tjDates: '{n} قيمة تاريخ/وقت أُبقيت كنصوص.', tjSkipped: '{n} قيمة null تُخطّيت: TOML لا يعرف null.',
+      xj: 'محوّل XML \u2194 JSON', xjD: 'يحلّل عناصر XML وخصائصها ونصوصها وتعليقاتها وCDATA على جهازك. الخصائص تصير "@name" والنص "#text" والعناصر المكررة مصفوفات. ويحوّل JSON بالعكس مع تهريب القيم؛ الأسماء غير الصالحة كوسوم XML تُعدَّل.',
+      xjPh: 'XML هنا، أو قيمة JSON', xjToJSON: 'XML إلى JSON', xjToXML: 'JSON إلى XML', xjErr: 'فشل التحويل: ',
+      b32: 'ترميز وفك Base32 وBase58', b32D: 'Base32 (أبجدية RFC 4648 والحشو اختياري) وBase58 (أبجدية بيتكوين بدون 0 وO وI وl). كلاهما آمن مع UTF-8.',
+      b32Ph: 'نص للترميز أو رمز للفك', b32Enc: 'ترميز Base32', b32Dec: 'فك Base32', b58Enc: 'ترميز Base58', b58Dec: 'فك Base58', b32Err: 'تعذّر الفك: ',
+      urlp: 'محلّل الروابط', urlpD: 'يقسّم الرابط إلى بروتوكول ومضيف ومنفذ ومسار ومعاملات استعلام ومقطع. يعمل مباشرة أثناء الكتابة.',
+      urlpPh: 'مثال: https://example.com:8080/a/b?x=1&y=2#top', urlpErr: 'ليس رابطًا: ', urlpAssumed: 'لا بروتوكول؛ افترضنا https', urlpParams: 'معاملات الاستعلام', urlpNone: '(لا يوجد)',
+      bke: 'تهريب وفك الشرطة المائلة', bkeD: 'يهرب فواصل الأسطر والتاب والعلامات والشرطة المائلة ليصلح النص داخل سلسلة في الشيفرة (\\n و\\t و\\" و\\\\)، ويفكها بالعكس.',
+      bkePh: 'نص للتهريب أو الفك', bkeEnc: 'تهريب', bkeDec: 'فك', bkeErr: 'تهريب غير صالح: ',
+      totp: 'رموز TOTP / HOTP', totpD: 'يحسب رموز التحقق المكوّنة من ٦ أرقام كما في تطبيقات المصادقة، من سر Base32 (المسافات تُتجاهل). TOTP يتحدّث كل ٣٠ ثانية مباشرة؛ HOTP يستخدم عدّادًا تحدّده (RFC 4226/6238 بخوارزمية SHA-1). كل الحساب على جهازك.',
+      totpSecret: 'سر Base32', totpGo: 'احسب HOTP', totpCounter: 'العدّاد (HOTP)', totpErr: 'سر غير صالح: ',
+      totpNow: 'رمز TOTP الحالي', totpLeft: 'ثانية متبقية',
+      totpNote: 'كل من يملك السر نفسه يولّد الرموز نفسها. الصق أسرار حساباتك فقط، والأفضل سر تجريبي.',
+      pws: 'مقياس قوة كلمة المرور', pwsD: 'يقدّر الإنتروبيا من الطول وأنواع الأحرف، ثم يخصم للتكرار والتسلسل والكلمات الشائعة والسنوات. يعرض زمن كسر تقريبي لهجوم إلكتروني مقيّد، وهجوم دون اتصال على بصمة سريعة (كروت GPU)، وآخر على بصمة بطيئة من صنف bcrypt. لا يُحفظ أو يُرسل شيء.',
+      pwsPh: 'اكتب كلمة مرور لاختبارها', pwsBits: 'الإنتروبيا التقديرية: {n} بت',
+      pwsOnline: 'هجوم إلكتروني مقيّد', pwsFast: 'دون اتصال، بصمة سريعة (GPU)', pwsSlow: 'دون اتصال، بصمة صنف bcrypt',
+      pwsWarn: 'تقديرات فقط: ما يعرفه المهاجم عنك (أسماء، فرق، سنوات) يخفض القوة الفعلية أكثر بكثير مما يظهره أي مقياس.',
+      pwsS0: 'ضعيفة جدًا', pwsS1: 'ضعيفة', pwsS2: 'مقبولة', pwsS3: 'قوية', pwsS4: 'قوية جدًا',
+      pwsTInst: 'فوري', pwsTSec: 'ثانية', pwsTMin: 'دقيقة', pwsTHour: 'ساعة', pwsTDay: 'يوم', pwsTMon: 'شهر', pwsTYear: 'سنة', pwsTCent: 'سنة',
+      bcr: 'بصمة bcrypt والتحقق', bcrD: 'يحسب بصمة bcrypt لكلمة مرور (كلفة ٤-١٥ هنا) أو يتحقق من كلمة مرور مقابل بصمة bcrypt موجودة. يستخدم مكتبة bcryptjs (رخصة أباتشي)، والحساب على جهازك.',
+      bcrPw: 'كلمة المرور', bcrCost: 'الكلفة', bcrGo: 'احسب البصمة', bcrHashPh: 'بصمة bcrypt للتحقق منها', bcrCheck: 'تحقّق',
+      bcrMatch: 'متطابقة: كلمة المرور توافق هذه البصمة.', bcrNoMatch: 'لا توافق هذه البصمة.',
+      bcrErr: 'فشل bcrypt: ', bcrLoad: 'جارٍ تحميل مكتبة bcrypt...',
+      rsa: 'مولّد زوج مفاتيح RSA', rsaD: 'يولّد زوج مفاتيح RSA-OAEP في متصفحك (WebCrypto) ويعرضه بصيغة PEM. المفتاح الخاص لا يغادر جهازك.',
+      rsaBits: 'حجم المفتاح', rsaGo: 'ولّد الزوج', rsaPub: 'المفتاح العام (PEM)', rsaPriv: 'المفتاح الخاص (PEM)',
+      rsaWarn: 'من يحصل على المفتاح الخاص يمكنه فك التشفير أو التوقيع باسمك. احفظه في مكان آمن؛ هذه الصفحة لا تحتفظ بنسخة.',
+      rsaErr: 'تعذّر التوليد: ', rsaBusy: 'جارٍ التوليد... ٤٠٩٦ بت قد يستغرق ثوانٍ.',
+      http: 'أكواد حالة HTTP', httpD: 'أكواد الاستجابة القياسية 1xx-5xx مع سطر شرح لكل منها. اكتب للترشيح بالكود أو الاسم.',
+      httpPh: 'رشّح، مثل 404 أو redirect', httpNone: 'لا نتائج.',
+      con: 'فاحص تباين الألوان (WCAG)', conD: 'نسبة التباين بين لون النص ولون الخلفية، مع نجاح أو رسوب WCAG 2.1 لمستويي AA وAAA للنص العادي والكبير. النص الكبير يعني 18pt على الأقل أو 14pt عريض.',
+      conFg: 'لون النص', conBg: 'الخلفية', conRatio: 'النسبة',
+      conPass: 'ناجح', conFail: 'راسب', conErr: 'لون غير معروف: ',
+      conAAN: 'AA نص عادي (يلزم ٤٫٥)', conAAL: 'AA نص كبير (يلزم ٣)', conAAAN: 'AAA نص عادي (يلزم ٧)', conAAAL: 'AAA نص كبير (يلزم ٤٫٥)',
+      conPreview: 'نص تجريبي بهذا الاقتران',
+      jwtSecret: 'اختياري: تحقّق من توقيع HS256 بسر', jwtSecretPh: 'سر HS256', jwtVerify: 'تحقّق من التوقيع',
+      jwtSigOk: 'توقيع HS256 صالح لهذا السر', jwtSigBad: 'توقيع HS256 لا يطابق هذا السر',
+      jwtSigSkip: 'الخوارزمية {a}: هنا يمكن التحقق من HS256 فقط', jwtVErr: 'فشل التحقق: ',
+      idsV7: 'UUID v7 جديد', idsDec: 'افحص', idsDecPh: 'الصق UUID أو ULID لفحصه',
+      idsKind: 'النوع', idsVer: 'الإصدار', idsVar: 'المتغير', idsTime: 'الوقت المضمّن', idsNoTime: 'لا وقت مضمّن', idsBad: 'ليس UUID أو ULID: ',
+      tsTarget: 'الهدف',
     }
   };
 
@@ -4609,6 +5520,20 @@
       }, text: S.dec2 })
     ]));
     wrap.appendChild(jwOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.jwtSecret }));
+    var jwSecret = el('input', { class: 'dt', type: 'text', placeholder: S.jwtSecretPh, 'aria-label': S.jwtSecret, dir: 'ltr', spellcheck: 'false', autocomplete: 'off' });
+    var jwVOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(jwSecret);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.jwtVerify, onclick: function () {
+        jwtVerifyHs256(jwIn.value, jwSecret.value).then(function (r) {
+          if (!r.ok) { jwVOut.classList.add('err'); jwVOut.textContent = S.jwtVErr + r.err; return; }
+          jwVOut.classList.remove('err');
+          jwVOut.textContent = !r.checked ? S.jwtSigSkip.replace('{a}', r.alg) : (r.match ? S.jwtSigOk : S.jwtSigBad);
+        });
+      } })
+    ]));
+    wrap.appendChild(jwVOut);
 
     var hIn = el('textarea', { class: 'dt', placeholder: S.hashPh, 'aria-label': S.hash });
     var hOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
@@ -4855,10 +5780,27 @@
     wrap.appendChild(el('p', { class: 'muted', text: S.idsD }));
     wrap.appendChild(el('div', { class: 'dtrow' }, [
       el('button', { onclick: function () { show(idOut, ulid(), S.idsErr); }, text: S.idsULID }),
+      el('button', { type: 'button', onclick: function () { show(idOut, uuid7(), S.idsErr); }, text: S.idsV7 }),
       idLen,
       el('button', { onclick: function () { show(idOut, nanoid(idLen.value), S.idsErr); }, text: S.idsNano })
     ]));
     wrap.appendChild(idOut);
+    var idDecIn = el('input', { class: 'dt', type: 'text', placeholder: S.idsDecPh, 'aria-label': S.idsDec, dir: 'ltr', spellcheck: 'false' });
+    var idDecOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      idDecIn,
+      el('button', { type: 'button', text: S.idsDec, onclick: function () {
+        var r = idInfo(idDecIn.value);
+        if (!r.ok) { idDecOut.classList.add('err'); idDecOut.textContent = S.idsBad + r.err; return; }
+        idDecOut.classList.remove('err');
+        var lines = [S.idsKind + ': ' + r.kind];
+        if (r.version) lines.push(S.idsVer + ': ' + r.version);
+        if (r.variant) lines.push(S.idsVar + ': ' + r.variant);
+        lines.push(S.idsTime + ': ' + (r.time || S.idsNoTime));
+        idDecOut.textContent = lines.join('\n');
+      } })
+    ]));
+    wrap.appendChild(idDecOut);
 
 
     var cdIn = el('input', { class: 'dt', type: 'text', placeholder: S.cidrPh, 'aria-label': S.cidr, dir: 'ltr' });
@@ -4939,9 +5881,17 @@
     wrap.appendChild(el('h2', { text: S.ts }));
     wrap.appendChild(el('p', { class: 'muted', text: S.tsD }));
     wrap.appendChild(tsIn);
-    wrap.appendChild(el('div', { class: 'dtrow' }, [tsRoot, el('button', { onclick: function () {
+    var tsTarget = el('select', { class: 'dt', 'aria-label': S.tsTarget }, [
+      el('option', { value: 'ts', text: 'TypeScript' }),
+      el('option', { value: 'go', text: 'Go' }),
+      el('option', { value: 'py', text: 'Python dataclass' }),
+      el('option', { value: 'pydantic', text: 'Pydantic' }),
+      el('option', { value: 'zod', text: 'Zod' }),
+      el('option', { value: 'csharp', text: 'C#' })
+    ]);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [tsTarget, tsRoot, el('button', { onclick: function () {
       var j; try { j = JSON.parse(tsIn.value); } catch (e) { show(tsOut, { ok: false, err: e.message }, S.tsErr); return; }
-      show(tsOut, tsFromJSON(j, tsRoot.value.trim() || 'Root'), S.tsErr);
+      show(tsOut, jsonToCode(j, tsTarget.value, tsRoot.value.trim() || 'Root'), S.tsErr);
     }, text: S.tsBtn })]));
     wrap.appendChild(tsOut);
 
@@ -6094,6 +7044,269 @@
       wrap.appendChild(result);
     })();
 
+    /* ---- TOML ↔ JSON UI ---- */
+    wrap.appendChild(el('h2', { text: S.tj }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.tjD }));
+    var tjIn = el('textarea', { class: 'dt', placeholder: S.tjPh, 'aria-label': S.tj, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(tjIn);
+    var tjOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var tjNote = el('p', { class: 'muted', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.tjToJSON, onclick: function () {
+        var r = tomlParse(tjIn.value);
+        if (!r.ok) { tjOut.classList.add('err'); tjOut.textContent = S.tjErr + r.err; tjNote.textContent = ''; return; }
+        tjOut.classList.remove('err');
+        tjOut.textContent = JSON.stringify(r.obj, null, 2);
+        tjNote.textContent = r.dates ? S.tjDates.replace('{n}', r.dates.toLocaleString(langCode)) : '';
+      } }),
+      el('button', { type: 'button', text: S.tjToTOML, onclick: function () {
+        var j; try { j = JSON.parse(tjIn.value); } catch (e) { tjOut.classList.add('err'); tjOut.textContent = S.tjErr + e.message; tjNote.textContent = ''; return; }
+        var r = tomlStringify(j);
+        if (!r.ok) { tjOut.classList.add('err'); tjOut.textContent = S.tjErr + r.err; tjNote.textContent = ''; return; }
+        tjOut.classList.remove('err');
+        tjOut.textContent = r.out;
+        tjNote.textContent = r.skipped ? S.tjSkipped.replace('{n}', r.skipped.toLocaleString(langCode)) : '';
+      } })
+    ]));
+    wrap.appendChild(tjOut);
+    wrap.appendChild(tjNote);
+
+    /* ---- XML ↔ JSON UI ---- */
+    wrap.appendChild(el('h2', { text: S.xj }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.xjD }));
+    var xjIn = el('textarea', { class: 'dt', placeholder: S.xjPh, 'aria-label': S.xj, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(xjIn);
+    var xjOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.xjToJSON, onclick: function () {
+        var r = xmlParse(xjIn.value);
+        if (!r.ok) { xjOut.classList.add('err'); xjOut.textContent = S.xjErr + r.err; return; }
+        xjOut.classList.remove('err');
+        xjOut.textContent = JSON.stringify(r.obj, null, 2);
+      } }),
+      el('button', { type: 'button', text: S.xjToXML, onclick: function () {
+        var j; try { j = JSON.parse(xjIn.value); } catch (e) { xjOut.classList.add('err'); xjOut.textContent = S.xjErr + e.message; return; }
+        var r = xmlStringify(j, 'root');
+        xjOut.classList.toggle('err', !r.ok);
+        xjOut.textContent = r.ok ? r.out : S.xjErr + r.err;
+      } })
+    ]));
+    wrap.appendChild(xjOut);
+
+    /* ---- Base32 / Base58 UI ---- */
+    wrap.appendChild(el('h2', { text: S.b32 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.b32D }));
+    var b32In = el('textarea', { class: 'dt', placeholder: S.b32Ph, 'aria-label': S.b32, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    wrap.appendChild(b32In);
+    var b32Out = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.b32Enc, onclick: function () { b32Out.classList.remove('err'); b32Out.textContent = b32encode(b32In.value); } }),
+      el('button', { type: 'button', text: S.b32Dec, onclick: function () { show(b32Out, b32decode(b32In.value), S.b32Err); } }),
+      el('button', { type: 'button', text: S.b58Enc, onclick: function () { b32Out.classList.remove('err'); b32Out.textContent = b58encode(b32In.value); } }),
+      el('button', { type: 'button', text: S.b58Dec, onclick: function () { show(b32Out, b58decode(b32In.value), S.b32Err); } })
+    ]));
+    wrap.appendChild(b32Out);
+
+    /* ---- URL parser UI ---- */
+    wrap.appendChild(el('h2', { text: S.urlp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.urlpD }));
+    var upIn = el('input', { class: 'dt', type: 'text', placeholder: S.urlpPh, 'aria-label': S.urlp, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(upIn);
+    var upOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function upRun() {
+      if (!upIn.value.trim()) { upOut.textContent = ''; return; }
+      var r = urlParseParts(upIn.value);
+      if (!r.ok) { upOut.classList.add('err'); upOut.textContent = S.urlpErr + r.err; return; }
+      upOut.classList.remove('err');
+      var lines = r.rows.filter(function (x) { return x[1] !== ''; }).map(function (x) { return x[0] + ': ' + x[1]; });
+      if (r.assumed) lines.push('(' + S.urlpAssumed + ')');
+      lines.push('', S.urlpParams + ':');
+      if (r.params.length) r.params.forEach(function (p) { lines.push('  ' + p[0] + ' = ' + p[1]); });
+      else lines.push('  ' + S.urlpNone);
+      upOut.textContent = lines.join('\n');
+    }
+    upIn.addEventListener('input', upRun);
+    wrap.appendChild(upOut);
+
+    /* ---- Backslash escape / unescape UI ---- */
+    wrap.appendChild(el('h2', { text: S.bke }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.bkeD }));
+    var bkIn = el('textarea', { class: 'dt', placeholder: S.bkePh, 'aria-label': S.bke, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    wrap.appendChild(bkIn);
+    var bkOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.bkeEnc, onclick: function () { bkOut.classList.remove('err'); bkOut.textContent = bkEscape(bkIn.value); } }),
+      el('button', { type: 'button', text: S.bkeDec, onclick: function () { show(bkOut, bkUnescape(bkIn.value), S.bkeErr); } })
+    ]));
+    wrap.appendChild(bkOut);
+
+    /* ---- TOTP / HOTP UI ---- */
+    wrap.appendChild(el('h2', { text: S.totp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.totpD }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.totpSecret }));
+    var totpSec = el('input', { class: 'dt', type: 'text', placeholder: 'JBSWY3DPEHPK3PXP', 'aria-label': S.totpSecret, dir: 'ltr', spellcheck: 'false', autocomplete: 'off' });
+    wrap.appendChild(totpSec);
+    var totpOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var totpTimer = null;
+    function totpTick() {
+      if (!document.contains(totpOut)) { if (totpTimer) clearInterval(totpTimer); totpTimer = null; return; }
+      var s = totpSec.value.replace(/\s+/g, '');
+      if (!s) { totpOut.classList.remove('err'); totpOut.textContent = ''; return; }
+      var left = 30 - (Math.floor(Date.now() / 1000) % 30);
+      totpCode(s, Date.now(), 6, 30).then(function (r) {
+        if (!document.contains(totpOut)) return;
+        if (!r.ok) { totpOut.classList.add('err'); totpOut.textContent = S.totpErr + r.err; return; }
+        totpOut.classList.remove('err');
+        totpOut.textContent = S.totpNow + ': ' + r.out + '  (' + left + ' ' + S.totpLeft + ')';
+      });
+    }
+    totpSec.addEventListener('input', totpTick);
+    totpTimer = setInterval(totpTick, 1000);
+    var hotpCnt = el('input', { class: 'dt', type: 'number', value: '0', min: '0', 'aria-label': S.totpCounter, dir: 'ltr', style: 'max-width:8em' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('span', { class: 'muted', text: S.totpCounter }), hotpCnt,
+      el('button', { type: 'button', text: S.totpGo, onclick: function () {
+        var d = b32decodeBytes(totpSec.value);
+        if (!d.ok || !d.bytes.length) { totpOut.classList.add('err'); totpOut.textContent = S.totpErr + (d.err || 'empty secret'); return; }
+        hotpCode(d.bytes, +hotpCnt.value, 6).then(function (r) {
+          totpOut.classList.toggle('err', !r.ok);
+          totpOut.textContent = r.ok ? ('HOTP #' + (+hotpCnt.value) + ': ' + r.out) : (S.totpErr + r.err);
+        });
+      } })
+    ]));
+    wrap.appendChild(totpOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.totpNote }));
+
+    /* ---- Password strength UI ---- */
+    wrap.appendChild(el('h2', { text: S.pws }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pwsD }));
+    var pwsIn = el('input', { class: 'dt', type: 'text', placeholder: S.pwsPh, 'aria-label': S.pws, dir: 'ltr', spellcheck: 'false', autocomplete: 'off' });
+    wrap.appendChild(pwsIn);
+    var pwsOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var pwsScores = [S.pwsS0, S.pwsS1, S.pwsS2, S.pwsS3, S.pwsS4];
+    function pwsHuman(sec) {
+      if (sec < 1) return S.pwsTInst;
+      if (sec < 60) return Math.round(sec).toLocaleString(langCode) + ' ' + S.pwsTSec;
+      if (sec < 3600) return Math.round(sec / 60).toLocaleString(langCode) + ' ' + S.pwsTMin;
+      if (sec < 86400) return Math.round(sec / 3600).toLocaleString(langCode) + ' ' + S.pwsTHour;
+      if (sec < 2592000) return Math.round(sec / 86400).toLocaleString(langCode) + ' ' + S.pwsTDay;
+      if (sec < 31536000) return Math.round(sec / 2592000).toLocaleString(langCode) + ' ' + S.pwsTMon;
+      if (sec < 3153600000) return Math.round(sec / 31536000).toLocaleString(langCode) + ' ' + S.pwsTYear;
+      return '100+ ' + S.pwsTCent;
+    }
+    pwsIn.addEventListener('input', function () {
+      if (!pwsIn.value) { pwsOut.classList.remove('err'); pwsOut.textContent = ''; return; }
+      var r = passwordStrength(pwsIn.value);
+      if (!r.ok) { pwsOut.classList.add('err'); pwsOut.textContent = r.err; return; }
+      pwsOut.classList.remove('err');
+      var lines = [pwsScores[r.score] + ' — ' + S.pwsBits.replace('{n}', r.bits.toLocaleString(langCode))];
+      r.penalties.forEach(function (p) { lines.push('- ' + p); });
+      lines.push('', S.pwsOnline + ': ' + pwsHuman(r.secsOnline), S.pwsFast + ': ' + pwsHuman(r.secsFastHash), S.pwsSlow + ': ' + pwsHuman(r.secsSlowHash));
+      pwsOut.textContent = lines.join('\n');
+    });
+    wrap.appendChild(pwsOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.pwsWarn }));
+
+    /* ---- bcrypt UI (library loads on first use) ---- */
+    wrap.appendChild(el('h2', { text: S.bcr }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.bcrD }));
+    var bcrPwIn = el('input', { class: 'dt', type: 'text', placeholder: S.bcrPw, 'aria-label': S.bcrPw, dir: 'ltr', spellcheck: 'false', autocomplete: 'off' });
+    var bcrCost = el('input', { class: 'dt', type: 'number', value: '10', min: '4', max: '15', 'aria-label': S.bcrCost, dir: 'ltr', style: 'max-width:6em' });
+    var bcrHashIn = el('input', { class: 'dt', type: 'text', placeholder: S.bcrHashPh, 'aria-label': S.bcrHashPh, dir: 'ltr', spellcheck: 'false', autocomplete: 'off' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [bcrPwIn, el('span', { class: 'muted', text: S.bcrCost }), bcrCost]));
+    wrap.appendChild(bcrHashIn);
+    var bcrOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function bcrLib() { return (window.dcodeIO && window.dcodeIO.bcrypt) || window.bcrypt; }
+    function bcrWithLib(statusEl, cb) {
+      if (bcrLib()) return cb(bcrLib());
+      statusEl.classList.remove('err'); statusEl.textContent = S.bcrLoad;
+      var s = document.createElement('script');
+      s.src = 'vendor/bcryptjs/bcrypt.js';
+      s.onload = function () { statusEl.textContent = ''; if (!bcrLib()) { statusEl.classList.add('err'); statusEl.textContent = S.bcrErr + 'library failed to load'; return; } cb(bcrLib()); };
+      s.onerror = function () { statusEl.classList.add('err'); statusEl.textContent = S.bcrErr + 'library failed to load'; };
+      document.head.appendChild(s);
+    }
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.bcrGo, onclick: function () {
+        bcrWithLib(bcrOut, function (bc) {
+          try {
+            var cost = Math.max(4, Math.min(15, Math.floor(+bcrCost.value) || 10));
+            var h = bc.hashSync(bcrPwIn.value, bc.genSaltSync(cost));
+            bcrOut.classList.remove('err'); bcrOut.textContent = h; bcrHashIn.value = h;
+          } catch (e) { bcrOut.classList.add('err'); bcrOut.textContent = S.bcrErr + e.message; }
+        });
+      } }),
+      el('button', { type: 'button', text: S.bcrCheck, onclick: function () {
+        bcrWithLib(bcrOut, function (bc) {
+          var r;
+          try { r = bc.compareSync(bcrPwIn.value, bcrHashIn.value.trim()); }
+          catch (e) { bcrOut.classList.add('err'); bcrOut.textContent = S.bcrErr + e.message; return; }
+          bcrOut.classList.remove('err');
+          bcrOut.textContent = r ? S.bcrMatch : S.bcrNoMatch;
+        });
+      } })
+    ]));
+    wrap.appendChild(bcrOut);
+
+    /* ---- RSA key pair UI ---- */
+    wrap.appendChild(el('h2', { text: S.rsa }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.rsaD }));
+    var rsaBits = el('select', { class: 'dt', 'aria-label': S.rsaBits, style: 'max-width:8em' }, ['2048', '4096'].map(function (b) { return el('option', { value: b, text: b + ' bit' }); }));
+    var rsaGo = el('button', { type: 'button', text: S.rsaGo });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [rsaBits, rsaGo]));
+    var rsaPubOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var rsaPrivOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    rsaGo.addEventListener('click', function () {
+      rsaGo.disabled = true;
+      rsaPubOut.classList.remove('err'); rsaPubOut.textContent = S.rsaBusy; rsaPrivOut.textContent = '';
+      rsaKeyPairPEM(+rsaBits.value).then(function (r) {
+        rsaGo.disabled = false;
+        if (!r.ok) { rsaPubOut.classList.add('err'); rsaPubOut.textContent = S.rsaErr + r.err; return; }
+        rsaPubOut.textContent = r.pub;
+        rsaPrivOut.textContent = r.priv;
+      });
+    });
+    wrap.appendChild(el('p', { class: 'muted', text: S.rsaPub })); wrap.appendChild(rsaPubOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.rsaPriv })); wrap.appendChild(rsaPrivOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.rsaWarn }));
+
+    /* ---- HTTP status codes reference UI ---- */
+    wrap.appendChild(el('h2', { text: S.http }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.httpD }));
+    var httpIn = el('input', { class: 'dt', type: 'search', placeholder: S.httpPh, 'aria-label': S.http, dir: 'ltr' });
+    wrap.appendChild(httpIn);
+    var httpOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function httpRun() {
+      var rows = httpStatusRows(httpIn.value);
+      httpOut.textContent = rows.length ? rows.map(function (r) { return r[0] + '  ' + r[1] + ' — ' + r[2]; }).join('\n') : S.httpNone;
+    }
+    httpIn.addEventListener('input', httpRun);
+    httpRun();
+    wrap.appendChild(httpOut);
+
+    /* ---- Colour contrast checker UI ---- */
+    wrap.appendChild(el('h2', { text: S.con }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.conD }));
+    var conFg = el('input', { class: 'dt', type: 'text', value: '#1a1a1a', 'aria-label': S.conFg, dir: 'ltr', style: 'max-width:10em' });
+    var conBg = el('input', { class: 'dt', type: 'text', value: '#ffffff', 'aria-label': S.conBg, dir: 'ltr', style: 'max-width:10em' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: S.conFg }), conFg, el('span', { class: 'muted', text: S.conBg }), conBg]));
+    var conPrev = el('div', { class: 'dtout', dir: 'ltr', text: S.conPreview });
+    var conOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function conRun() {
+      var r = contrastRatio(conFg.value, conBg.value);
+      if (!r.ok) { conOut.classList.add('err'); conOut.textContent = S.conErr + r.err; return; }
+      conOut.classList.remove('err');
+      var pf = function (b) { return b ? S.conPass : S.conFail; };
+      conOut.textContent = S.conRatio + ': ' + r.ratio.toLocaleString(langCode) + ':1\n' +
+        S.conAAN + ': ' + pf(r.aaNormal) + '\n' + S.conAAL + ': ' + pf(r.aaLarge) + '\n' +
+        S.conAAAN + ': ' + pf(r.aaaNormal) + '\n' + S.conAAAL + ': ' + pf(r.aaaLarge);
+      try { conPrev.style.color = parseColor(conFg.value).hex; conPrev.style.background = parseColor(conBg.value).hex; } catch (e) {}
+    }
+    conFg.addEventListener('input', conRun); conBg.addEventListener('input', conRun);
+    wrap.appendChild(conPrev);
+    wrap.appendChild(conOut);
+    conRun();
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -6198,5 +7411,10 @@
   }
 
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
+           bkEscape: bkEscape, bkUnescape: bkUnescape, b32encode: b32encode, b32decode: b32decode, b32encodeBytes: b32encodeBytes, b32decodeBytes: b32decodeBytes, b58encode: b58encode, b58decode: b58decode,
+           tomlParse: tomlParse, tomlStringify: tomlStringify, xmlParse: xmlParse, xmlStringify: xmlStringify, xmlEscapeText: xmlEscapeText,
+           urlParseParts: urlParseParts, hotpCode: hotpCode, totpCode: totpCode, passwordStrength: passwordStrength,
+           uuid7: uuid7, idInfo: idInfo, contrastRatio: contrastRatio, HTTP_STATUS: HTTP_STATUS, httpStatusRows: httpStatusRows,
+           jsonToCode: jsonToCode, jwtVerifyHs256: jwtVerifyHs256, pemWrap: pemWrap, rsaKeyPairPEM: rsaKeyPairPEM };
 });

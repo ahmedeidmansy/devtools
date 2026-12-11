@@ -21,7 +21,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Regex tester (JavaScript syntax, match positions and groups)
 - Colour converter (hex / RGB / HSL)
 - Text diff: Myers algorithm, side by side or unified, changed words highlighted, ignore whitespace or case, load files, up to 50000 lines per side (4000 edits)
-- JWT decoder (header/payload, time claims as dates; signature not verified)
+- JWT decoder (header/payload, time claims as dates) with optional HS256 signature verification against a pasted secret
 - Hash generator (SHA-1/256/384/512 via browser crypto)
 - Number base converter (dec/hex/bin/oct, BigInt precision)
 - Case converter (camel/Pascal/snake/kebab/UPPER_SNAKE/Title/lower)
@@ -74,6 +74,19 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - .env template comparison: missing/extra/empty/duplicate keys and secret-looking keys still holding the template value; values are never shown, only key names and line numbers
 - cURL to code: parses a curl command locally (never executes) into JavaScript fetch, Python requests or raw HTTP
 - HAR analyzer: per-request timing, status errors, redirects, slow responses, likely CORS problems; reviewable redaction of sensitive headers, cookies, URL parameters and bodies before export
+- TOML ↔ JSON converter (sections, dotted keys, arrays, inline tables; dates stay strings, null is skipped)
+- XML ↔ JSON converter (attributes as @name, text as #text, CDATA and entity handling)
+- Base32 (RFC 4648) and Base58 (Bitcoin alphabet) encode/decode, UTF-8 safe
+- URL parser: scheme, host, port, path, query parameters and fragment, live
+- Backslash escape / unescape for code string literals
+- TOTP / HOTP codes from a Base32 secret (RFC 4226/6238, SHA-1, local)
+- Password strength estimator: pool entropy with repeat/sequence/common-word penalties and crack-time scenarios
+- Bcrypt hash and verify (bcryptjs 2.4.3, checked against the OpenBSD test vectors)
+- RSA-OAEP key pair generator with PEM export (2048/4096 bit, WebCrypto)
+- HTTP status codes reference with live filter
+- Colour contrast checker (WCAG 2.1 AA/AAA, normal and large text)
+- UUID v7 generator; UUID and ULID inspector (version, variant, embedded time)
+- JSON to code models: TypeScript, Go structs, Python dataclasses, Pydantic, Zod, C# (from a JSON sample)
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
@@ -91,6 +104,7 @@ Author: @ahmedeidmansy. MIT licence.
 - Capstone 5.0.5 (BSD-3-Clause, Copyright (c) 2013, COSEINC; parts LLVM/NCSA), compiled to WebAssembly from the official source, in `vendor/capstone/`, used by the disassembler. Licences, notices and the wrapper source are included.
 
 - QuickJS via quickjs-emscripten 0.32.0 (MIT) in `vendor/quickjs/`, used by the JavaScript scratchpad. The pinned bundle build steps and both licences are included.
+- bcryptjs 2.4.3 (Apache-2.0; Blowfish portions BSD-3-Clause, see the file header) in `vendor/bcryptjs/`, used by the bcrypt tool. The licence headers are included in the vendored file.
 
 ## Local project workflows and hosted limits
 
