@@ -1195,4 +1195,13 @@
  "bcD": "Encode l'ASCII imprimable en code-barres CODE128 (jeu B) avec la somme de contrôle standard, dessiné en SVG sur votre appareil. Les motifs des barres sont vérifiés contre la table CODE128 publiée.",
  "bcErr": "Code-barres : ",
  "bcShow": "Afficher le texte sous les barres",
+ "xc": "Inspecteur de certificats X.509",
+ "xcD": "Analyse un certificat PEM sur votre appareil : sujet, émetteur, série, validité, clé publique, SANs, usages et empreinte SHA-256. Affichage seul : l'analyse montre le contenu, elle ne vérifie ni la signature ni la chaîne ni la révocation.",
+ "xcErr": "Certificat : ",
+ "s2c": "SVG en composant JSX",
+ "s2cD": "Réécrit du markup SVG en composant React : noms d'attributs (stroke-width en strokeWidth, class en className), objets de style, commentaires supprimés, scripts refusés. La sortie est du texte à relire.",
+ "s2cErr": "SVG en JSX : ",
+ "s2cName": "Nom du composant",
+ "dnsR": "Référence des types d'enregistrements DNS",
+ "dnsRD": "À quoi sert chaque type courant d'enregistrement DNS. Contenu statique : aucune requête n'est jamais effectuée.",
 };

@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 127, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 130, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 127);
+assert.strictEqual(D.TOOLS_META.length, 130);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 127);
+assert.strictEqual(D.TOOLS_META.length, 130);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1919,3 +1919,84 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.code128B('x'.repeat(81)).ok, false);
   console.log('wave-10 additions ok');
 })();
+
+// ---- wave-11 additions ----
+(function () {
+  // Build a synthetic DER certificate
+  function der(tag, content) {
+    var c = Buffer.from(content), len = c.length, lb;
+    if (len < 128) lb = Buffer.from([len]);
+    else if (len < 256) lb = Buffer.from([0x81, len]);
+    else { lb = Buffer.alloc(3); lb[0] = 0x82; lb.writeUInt16BE(len, 1); }
+    return Buffer.concat([Buffer.from([tag]), lb, c]);
+  }
+  function oidB(hex) { return der(0x06, Buffer.from(hex.replace(/\s/g, ''), 'hex')); }
+  function nameOf(cn, o) {
+    var rdns = [der(0x31, der(0x30, Buffer.concat([oidB('55 04 03'), der(0x13, Buffer.from(cn, 'latin1'))])))];
+    if (o) rdns.push(der(0x31, der(0x30, Buffer.concat([oidB('55 04 0a'), der(0x13, Buffer.from(o, 'latin1'))]))));
+    return der(0x30, Buffer.concat(rdns));
+  }
+  var sigAlg = der(0x30, Buffer.concat([oidB('2a 86 48 86 f7 0d 01 01 0b'), der(0x05, [])]));
+  var modulus = Buffer.concat([Buffer.from([0x00, 0x80]), Buffer.alloc(255)]);
+  var spki = der(0x30, Buffer.concat([
+    der(0x30, Buffer.concat([oidB('2a 86 48 86 f7 0d 01 01 01'), der(0x05, [])])),
+    der(0x03, Buffer.concat([Buffer.from([0]), der(0x30, Buffer.concat([der(0x02, modulus), der(0x02, Buffer.from([1, 0, 1]))]))]))
+  ]));
+  var extSan = der(0x30, Buffer.concat([oidB('55 1d 11'), der(0x04, der(0x30, Buffer.concat([der(0x82, Buffer.from('example.com')), der(0x82, Buffer.from('www.example.com'))])))]));
+  var extBc = der(0x30, Buffer.concat([oidB('55 1d 13'), der(0x04, der(0x30, der(0x01, Buffer.from([0xff]))))]));
+  var extKu = der(0x30, Buffer.concat([oidB('55 1d 0f'), der(0x04, der(0x03, Buffer.from([1, 0x80])))]));
+  var tbs = der(0x30, Buffer.concat([
+    der(0xa0, der(0x02, Buffer.from([2]))),
+    der(0x02, Buffer.from([0x01, 0x02, 0x03, 0x04])),
+    sigAlg,
+    nameOf('Test CA'),
+    der(0x30, Buffer.concat([der(0x17, Buffer.from('260101000000Z')), der(0x17, Buffer.from('270101000000Z'))])),
+    nameOf('example.com', 'Example Inc'),
+    spki,
+    der(0xa3, der(0x30, Buffer.concat([extSan, extBc, extKu])))
+  ]));
+  var certDer = der(0x30, Buffer.concat([tbs, sigAlg, der(0x03, Buffer.from([0, 0xaa, 0xbb]))]));
+  var pem = '-----BEGIN CERTIFICATE-----\n' + certDer.toString('base64') + '\n-----END CERTIFICATE-----';
+  var r = D.x509ParsePem(pem);
+  assert.ok(r.ok, r.err);
+  assert.strictEqual(r.fields.version, 3);
+  assert.strictEqual(r.fields.serial, '01020304');
+  assert.strictEqual(r.fields.sigAlg, 'SHA-256 with RSA');
+  assert.strictEqual(r.fields.issuer, 'CN=Test CA');
+  assert.strictEqual(r.fields.subject, 'CN=example.com, O=Example Inc');
+  assert.strictEqual(r.fields.notBefore, '2026-01-01T00:00:00Z');
+  assert.strictEqual(r.fields.notAfter, '2027-01-01T00:00:00Z');
+  assert.strictEqual(r.fields.keyInfo, 'RSA 2048-bit');
+  assert.deepStrictEqual(r.fields.san, ['example.com', 'www.example.com']);
+  assert.strictEqual(r.fields.isCA, true);
+  assert.deepStrictEqual(r.fields.keyUsage, ['digitalSignature']);
+  assert.strictEqual(D.x509ParsePem('not a pem').ok, false);
+  assert.strictEqual(D.x509ParsePem('-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----').ok, false);
+  // SVG to JSX
+  var j1 = D.svgToJsx('<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 4h16" stroke-width="2" class="line" style="stroke-linecap: round; fill: none"/></svg>', 'MyIcon');
+  assert.ok(j1.ok && j1.out.indexOf('export function MyIcon(props)') === 0);
+  assert.ok(j1.out.indexOf('strokeWidth="2"') >= 0 && j1.out.indexOf('className="line"') >= 0);
+  assert.ok(j1.out.indexOf("style={{strokeLinecap: 'round', fill: 'none'}}") >= 0, j1.out);
+  assert.ok(j1.out.indexOf('xmlns') < 0);
+  assert.strictEqual(D.svgToJsx('<svg><script>alert(1)</script></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<div>no</div>').ok, false);
+  assert.strictEqual(D.svgToJsx('').ok, false);
+  assert.ok(D.svgToJsx('<svg><rect width="1"/></svg>', 'bad name!').name === 'SvgIcon');
+  // DNS reference
+  assert.ok(D.DNS_RECORDS.length >= 15);
+  assert.ok(D.DNS_RECORDS.some(function (r) { return r[0] === 'CAA'; }));
+  assert.ok(D.DNS_RECORDS.every(function (r) { return r[0] && r[1]; }));
+  console.log('wave-11 sync additions ok');
+})();
+
+(async function () {
+  var cryptoN = require('crypto');
+  // fingerprint of the same synthetic cert via the parser's der output
+  var pem = '-----BEGIN CERTIFICATE-----\n' + Buffer.from('MIGHAgEDAgEBMA0GA1UdEwEB', 'base64').toString('base64') + '\n-----END CERTIFICATE-----';
+  // use the wave-11 sync builder's cert: rebuild minimally through parse error path is enough for fp check on raw bytes
+  var raw = new Uint8Array([0x30, 0x03, 0x02, 0x01, 0x05]);
+  var fp = await D.x509Fingerprint(raw, 'SHA-256');
+  var ref = cryptoN.createHash('sha256').update(Buffer.from(raw)).digest('hex').toUpperCase().replace(/(..)(?=.)/g, '$1:');
+  assert.ok(fp.ok && fp.fp === ref, 'fingerprint matches node crypto');
+  console.log('wave-11 async additions ok');
+})().catch(function (e) { console.error(e); process.exit(1); });

@@ -3504,6 +3504,9 @@
     { search: 'exif metadata viewer jpeg camera gps photo بيانات صورة كاميرا' },
     { search: 'code to image snippet png screenshot share carbon شيفرة صورة مشاركة' },
     { search: 'barcode code128 generator svg product label باركود مولد ملصق' },
+    { search: 'x509 certificate pem decoder inspect ssl tls شهادة فحص تفكيك' },
+    { search: 'svg jsx react component convert stroke-width className تحويل مكوّن' },
+    { search: 'dns record types reference a aaaa cname mx txt srv caa سجلات مرجع' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -6701,6 +6704,263 @@
     return { ok: true, svg: svg, width: W, height: H, bits: r.bits };
   }
 
+  /* ---- Wave 11: X.509 certificate inspector, SVG to JSX, DNS record reference ---- */
+
+  /* X.509: bounded DER/ASN.1 reader for common certificate fields (display only) */
+  var X509_OIDS = {
+    '1.2.840.113549.1.1.1': 'RSA', '1.2.840.113549.1.1.5': 'SHA-1 with RSA', '1.2.840.113549.1.1.11': 'SHA-256 with RSA',
+    '1.2.840.113549.1.1.12': 'SHA-384 with RSA', '1.2.840.113549.1.1.13': 'SHA-512 with RSA',
+    '1.2.840.10045.2.1': 'EC public key', '1.2.840.10045.4.3.2': 'ECDSA with SHA-256', '1.2.840.10045.4.3.3': 'ECDSA with SHA-384', '1.2.840.10045.4.3.4': 'ECDSA with SHA-512',
+    '1.3.101.112': 'Ed25519', '1.3.101.113': 'Ed448',
+    '1.2.840.10045.3.1.7': 'P-256', '1.3.132.0.34': 'P-384', '1.3.132.0.35': 'P-521',
+    '2.5.4.3': 'CN', '2.5.4.6': 'C', '2.5.4.7': 'L', '2.5.4.8': 'ST', '2.5.4.10': 'O', '2.5.4.11': 'OU',
+    '2.5.29.15': 'KeyUsage', '2.5.29.17': 'SubjectAltName', '2.5.29.19': 'BasicConstraints'
+  };
+  var X509_KU = ['digitalSignature', 'nonRepudiation', 'keyEncipherment', 'dataEncipherment', 'keyAgreement', 'keyCertSign', 'cRLSign', 'encipherOnly', 'decipherOnly'];
+  function derTLV(b, off, end) {
+    if (off + 2 > end) return null;
+    var tag = b[off], len = b[off + 1], hlen = 2;
+    if (len & 0x80) {
+      var n = len & 0x7f;
+      if (n < 1 || n > 4 || off + 2 + n > end) return null;
+      len = 0;
+      for (var i = 0; i < n; i++) len = len * 256 + b[off + 2 + i];
+      hlen = 2 + n;
+    }
+    if (off + hlen + len > end) return null;
+    return { tag: tag, len: len, hlen: hlen, voff: off + hlen, next: off + hlen + len };
+  }
+  function derOid(b, off, len) {
+    if (len < 1) return '';
+    var parts = [Math.floor(b[off] / 40), b[off] % 40], val = 0;
+    for (var i = 1; i < len; i++) {
+      val = val * 128 + (b[off + i] & 0x7f);
+      if (!(b[off + i] & 0x80)) { parts.push(val); val = 0; }
+    }
+    return parts.join('.');
+  }
+  function derStr(b, off, len) {
+    var s = '';
+    for (var i = 0; i < len; i++) s += String.fromCharCode(b[off + i]);
+    try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
+  }
+  function derName(b, off, end) {
+    var seq = derTLV(b, off, end);
+    if (!seq || seq.tag !== 0x30) return '';
+    var p = seq.voff, last = seq.voff + seq.len, out = [], guard = 0;
+    while (p < last && guard++ < 100) {
+      var set = derTLV(b, p, last);
+      if (!set || set.tag !== 0x31) break;
+      var atv = derTLV(b, set.voff, set.voff + set.len);
+      if (atv && atv.tag === 0x30) {
+        var oidT = derTLV(b, atv.voff, atv.voff + atv.len);
+        var valT = oidT && derTLV(b, oidT.next, atv.voff + atv.len);
+        if (oidT && valT) {
+          var oid = derOid(b, oidT.voff, oidT.len);
+          out.push((X509_OIDS[oid] || oid) + '=' + derStr(b, valT.voff, valT.len));
+        }
+      }
+      p = set.next;
+    }
+    return out.join(', ');
+  }
+  function derTime(b, off, len) {
+    var s = derStr(b, off, len), m;
+    if ((m = s.match(/^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z?$/))) {
+      var yy = +m[1] < 50 ? '20' + m[1] : '19' + m[1];
+      return yy + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + 'Z';
+    }
+    if ((m = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z?$/)))
+      return m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + 'Z';
+    return s;
+  }
+  function x509ParsePem(text) {
+    var s = String(text || '');
+    var m = s.match(/-----BEGIN CERTIFICATE-----([A-Za-z0-9+/=\s]+?)-----END CERTIFICATE-----/);
+    if (!m) return { ok: false, err: 'no PEM certificate block found' };
+    if (m[1].length > 65536) return { ok: false, err: 'certificate over 48 KB' };
+    var b;
+    try { b = chnB64ToBytes(m[1]); } catch (e) { return { ok: false, err: 'base64 does not decode' }; }
+    var cert = derTLV(b, 0, b.length);
+    if (!cert || cert.tag !== 0x30) return { ok: false, err: 'not a DER sequence' };
+    var tbs = derTLV(b, cert.voff, cert.voff + cert.len);
+    if (!tbs || tbs.tag !== 0x30) return { ok: false, err: 'no TBSCertificate' };
+    var p = tbs.voff, end = tbs.voff + tbs.len, f = {}, t, i;
+    t = derTLV(b, p, end);
+    if (t && t.tag === 0xa0) { f.version = 3; p = t.next; } else { f.version = 1; }
+    t = derTLV(b, p, end);
+    if (!t || t.tag !== 0x02) return { ok: false, err: 'no serial number' };
+    var serial = '';
+    for (i = 0; i < t.len; i++) serial += ('0' + b[t.voff + i].toString(16)).slice(-2);
+    f.serial = serial.replace(/^00(?=.)/, '');
+    p = t.next;
+    t = derTLV(b, p, end);
+    var sigOidT = t && derTLV(b, t.voff, t.voff + t.len);
+    f.sigAlg = sigOidT ? (X509_OIDS[derOid(b, sigOidT.voff, sigOidT.len)] || derOid(b, sigOidT.voff, sigOidT.len)) : '?';
+    p = t ? t.next : end;
+    t = derTLV(b, p, end);
+    if (t) { f.issuer = derName(b, p, end); p = t.next; }
+    t = derTLV(b, p, end);
+    if (t && t.tag === 0x30) {
+      var nb = derTLV(b, t.voff, t.voff + t.len);
+      var na = nb && derTLV(b, nb.next, t.voff + t.len);
+      if (nb) f.notBefore = derTime(b, nb.voff, nb.len);
+      if (na) f.notAfter = derTime(b, na.voff, na.len);
+      p = t.next;
+    }
+    t = derTLV(b, p, end);
+    if (t) { f.subject = derName(b, p, end); p = t.next; }
+    t = derTLV(b, p, end);
+    if (t && t.tag === 0x30) {
+      var alg = derTLV(b, t.voff, t.voff + t.len);
+      var keyBits = alg && derTLV(b, alg.next, t.voff + t.len);
+      if (alg) {
+        var aoid = derTLV(b, alg.voff, alg.voff + alg.len);
+        var aname = aoid ? (X509_OIDS[derOid(b, aoid.voff, aoid.len)] || derOid(b, aoid.voff, aoid.len)) : '?';
+        var param = aoid && derTLV(b, aoid.next, alg.voff + alg.len);
+        if (aname === 'EC public key' && param && param.tag === 0x06) aname = 'EC ' + (X509_OIDS[derOid(b, param.voff, param.len)] || derOid(b, param.voff, param.len));
+        f.keyInfo = aname;
+        if (aname === 'RSA' && keyBits && keyBits.tag === 0x03 && keyBits.len > 1) {
+          var modSeq = derTLV(b, keyBits.voff + 1, keyBits.voff + keyBits.len);
+          if (modSeq && modSeq.tag === 0x30) {
+            var mod = derTLV(b, modSeq.voff, modSeq.voff + modSeq.len);
+            if (mod) {
+              var moff = mod.voff;
+              while (moff < mod.voff + mod.len - 1 && b[moff] === 0) moff++;
+              f.keyInfo = 'RSA ' + ((mod.voff + mod.len - moff) * 8) + '-bit';
+            }
+          }
+        }
+      }
+      p = t.next;
+    }
+    var guard = 0;
+    while (p < end && guard++ < 10) {
+      t = derTLV(b, p, end);
+      if (!t) break;
+      if (t.tag === 0xa3) {
+        var exts = derTLV(b, t.voff, t.voff + t.len);
+        if (exts && exts.tag === 0x30) {
+          var ep = exts.voff, eend = exts.voff + exts.len, eguard = 0;
+          while (ep < eend && eguard++ < 60) {
+            var ext = derTLV(b, ep, eend);
+            if (!ext || ext.tag !== 0x30) break;
+            var eo = derTLV(b, ext.voff, ext.voff + ext.len);
+            if (!eo || eo.tag !== 0x06) break;
+            var eoid = derOid(b, eo.voff, eo.len);
+            var valT2 = derTLV(b, eo.next, ext.voff + ext.len);
+            if (valT2 && valT2.tag === 0x01) valT2 = derTLV(b, valT2.next, ext.voff + ext.len);
+            if (valT2 && valT2.tag === 0x04) {
+              if (eoid === '2.5.29.17') {
+                var sanSeq = derTLV(b, valT2.voff, valT2.voff + valT2.len);
+                f.san = [];
+                if (sanSeq && sanSeq.tag === 0x30) {
+                  var sp = sanSeq.voff, send = sanSeq.voff + sanSeq.len, sguard = 0;
+                  while (sp < send && sguard++ < 100) {
+                    var gn = derTLV(b, sp, send);
+                    if (!gn) break;
+                    if (gn.tag === 0x82) f.san.push(derStr(b, gn.voff, gn.len));
+                    sp = gn.next;
+                  }
+                }
+              } else if (eoid === '2.5.29.19') {
+                var bc = derTLV(b, valT2.voff, valT2.voff + valT2.len);
+                if (bc && bc.tag === 0x30) {
+                  var ca = derTLV(b, bc.voff, bc.voff + bc.len);
+                  f.isCA = !!(ca && ca.tag === 0x01 && ca.len === 1 && b[ca.voff] !== 0);
+                }
+              } else if (eoid === '2.5.29.15') {
+                var ku = derTLV(b, valT2.voff, valT2.voff + valT2.len);
+                if (ku && ku.tag === 0x03 && ku.len >= 2) {
+                  f.keyUsage = [];
+                  var kbits = (b[ku.voff + 1] << 8) | (ku.len > 2 ? b[ku.voff + 2] : 0);
+                  for (var kb = 0; kb < 9; kb++) if (kbits & (0x8000 >> kb)) f.keyUsage.push(X509_KU[kb]);
+                }
+              }
+            }
+            ep = ext.next;
+          }
+        }
+      }
+      p = t.next;
+    }
+    return { ok: true, fields: f, der: b };
+  }
+  function x509Fingerprint(der, algo) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    return subtle.digest(algo, der).then(function (buf) {
+      var b = new Uint8Array(buf), out = '';
+      for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2) + (i < b.length - 1 ? ':' : '');
+      return { ok: true, fp: out.toUpperCase() };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) } });
+  }
+
+  /* SVG to JSX component: bounded attribute transform, output as text only */
+  var SVG_ATTR_MAP = {
+    'class': 'className', 'for': 'htmlFor', 'clip-rule': 'clipRule', 'fill-rule': 'fillRule', 'stroke-width': 'strokeWidth',
+    'stroke-linecap': 'strokeLinecap', 'stroke-linejoin': 'strokeLinejoin', 'stroke-dasharray': 'strokeDasharray',
+    'stroke-dashoffset': 'strokeDashoffset', 'stroke-miterlimit': 'strokeMiterlimit', 'stroke-opacity': 'strokeOpacity',
+    'fill-opacity': 'fillOpacity', 'stop-color': 'stopColor', 'stop-opacity': 'stopOpacity', 'font-family': 'fontFamily',
+    'font-size': 'fontSize', 'font-weight': 'fontWeight', 'text-anchor': 'textAnchor', 'dominant-baseline': 'dominantBaseline',
+    'gradient-transform': 'gradientTransform', 'gradient-units': 'gradientUnits', 'pattern-units': 'patternUnits',
+    'view-box': 'viewBox', 'preserve-aspect-ratio': 'preserveAspectRatio', 'xlink:href': 'href', 'xmlns:xlink': null,
+    'clip-path': 'clipPath', 'flood-color': 'floodColor', 'flood-opacity': 'floodOpacity', 'color-interpolation-filters': 'colorInterpolationFilters'
+  };
+  function svgToJsx(svg, name) {
+    var s = String(svg || '').trim();
+    if (!s) return { ok: false, err: 'empty input' };
+    if (s.length > 300000) return { ok: false, err: 'SVG over 300 KB' };
+    if (!/^\s*(<\?xml[^?]*\?>)?\s*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(s)) return { ok: false, err: 'no <svg> root found' };
+    if (/<script/i.test(s)) return { ok: false, err: 'script elements are refused' };
+    s = s.replace(/^\s*<\?xml[^?]*\?>\s*/, '').replace(/<!DOCTYPE[^>]*>\s*/i, '');
+    s = s.replace(/<!--[\s\S]*?-->/g, '');
+    s = s.replace(/<svg([^>]*)>/i, function (m, attrs) {
+      return '<svg' + attrs.replace(/\sxmlns(:\w+)?="[^"]*"/g, '') + '>';
+    });
+    s = s.replace(/\s([a-zA-Z_:][-\w:.]*)="([^"]*)"/g, function (m, attr, val) {
+      if (attr === 'style') {
+        var pairs = val.split(';').map(function (p) { return p.trim(); }).filter(Boolean).map(function (p) {
+          var i = p.indexOf(':');
+          if (i < 0) return null;
+          var prop = p.slice(0, i).trim().replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
+          var v = p.slice(i + 1).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          return prop + ": '" + v + "'";
+        }).filter(Boolean);
+        return ' style={{' + pairs.join(', ') + '}}';
+      }
+      var mapped = SVG_ATTR_MAP.hasOwnProperty(attr) ? SVG_ATTR_MAP[attr] : (/[-:]/.test(attr) ? attr : attr);
+      if (mapped === null) return '';
+      if (mapped !== attr) return ' ' + mapped + '="' + val + '"';
+      return m;
+    });
+    s = s.replace(/<\/(svg|g|defs|symbol|marker|pattern|mask|clipPath|linearGradient|radialGradient|text|tspan|title|desc|a|switch|foreignObject)>/gi, function (m, t) { return '</' + t + '>'; });
+    var comp = /^[A-Za-z_$][\w$]*$/.test(name || '') ? name : 'SvgIcon';
+    return { ok: true, out: 'export function ' + comp + '(props) {\n  return (\n    ' + s.split('\n').join('\n    ') + '\n  );\n}\n', name: comp };
+  }
+
+  /* DNS record types reference (static, no lookup) */
+  var DNS_RECORDS = [
+    ['A', 'Maps a name to an IPv4 address.'],
+    ['AAAA', 'Maps a name to an IPv6 address.'],
+    ['CNAME', 'Aliases one name to another; no other records may sit at the same name.'],
+    ['MX', 'Mail exchangers for the domain, with priority numbers.'],
+    ['TXT', 'Free text: SPF, DKIM selectors, domain verification tokens.'],
+    ['NS', 'Which nameservers are authoritative for the zone.'],
+    ['SOA', 'Start of authority: primary server, contact, serial, timers.'],
+    ['PTR', 'Reverse lookup: address back to a name (in-addr.arpa / ip6.arpa).'],
+    ['SRV', 'Host and port for a named service, with priority and weight.'],
+    ['CAA', 'Which certificate authorities may issue for the domain.'],
+    ['CNAME flattening / ALIAS', 'Provider-specific way to alias at the zone apex; not standard.'],
+    ['DS', 'Delegation signer: hash of the child zone DNSKEY, for DNSSEC.'],
+    ['DNSKEY', 'Public keys used to verify DNSSEC signatures.'],
+    ['RRSIG', 'A DNSSEC signature over a record set.'],
+    ['NSEC / NSEC3', 'DNSSEC proof that a name does not exist.'],
+    ['TLSA', 'DANE: pins a certificate or key for a service.'],
+    ['SVCB / HTTPS', 'Modern service binding: endpoints, ports, ECH and hints for HTTPS.'],
+    ['CAA; issue vs issuewild', 'issue covers the plain name, issuewild covers wildcards.']
+  ];
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -6956,6 +7216,11 @@
       kbPh: 'focus here and press keys',
       pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
       palFile: 'Choose image', palNone: 'No visible pixels found.',
+      xc: 'X.509 certificate inspector', xcD: 'Parses a PEM certificate on your device: subject, issuer, serial, validity window, public key, SANs, key usage and SHA-256 fingerprint. Display only: parsing shows contents, it does not verify the signature, the chain or revocation.',
+      xcErr: 'Certificate: ',
+      s2c: 'SVG to JSX component', s2cD: 'Rewrites SVG markup as a React component: attribute names (stroke-width to strokeWidth, class to className), style objects, comments stripped, scripts refused. Output is text for you to review.',
+      s2cErr: 'SVG to JSX: ', s2cName: 'Component name',
+      dnsR: 'DNS record types reference', dnsRD: 'What each common DNS record type is for. Static reference content: it never performs a lookup.',
       bc: 'CODE128 barcode generator', bcD: 'Encodes printable ASCII as a CODE128 barcode (code set B) with the standard checksum, drawn as SVG on your device. The bar patterns are checked against the published CODE128 table.',
       bcErr: 'Barcode: ', bcShow: 'Show text under bars',
       exif: 'EXIF metadata viewer', exifD: 'Reads camera and photo details (make, model, date, exposure, ISO, focal length, GPS) from a JPEG on your device. GPS coordinates appear only when the file itself stores them; they are read, never looked up. The image is never uploaded; editing or removing metadata is not supported.',
@@ -7264,6 +7529,11 @@
       kbPh: 'ركّز هنا واضغط المفاتيح',
       pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
+      xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
+      xcErr: 'شهادة: ',
+      s2c: 'SVG إلى مكوّن JSX', s2cD: 'يعيد كتابة ترميز SVG كمكوّن React: أسماء الخصائص (stroke-width إلى strokeWidth وclass إلى className) وكائنات الأنماط، مع حذف التعليقات ورفض السكربتات. الناتج نصّ لتراجعه.',
+      s2cErr: 'SVG إلى JSX: ', s2cName: 'اسم المكوّن',
+      dnsR: 'مرجع أنواع سجلّات DNS', dnsRD: 'وظيفة كل نوع شائع من سجلّات DNS. محتوى مرجعي ثابت: لا يجري أي بحث عن النطاقات.',
       bc: 'مولّد باركود CODE128', bcD: 'يرمز ASCII المطبوع كباركود CODE128 (مجموعة B) مع المجموع الاختباري القياسي، مرسومًا كـ SVG على جهازك. أنماط الأشرطة مُتحقق منها مقابل جدول CODE128 المنشور.',
       bcErr: 'باركود: ', bcShow: 'أظهر النص تحت الأشرطة',
       exif: 'عارض بيانات EXIF', exifD: 'يقرأ تفاصيل الكاميرا والصورة (الصانع والطراز والتاريخ والتعريض وISO والبعد البؤري وGPS) من ملف JPEG على جهازك. تظهر إحداثيات GPS فقط إذا خزّنها الملف نفسه؛ تُقرأ ولا تُبحث عنها أبدًا. الصورة لا تُرفع أبدًا؛ تحرير البيانات أو إزالتها غير مدعوم.',
@@ -10703,6 +10973,66 @@
     wrap.appendChild(bcPrev);
     wrap.appendChild(bcOut);
 
+    /* ---- X.509 certificate inspector UI ---- */
+    wrap.appendChild(el('h2', { text: S.xc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.xcD }));
+    var xcIn = el('textarea', { class: 'dt', placeholder: '-----BEGIN CERTIFICATE-----\nMIIB...', 'aria-label': S.xc, dir: 'ltr', spellcheck: 'false', style: 'min-height:90px' });
+    var xcOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    xcIn.addEventListener('input', function () {
+      if (!xcIn.value.trim()) { xcOut.classList.remove('err'); xcOut.textContent = ''; return; }
+      var r = x509ParsePem(xcIn.value);
+      if (!r.ok) { xcOut.classList.add('err'); xcOut.textContent = S.xcErr + r.err; return; }
+      var f = r.fields, lines = [];
+      if (f.subject) lines.push('Subject: ' + f.subject);
+      if (f.issuer) lines.push('Issuer: ' + f.issuer);
+      lines.push('Serial: ' + (f.serial || '?') + '  ·  v' + (f.version || '?'));
+      lines.push('Signature: ' + f.sigAlg);
+      if (f.keyInfo) lines.push('Public key: ' + f.keyInfo);
+      if (f.notBefore || f.notAfter) lines.push('Validity: ' + (f.notBefore || '?') + ' → ' + (f.notAfter || '?'));
+      if (f.isCA !== undefined) lines.push('CA: ' + (f.isCA ? 'true' : 'false'));
+      if (f.keyUsage && f.keyUsage.length) lines.push('Key usage: ' + f.keyUsage.join(', '));
+      if (f.san && f.san.length) lines.push('SANs: ' + f.san.join(', '));
+      xcOut.classList.remove('err');
+      xcOut.textContent = lines.join('\n') + '\nSHA-256: …';
+      x509Fingerprint(r.der, 'SHA-256').then(function (fp) {
+        xcOut.textContent = lines.join('\n') + '\nSHA-256:\n' + (fp.ok ? fp.fp : S.xcErr + fp.err);
+      });
+    });
+    wrap.appendChild(xcIn);
+    wrap.appendChild(xcOut);
+
+    /* ---- SVG to JSX UI ---- */
+    wrap.appendChild(el('h2', { text: S.s2c }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.s2cD }));
+    var s2cIn = el('textarea', { class: 'dt', placeholder: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" fill="red"/></svg>', 'aria-label': S.s2c, dir: 'ltr', spellcheck: 'false', style: 'min-height:80px' });
+    var s2cName = el('input', { class: 'dt', type: 'text', placeholder: S.s2cName + ' (SvgIcon)', 'aria-label': S.s2cName, dir: 'ltr', style: 'width:14em' });
+    var s2cOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function s2cShow() {
+      if (!s2cIn.value.trim()) { s2cOut.classList.remove('err'); s2cOut.textContent = ''; return; }
+      var r = svgToJsx(s2cIn.value, s2cName.value.trim());
+      s2cOut.classList.toggle('err', !r.ok);
+      s2cOut.textContent = r.ok ? r.out : S.s2cErr + r.err;
+    }
+    s2cIn.addEventListener('input', s2cShow);
+    s2cName.addEventListener('input', s2cShow);
+    wrap.appendChild(s2cIn);
+    wrap.appendChild(s2cName);
+    wrap.appendChild(s2cOut);
+
+    /* ---- DNS record reference UI ---- */
+    wrap.appendChild(el('h2', { text: S.dnsR }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.dnsRD }));
+    var dnsIn = el('input', { class: 'dt', type: 'search', placeholder: S.cs2Ph, 'aria-label': S.dnsR, dir: 'ltr' });
+    var dnsOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function dnsShow() {
+      var rows = refFilter(DNS_RECORDS, dnsIn.value);
+      dnsOut.textContent = rows.length ? rows.map(function (r) { return r[0] + '\n    ' + r[1]; }).join('\n') : S.cs2None;
+    }
+    dnsIn.addEventListener('input', dnsShow);
+    dnsShow();
+    wrap.appendChild(dnsIn);
+    wrap.appendChild(dnsOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -10815,7 +11145,7 @@
            idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,
            mdTableParse: mdTableParse, mdTableToJSON: mdTableToJSON, mdTableToCSV: mdTableToCSV, jsonToMdTable: jsonToMdTable,
            emailHeadersParse: emailHeadersParse, emailHeadersAnalyze: emailHeadersAnalyze,
-           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio, LICENSES: LICENSES, licenseText: licenseText, pxRem: pxRem, blobRadius: blobRadius, emailValidate: emailValidate, htmlToMd: htmlToMd, jsonToQuery: jsonToQuery, queryToJson: queryToJson, EXIF_TAGS: EXIF_TAGS, exifParse: exifParse, C2I_THEMES: C2I_THEMES, C2I_KEYWORDS: C2I_KEYWORDS, codeImageTokens: codeImageTokens, codeImageOpts: codeImageOpts, codeImageRender: codeImageRender, CODE128_PATTERNS: CODE128_PATTERNS, code128B: code128B, code128Svg: code128Svg,
+           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio, LICENSES: LICENSES, licenseText: licenseText, pxRem: pxRem, blobRadius: blobRadius, emailValidate: emailValidate, htmlToMd: htmlToMd, jsonToQuery: jsonToQuery, queryToJson: queryToJson, EXIF_TAGS: EXIF_TAGS, exifParse: exifParse, C2I_THEMES: C2I_THEMES, C2I_KEYWORDS: C2I_KEYWORDS, codeImageTokens: codeImageTokens, codeImageOpts: codeImageOpts, codeImageRender: codeImageRender, CODE128_PATTERNS: CODE128_PATTERNS, code128B: code128B, code128Svg: code128Svg, X509_OIDS: X509_OIDS, x509ParsePem: x509ParsePem, x509Fingerprint: x509Fingerprint, svgToJsx: svgToJsx, SVG_ATTR_MAP: SVG_ATTR_MAP, DNS_RECORDS: DNS_RECORDS,
            passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
            iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
            ogTags: ogTags, svgOptimize: svgOptimize,

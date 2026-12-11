@@ -1194,4 +1194,13 @@
  "bcD": "将可打印 ASCII 编码为带标准校验位的 CODE128 条码（代码集 B），在您的设备上以 SVG 绘制。条宽模式已对照发布的 CODE128 表验证。",
  "bcErr": "条码：",
  "bcShow": "在条码下方显示文本",
+ "xc": "X.509 证书检查器",
+ "xcD": "在您的设备上解析 PEM 证书：主题、签发者、序列号、有效期、公钥、SAN、密钥用法和 SHA-256 指纹。仅显示：解析只展示内容，不验证签名、链或吊销状态。",
+ "xcErr": "证书：",
+ "s2c": "SVG 转 JSX 组件",
+ "s2cD": "将 SVG 标记重写为 React 组件：属性名（stroke-width 转 strokeWidth，class 转 className）、style 对象，去除注释，拒绝脚本。输出为供您检查的文本。",
+ "s2cErr": "SVG 转 JSX：",
+ "s2cName": "组件名",
+ "dnsR": "DNS 记录类型参考",
+ "dnsRD": "每种常见 DNS 记录类型的用途。静态参考内容：绝不执行查询。",
 };

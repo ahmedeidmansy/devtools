@@ -1195,4 +1195,13 @@
  "bcD": "Codiert druckbares ASCII als CODE128-Barcode (Code Set B) mit Standard-Prüfziffer, als SVG auf Ihrem Gerät gezeichnet. Die Balkenmuster sind gegen die veröffentlichte CODE128-Tabelle geprüft.",
  "bcErr": "Barcode: ",
  "bcShow": "Text unter den Balken zeigen",
+ "xc": "X.509-Zertifikats-Inspektor",
+ "xcD": "Liest ein PEM-Zertifikat auf Ihrem Gerät: Inhaber, Aussteller, Seriennummer, Gültigkeit, öffentlicher Schlüssel, SANs, Key-Usage und SHA-256-Fingerabdruck. Nur Anzeige: Das Lesen zeigt Inhalte und prüft weder Signatur noch Kette noch Sperrung.",
+ "xcErr": "Zertifikat: ",
+ "s2c": "SVG zu JSX-Komponente",
+ "s2cD": "Schreibt SVG-Markup als React-Komponente um: Attributnamen (stroke-width zu strokeWidth, class zu className), Style-Objekte, Kommentare entfernt, Skripte abgelehnt. Ausgabe ist Text zur Prüfung.",
+ "s2cErr": "SVG zu JSX: ",
+ "s2cName": "Komponentenname",
+ "dnsR": "DNS-Record-Typen-Referenz",
+ "dnsRD": "Wofür jeder übliche DNS-Record-Typ da ist. Statischer Inhalt: Es wird nie eine Abfrage gemacht.",
 };
