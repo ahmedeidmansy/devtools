@@ -152,3 +152,9 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 #handoff-results li{padding:10px 12px;border:1px solid var(--bd);border-radius:8px;margin-block:8px;overflow-wrap:anywhere}
 #handoff-results blockquote{margin:4px 0 6px;font-family:ui-monospace,monospace;white-space:pre-wrap}
 #handoff-export:disabled{opacity:.55;cursor:default}
+
+/* RAG evidence trail */
+.rag-evidence-label{display:block;font-weight:600;margin:10px 0 5px}
+#rag-evidence-results ol{padding-inline-start:1.45em;margin:8px 0}
+#rag-evidence-results li{padding:10px 12px;border:1px solid var(--bd);border-radius:8px;margin-block:8px;overflow-wrap:anywhere}
+#rag-evidence-results blockquote{margin:4px 0 6px;font-family:ui-monospace,monospace;white-space:pre-wrap}

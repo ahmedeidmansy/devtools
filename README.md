@@ -118,6 +118,8 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 
 - Context handoff audit: compare exact phrases from original text with any AI summary or handoff. Distinguishes full-line hits, inline mentions, missing phrases and pins with no source evidence. Includes line references and optional JSON metadata export without the text. Browser-only; cannot judge paraphrases, negation, or intent.
 
+- RAG evidence trail: paste the source, ranked retrieval chunks (JSON array of strings) and final context from one run. Locate exact phrases at each stage, ignoring spacing differences. Designed to distinguish retrieval misses from evidence absent after context assembly. Does not run retrieval or generation, verify paraphrases or infer causes.
+
 ## Development
 Handoff checks: `node test/handoff-audit.test.cjs` and (with Chrome and `playwright-core`) `node test/handoff-browser.test.cjs`.
 

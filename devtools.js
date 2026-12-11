@@ -9207,10 +9207,11 @@
     wrap.appendChild(searchIn); wrap.appendChild(noRes);
     secs.push(window.LocalProjects.studioUI(langCode), window.LocalProjects.gitUI(langCode), window.LocalProjects.recipesUI(langCode));
     secs.push(window.DevHandoffUI(langCode, el));
+    secs.push(window.DevRagUI(langCode, el));
     var secDivs = [];
     var favs = loadFavs();
     secs.forEach(function (nodes, i) {
-      var d = el('div', { class: 'dtsec', 'data-search': (nodes.some(function (node) { return node.id === 'handoff-original'; }) ? 'context compaction handoff summary lost instructions agent memory audit transfer تلخيص سياق تسليم تعليمات' : (TOOLS_META[i] || {}).search || '') + ' ' + (nodes[0].textContent || '') });
+      var d = el('div', { class: 'dtsec', 'data-search': (nodes.some(function (node) { return node.id === 'handoff-original'; }) ? 'context compaction handoff summary lost instructions agent memory audit transfer تلخيص سياق تسليم تعليمات' : nodes.some(function (node) { return node.id === 'rag-evidence-source'; }) ? 'rag retrieval evidence trace context truncation packing ai chunk اقتباس استرجاع أدلة سياق' : (TOOLS_META[i] || {}).search || '') + ' ' + (nodes[0].textContent || '') });
       nodes.forEach(function (x) { d.appendChild(x); });
       // copy button after every output box
       Array.prototype.slice.call(d.querySelectorAll('.dtout')).forEach(function (o) {
@@ -9250,7 +9251,7 @@
       if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: 51 };
       if (location.hash === '#javascript') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-js-input'); }) };
       if (location.hash === '#sqlite') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-sql-input'); }) };
-      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log','#qr':'#lp-qr-input','#project-setup':'#lp-recipe','#handoff-audit':'#handoff-original'};
+      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log','#qr':'#lp-qr-input','#project-setup':'#lp-recipe','#handoff-audit':'#handoff-original','#rag-evidence':'#rag-evidence-source'};
       if (Object.prototype.hasOwnProperty.call(extras, location.hash)) clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector(extras[location.hash]); }) };
       var calcPage = clxMode.kind !== 'all';
       clxHead.style.display = calcPage && !Object.prototype.hasOwnProperty.call(extras, location.hash) && !['#session-redactor', '#javascript', '#sqlite'].includes(location.hash) ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
