@@ -1199,7 +1199,7 @@
  "xcD": "Analyse un certificat PEM sur votre appareil : sujet, émetteur, série, validité, clé publique, SANs, usages et empreinte SHA-256. Affichage seul : l'analyse montre le contenu, elle ne vérifie ni la signature ni la chaîne ni la révocation.",
  "xcErr": "Certificat : ",
  "s2c": "SVG en composant JSX",
- "s2cD": "Réécrit du markup SVG en composant React : noms d'attributs (stroke-width en strokeWidth, class en className), objets de style, commentaires supprimés, scripts refusés. La sortie est du texte à relire.",
+ "s2cD": "Réécrit du markup SVG en composant React : noms d'attributs (stroke-width en strokeWidth, class en className), objets de style, commentaires supprimés, scripts refusés. La sortie est du texte à relire. Listes blanches strictes de balises, attributs et styles : tout ce qui est actif, externe ou inconnu est rejeté avec la raison nommée.",
  "s2cErr": "SVG en JSX : ",
  "s2cName": "Nom du composant",
  "dnsR": "Référence des types d'enregistrements DNS",

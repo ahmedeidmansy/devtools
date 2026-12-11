@@ -1199,7 +1199,7 @@
  "xcD": "Liest ein PEM-Zertifikat auf Ihrem Gerät: Inhaber, Aussteller, Seriennummer, Gültigkeit, öffentlicher Schlüssel, SANs, Key-Usage und SHA-256-Fingerabdruck. Nur Anzeige: Das Lesen zeigt Inhalte und prüft weder Signatur noch Kette noch Sperrung.",
  "xcErr": "Zertifikat: ",
  "s2c": "SVG zu JSX-Komponente",
- "s2cD": "Schreibt SVG-Markup als React-Komponente um: Attributnamen (stroke-width zu strokeWidth, class zu className), Style-Objekte, Kommentare entfernt, Skripte abgelehnt. Ausgabe ist Text zur Prüfung.",
+ "s2cD": "Schreibt SVG-Markup als React-Komponente um: Attributnamen (stroke-width zu strokeWidth, class zu className), Style-Objekte, Kommentare entfernt, Skripte abgelehnt. Ausgabe ist Text zur Prüfung. Strikte Tag-, Attribut- und Style-Allowlists: Alles Aktive, Externe oder Unbekannte wird mit genanntem Grund abgelehnt.",
  "s2cErr": "SVG zu JSX: ",
  "s2cName": "Komponentenname",
  "dnsR": "DNS-Record-Typen-Referenz",

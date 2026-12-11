@@ -6907,6 +6907,24 @@
     'view-box': 'viewBox', 'preserve-aspect-ratio': 'preserveAspectRatio', 'xlink:href': 'href', 'xmlns:xlink': null,
     'clip-path': 'clipPath', 'flood-color': 'floodColor', 'flood-opacity': 'floodOpacity', 'color-interpolation-filters': 'colorInterpolationFilters'
   };
+
+  /* Strict allowlists: attributes and style properties that carry no active, loading or layout-affecting behaviour */
+  var SVG_SAFE_ATTRS = ('id role tabindex focusable x y x1 y1 x2 y2 cx cy r rx ry fx fy fr width height d points transform ' +
+    'viewBox preserveAspectRatio fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray ' +
+    'stroke-dashoffset stroke-miterlimit stroke-opacity opacity visibility display color color-interpolation clip-path clip-rule ' +
+    'mask filter marker marker-start marker-mid marker-end markerWidth markerHeight markerUnits orient refX refY ' +
+    'offset stop-color stop-opacity gradientUnits gradientTransform spreadMethod patternUnits patternContentUnits patternTransform ' +
+    'href xlink:href type attributeName attributeType from to by values dur begin end min max keyTimes keySplines keyPoints ' +
+    'calcMode repeatCount repeatDur additive accumulate rotate path text-anchor dominant-baseline font-family font-size font-weight ' +
+    'font-style textLength lengthAdjust dx dy lang xml:space in in2 result mode operator radius stdDeviation kernelMatrix order ' +
+    'divisor bias k1 k2 k3 k4 surfaceScale specularConstant specularExponent lighting-color numOctaves seed baseFrequency ' +
+    'stitchTiles scale xChannelSelector yChannelSelector elevation azimuth limitingConeAngle pointsAtX pointsAtY pointsAtZ').split(' ')
+    .reduce(function (o, a) { o[a] = 1; return o; }, {});
+  var SVG_SAFE_STYLE_PROPS = ('fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray ' +
+    'stroke-dashoffset stroke-miterlimit stroke-opacity opacity color display visibility font-family font-size font-weight ' +
+    'font-style text-anchor dominant-baseline stop-color stop-opacity clip-rule letter-spacing word-spacing text-decoration ' +
+    'white-space flood-color flood-opacity lighting-color').split(' ')
+    .reduce(function (o, p) { o[p] = 1; return o; }, {});
   var SVG_ALLOWED_TAGS = ('svg g path rect circle ellipse line polyline polygon text tspan defs use symbol marker pattern mask ' +
     'clipPath linearGradient radialGradient stop title desc filter feGaussianBlur feColorMatrix feMerge feMergeNode feOffset ' +
     'feFlood feComposite feBlend feMorphology feDropShadow feTile feTurbulence feDisplacementMap feConvolveMatrix feDiffuseLighting ' +
@@ -6945,6 +6963,9 @@
       }
       if (/@import|expression\s*\(/i.test(aVal)) return { ok: false, err: 'style imports and expressions are refused' };
       if (am[2][0] === "'" && aVal.indexOf('"') >= 0) return { ok: false, err: 'single-quoted values containing double quotes cannot be converted safely' };
+      var aLow = aName.toLowerCase();
+      var known = SVG_ATTR_MAP.hasOwnProperty(aName) || SVG_SAFE_ATTRS[aName] || aLow === 'style' || aLow === 'xmlns' || /^xmlns:\w+$/.test(aLow) || /^aria-[\w-]+$/.test(aLow) || /^data-[\w-]+$/.test(aLow);
+      if (!known) return { ok: false, err: 'attribute "' + aName + '" is not on the SVG allowlist' };
     }
     var unquoted = /<\w[^>]*\s[^\s=<>"]+\s*=\s*(?![""'])[^\s>]/.exec(s);
     if (unquoted) return { ok: false, err: 'unquoted attribute values are not valid JSX: ' + unquoted[0].slice(0, 50) };
@@ -6952,12 +6973,15 @@
     s = s.replace(/<svg([^>]*)>/i, function (m, attrs) {
       return '<svg' + attrs.replace(/\sxmlns(:\w+)?="[^"]*"/g, '') + '>';
     });
+    try {
     s = s.replace(/\s([a-zA-Z_:][-\w:.]*)="([^"]*)"/g, function (m, attr, val) {
       if (attr === 'style') {
         var pairs = val.split(';').map(function (p) { return p.trim(); }).filter(Boolean).map(function (p) {
           var i = p.indexOf(':');
           if (i < 0) return null;
-          var prop = p.slice(0, i).trim().replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
+          var rawProp = p.slice(0, i).trim();
+          if (!SVG_SAFE_STYLE_PROPS[rawProp]) throw new Error('style property "' + rawProp + '" is not on the allowlist');
+          var prop = rawProp.replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
           var v = p.slice(i + 1).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           return prop + ": '" + v + "'";
         }).filter(Boolean);
@@ -6968,6 +6992,7 @@
       if (mapped !== attr) return ' ' + mapped + '="' + val + '"';
       return m;
     });
+    } catch (e) { return { ok: false, err: String(e.message || e) }; }
     s = s.replace(/='([^']*)'/g, '="$1"');
     var comp = /^[A-Za-z_$][\w$]*$/.test(name || '') ? name : 'SvgIcon';
     return { ok: true, out: 'export function ' + comp + '(props) {\n  return (\n    ' + s.split('\n').join('\n    ') + '\n  );\n}\n', name: comp };
@@ -7252,7 +7277,7 @@
       palFile: 'Choose image', palNone: 'No visible pixels found.',
       xc: 'X.509 certificate inspector', xcD: 'Parses a PEM certificate on your device: subject, issuer, serial, validity window, public key, SANs, key usage and SHA-256 fingerprint. Display only: parsing shows contents, it does not verify the signature, the chain or revocation.',
       xcErr: 'Certificate: ',
-      s2c: 'SVG to JSX component', s2cD: 'Rewrites SVG markup as a React component: attribute names (stroke-width to strokeWidth, class to className), style objects, comments stripped, scripts refused. Output is text for you to review.',
+      s2c: 'SVG to JSX component', s2cD: 'Rewrites SVG markup as a React component using strict tag, attribute and style allowlists: anything active, external or unknown is rejected with a named reason. Output is text for you to review.',
       s2cErr: 'SVG to JSX: ', s2cName: 'Component name',
       dnsR: 'DNS record types reference', dnsRD: 'What each common DNS record type is for. Static reference content: it never performs a lookup.',
       bc: 'CODE128 barcode generator', bcD: 'Encodes printable ASCII as a CODE128 barcode (code set B) with the standard checksum, drawn as SVG on your device. The bar patterns are checked against the published CODE128 table.',
@@ -7565,7 +7590,7 @@
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
       xcErr: 'شهادة: ',
-      s2c: 'SVG إلى مكوّن JSX', s2cD: 'يعيد كتابة ترميز SVG كمكوّن React: أسماء الخصائص (stroke-width إلى strokeWidth وclass إلى className) وكائنات الأنماط، مع حذف التعليقات ورفض السكربتات. الناتج نصّ لتراجعه.',
+      s2c: 'SVG إلى مكوّن JSX', s2cD: 'يعيد كتابة ترميز SVG كمكوّن React بقوائم سماح صارمة للوسوم والخصائص والأنماط: أي شيء نشط أو خارجي أو مجهول يُرفض بسبب مسمّى. الناتج نصّ لتراجعه.',
       s2cErr: 'SVG إلى JSX: ', s2cName: 'اسم المكوّن',
       dnsR: 'مرجع أنواع سجلّات DNS', dnsRD: 'وظيفة كل نوع شائع من سجلّات DNS. محتوى مرجعي ثابت: لا يجري أي بحث عن النطاقات.',
       bc: 'مولّد باركود CODE128', bcD: 'يرمز ASCII المطبوع كباركود CODE128 (مجموعة B) مع المجموع الاختباري القياسي، مرسومًا كـ SVG على جهازك. أنماط الأشرطة مُتحقق منها مقابل جدول CODE128 المنشور.',

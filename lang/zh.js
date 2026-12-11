@@ -1198,7 +1198,7 @@
  "xcD": "在您的设备上解析 PEM 证书：主题、签发者、序列号、有效期、公钥、SAN、密钥用法和 SHA-256 指纹。仅显示：解析只展示内容，不验证签名、链或吊销状态。",
  "xcErr": "证书：",
  "s2c": "SVG 转 JSX 组件",
- "s2cD": "将 SVG 标记重写为 React 组件：属性名（stroke-width 转 strokeWidth，class 转 className）、style 对象，去除注释，拒绝脚本。输出为供您检查的文本。",
+ "s2cD": "将 SVG 标记重写为 React 组件：属性名（stroke-width 转 strokeWidth，class 转 className）、style 对象，去除注释，拒绝脚本。输出为供您检查的文本。采用严格的标签、属性和样式白名单：任何活动的、外部的或未知的内容都会连同原因一起被拒绝。",
  "s2cErr": "SVG 转 JSX：",
  "s2cName": "组件名",
  "dnsR": "DNS 记录类型参考",

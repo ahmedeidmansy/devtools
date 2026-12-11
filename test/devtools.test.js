@@ -2031,3 +2031,26 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(inner.ok && inner.out.indexOf('clipPath="url(#c)"') >= 0);
   console.log('wave-11 svg-jsx injection regression ok');
 })();
+
+// ---- SVG-to-JSX allowlist regression ----
+(function () {
+  // unknown attribute rejected by name
+  var r1 = D.svgToJsx('<svg><rect width="1" foo="bar"/></svg>');
+  assert.ok(!r1.ok && r1.err.indexOf('foo') >= 0, r1.err);
+  // editor namespaced attributes rejected
+  assert.strictEqual(D.svgToJsx('<svg><rect width="1" inkscape:version="1.0"/></svg>').ok, false);
+  // externalResourcesRequired changes loading semantics: rejected
+  assert.strictEqual(D.svgToJsx('<svg externalResourcesRequired="true"><rect width="1"/></svg>').ok, false);
+  // style property allowlist
+  assert.strictEqual(D.svgToJsx('<svg><rect width="1" style="position: fixed"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><rect width="1" style="behavior: url(x)"/></svg>').ok, false);
+  var okStyle = D.svgToJsx('<svg><rect width="1" style="fill: none; stroke-width: 2"/></svg>');
+  assert.ok(okStyle.ok && okStyle.out.indexOf("style={{fill: 'none', strokeWidth: '2'}}") >= 0, okStyle.out);
+  // data-/aria- and presentation attributes pass
+  assert.ok(D.svgToJsx('<svg><rect width="1" data-testid="box" aria-label="box" fill="#fff"/></svg>').ok);
+  // gradient/filter attributes pass
+  assert.ok(D.svgToJsx('<svg><defs><radialGradient id="g" gradientUnits="userSpaceOnUse" fx="10"><stop offset="0" stop-color="#fff"/></radialGradient></defs><filter id="f"><feGaussianBlur stdDeviation="2"/></filter></svg>').ok);
+  // animation attributes pass (declarative SMIL, no script)
+  assert.ok(D.svgToJsx('<svg><rect width="2"><animate attributeName="x" from="0" to="10" dur="1s" repeatCount="indefinite"/></rect></svg>').ok);
+  console.log('svg-jsx allowlist regression ok');
+})();
