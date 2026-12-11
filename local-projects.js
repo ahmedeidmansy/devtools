@@ -149,6 +149,64 @@
   function diagramName(s, i) {
     return (String(s).replace(/\.(?:mmd|mermaid|txt)$/i,'').replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,64)||'diagram')+'-'+(i+1)+'.svg';
   }
+  function personalDiagrams(lang,input,run) {
+    const s=(lang==='ar' ? [
+      'مخططاتي على هذا المتصفح','مفيش حساب مطلوب. الحفظ في المتصفح ده بس، من غير مزامنة بين الأجهزة. أي حد بيستخدم نفس ملف المتصفح يقدر يفتح المخططات دي. نزّل ملف Mermaid لو عايز نسخة احتياطية.',
+      'اسم المخطط','المخططات المحفوظة','اختار مخطط محفوظ','احفظ كمخطط جديد','افتح المخطط','حدّث المخطط المختار','احذف المخطط المختار',
+      'اكتب اسم ومخطط لحد ٣٢٬٠٠٠ حرف.','في مخطط بالاسم ده بالفعل. اختار اسم تاني أو حدّث المخطط المختار.','وصلت للحد: ٣٠ مخطط. نزّل نسخة واحذف مخطط قديم.',
+      'المتصفح ما قدرش يحفظ التغيير. المخطط في المحرر، وتقدر تنزّله.','اتحفظ على المتصفح ده.','اتفتح المخطط.','اتحذف المخطط.',
+      'تستبدل النص اللي في المحرر بالمخطط المحفوظ؟','تحدّث المخطط المحفوظ؟','تحذف المخطط المحفوظ؟','مفيش مخطط بالاختيار ده دلوقتي.','المتصفح ما قدرش يفتح المخططات المحفوظة.'
+    ] : [
+      'My diagrams on this browser','No account needed. Saved diagrams stay in this browser profile and do not sync across devices. Anyone using this same profile can open them. Download the Mermaid source file to keep a backup.',
+      'Diagram name','Saved diagrams','Choose a saved diagram','Save as new diagram','Open saved diagram','Update selected diagram','Delete selected diagram',
+      'Enter a name and diagram source of up to 32,000 characters.','A diagram already has that name. Use a different name or update the selected diagram.','Limit: 30 saved diagrams. Export a backup before deleting an older one.',
+      'The browser could not save the change. Your source is still in the editor and can be downloaded.','Saved in this browser.','Opened saved diagram.','Deleted saved diagram.',
+      'Replace the editor text with the saved diagram?','Update this saved diagram?','Delete this saved diagram?','That saved diagram is no longer selected.','The browser could not open your saved diagrams.'
+    ]);
+    const key='devtools-mermaid-library-v1', name=E('input',{id:'lp-mer-name',type:'text',maxlength:'80',dir:'auto'}), select=E('select',{id:'lp-mer-library'}), msg=status('lp-mer-library-status');
+    function load(){
+      const raw=localStorage.getItem(key); if(raw===null)return [];
+      const docs=JSON.parse(raw);
+      if(!Array.isArray(docs)||docs.length>30||docs.some(x=>!x||typeof x.id!=='string'||typeof x.name!=='string'||typeof x.source!=='string'))throw Error('Invalid library');
+      return docs;
+    }
+    const open=button('lp-mer-lib-open',s[6],()=>{
+      try{const doc=load().find(x=>x.id===select.value);if(!doc){msg.textContent=s[19];return;}
+        if(input.value.trim()&&input.value!==doc.source&&!confirm(s[16]))return;
+        input.value=doc.source;name.value=doc.name;run();msg.textContent=s[14];
+      }catch(_){msg.textContent=s[20];}
+    });
+    function save(update){
+      const title=name.value.trim(), source=input.value, selected=select.value;
+      if(!title||title.length>80||!source.trim()||source.length>32000){msg.textContent=s[9];return;}
+      try{
+        const docs=load(), ix=docs.findIndex(x=>x.id===selected);
+        if(update&&ix<0){msg.textContent=s[19];return;}
+        if(docs.some((x,i)=>(!update||i!==ix)&&x.name.toLowerCase()===title.toLowerCase())){msg.textContent=s[10];return;}
+        if(!update&&docs.length>=30){msg.textContent=s[11];return;}
+        if(update&&!confirm(s[17]+'\n'+docs[ix].name))return;
+        const id=update?selected:crypto.randomUUID(), doc={id,name:title,source};
+        if(update)docs[ix]=doc;else docs.unshift(doc);
+        localStorage.setItem(key,JSON.stringify(docs));refresh(id);msg.textContent=s[13];
+      }catch(_){msg.textContent=s[12];}
+    }
+    const update=button('lp-mer-lib-update',s[7],()=>save(true));
+    const remove=button('lp-mer-lib-delete',s[8],()=>{
+      try{const docs=load(), doc=docs.find(x=>x.id===select.value);if(!doc){msg.textContent=s[19];return;}
+        if(!confirm(s[18]+'\n'+doc.name))return;
+        localStorage.setItem(key,JSON.stringify(docs.filter(x=>x.id!==doc.id)));refresh('');msg.textContent=s[15];
+      }catch(_){msg.textContent=s[12];}
+    });
+    function control(){open.disabled=update.disabled=remove.disabled=!select.value;}
+    function refresh(chosen){
+      try{
+        select.replaceChildren(E('option',{value:'',text:s[4]}),...load().map(x=>E('option',{value:x.id,text:x.name})));
+        select.value=chosen;control();
+      }catch(_){msg.textContent=s[20];control();}
+    }
+    select.addEventListener('change',()=>{control();msg.textContent='';});refresh('');
+    return E('section',{class:'lp-box lp-mer-library'},E('h3',{text:s[0]}),info(s[1]),label(s[2],name),row(button('lp-mer-lib-new',s[5],()=>save(false))),label(s[3],select),row(open,update,remove),msg);
+  }
   function diagramUI(lang,input,run) {
     const t=tr(lang), source=inpFile('lp-mmd-open','.mmd,.mermaid,.txt',t[28]);
     source.addEventListener('change',async()=>{
@@ -179,7 +237,7 @@
       if(count){payload=data;save.disabled=false;}
     });
     panel.append(E('summary',{text:t[19]}),info(t[23]),label(t[20],file),p,list,row(save));
-    return [label(t[28],source),row(button('lp-mer-source',t[57],()=>download('diagram.mmd',input.value,'text/plain;charset=utf-8'))),panel];
+    return [personalDiagrams(lang,input,run),label(t[28],source),row(button('lp-mer-source',t[57],()=>download('diagram.mmd',input.value,'text/plain;charset=utf-8'))),panel];
   }
   const studioInitialHTML = `<article class="card">\n  <span class="eyebrow">DEVTOOLS / LOCAL STUDIO</span>\n  <h1>Hello, browser.</h1>\n  <p>Edit the HTML and CSS, then refresh this preview.</p>\n</article>`;
   const studioInitialCSS = `body {\n  margin: 0; padding: 2rem 1rem;\n  font: 16px system-ui, sans-serif;\n  background: #e8f6f7; color: #143a46;\n}\n.card {\n  max-width: 36rem; margin: auto; padding: 1.5rem;\n  background: white; border-radius: 1rem;\n}\n.eyebrow { font-size: .7rem; font-weight: bold; letter-spacing: .14em; }`;
