@@ -1306,4 +1306,5 @@
  "fst": "字体栈构建器", "fstD": "精选的跨平台字体栈（系统 UI、衬线、等宽、人文、阿拉伯语 UI），带示例文本的实时预览。", "fstBtn": "预览", "fstSample": "The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم",
  "spc": "CSS 优先级计算器", "spcD": "选择器按层叠规则计算的 (ID, 类, 类型) 优先级。:where() 计为零；:not()/:is()/:has() 计算其参数。", "spcBtn": "计算", "spcErr": "失败：", "spcIds": "ID", "spcCls": "类/属性/伪类", "spcTags": "类型/伪元素",
  "genBtn": "生成",
+"chnTqpe": "Quoted-printable 编码", "chnTqpd": "Quoted-printable 解码", "chnTa85e": "Ascii85 编码", "chnTa85d": "Ascii85 解码", "chnTrot13": "ROT13", "chnTmd5": "MD5（旧）", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5 转严格 JSON", "chnTjflat": "JSON 展平", "chnTjunflat": "JSON 还原", "chnTl2cs": "行转逗号列表", "chnTc2ln": "逗号列表转行", "chnTdstrip": "去除变音符号", "chnTsmq2s": "弯引号转直引号", "chnTinvs": "清除不可见字符", "chnTdgxlat": "数字转西方 0-9", "chnTwslf": "行尾转 LF", "chnP5": "带注释的 JSONC 转严格 JSON 转 SHA-256", "chnP6": "逗号列表转排序去重行",
 };

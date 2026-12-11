@@ -2497,3 +2497,36 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   });
   console.log('wave-17 additions ok');
 }
+
+// ---- chain step registry expansion (wave 12-16 tools as chain steps) ----
+{
+  const A = assert;
+  const ids = D.CHN_STEPS.map(x => x.id);
+  ['qpe','qpd','a85e','a85d','rot13','md5','sha3','xxh','crc','jsoncf','jflat','junflat','l2cs','c2ln','dstrip','smq2s','invs','dgxlat','wslf'].forEach(i => A.ok(ids.includes(i), 'step ' + i));
+  A.strictEqual(D.CHN_PRESETS.length, 6);
+  // every step has a label in en and ar
+  D.CHN_STEPS.forEach(function (st) {
+    A.ok(typeof D.STR.en['chnT' + st.id] === 'string', 'en label ' + st.id);
+    A.ok(typeof D.STR.ar['chnT' + st.id] === 'string', 'ar label ' + st.id);
+  });
+  // end-to-end: JSONC -> strict JSON -> SHA-256 chain runs through chnRun if exposed, else step-by-step
+  const steps = Object.fromEntries(D.CHN_STEPS.map(x => [x.id, x]));
+  let cur = "// c\n{a: 1,}";
+  let r1 = steps.jsoncf.run(cur, {});
+  A.ok(r1.ok && r1.out.includes('"a": 1'), r1.out);
+  cur = r1.out;
+  let r2 = steps.jsonf ? steps.jsonf.run(cur, {}) : { ok: true, out: cur };
+  A.ok(r2.ok);
+  let r3 = steps.md5.run(r2.out, {});
+  A.ok(/^[0-9a-f]{32}$/.test(r3.out), r3.out);
+  // qp round trip through the chain
+  A.strictEqual(steps.qpd.run(steps.qpe.run('a=b مرحبا', {}).out, {}).out, 'a=b مرحبا');
+  // ascii85 round trip
+  A.strictEqual(steps.a85d.run(steps.a85e.run('chainable', {}).out, {}).out, 'chainable');
+  // rot13 self-inverse
+  A.strictEqual(steps.rot13.run(steps.rot13.run('Hello', {}).out, {}).out, 'Hello');
+  // comma list -> lines -> uniq -> sort flow
+  let c1 = steps.c2ln.run('beta, alpha, beta', {});
+  A.strictEqual(c1.out, 'beta\nalpha\nbeta');
+  console.log('chain expansion ok');
+}

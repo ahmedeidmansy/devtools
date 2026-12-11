@@ -1306,4 +1306,5 @@
  "fst": "폰트 스택 빌더", "fstD": "엄선된 크로스 플랫폼 폰트 스택(시스템 UI, 세리프, 모노스페이스, 휴머니스트, 아랍어 UI)과 샘플 텍스트 실시간 미리 보기.", "fstBtn": "미리 보기", "fstSample": "The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم",
  "spc": "CSS 명시도 계산기", "spcD": "캐스케이드 규칙에 따른 선택자의 (ID, 클래스, 타입) 명시도. :where()는 0으로 계산하고 :not()/:is()/:has()는 인수를 계산합니다.", "spcBtn": "계산", "spcErr": "실패: ", "spcIds": "ID", "spcCls": "클래스/속성/유사 클래스", "spcTags": "타입/유사 요소",
  "genBtn": "생성",
+"chnTqpe": "Quoted-printable 인코딩", "chnTqpd": "Quoted-printable 디코딩", "chnTa85e": "Ascii85 인코딩", "chnTa85d": "Ascii85 디코딩", "chnTrot13": "ROT13", "chnTmd5": "MD5 (레거시)", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5를 엄격한 JSON으로", "chnTjflat": "JSON 평탄화", "chnTjunflat": "JSON 복원", "chnTl2cs": "줄을 쉼표 목록으로", "chnTc2ln": "쉼표 목록을 줄로", "chnTdstrip": "발음 구별 부호 제거", "chnTsmq2s": "스마트 따옴표를 직선으로", "chnTinvs": "보이지 않는 문자 제거", "chnTdgxlat": "숫자를 서양 0-9로", "chnTwslf": "줄 끝을 LF로", "chnP5": "주석 있는 JSONC를 엄격한 JSON으로, SHA-256으로", "chnP6": "쉼표 목록을 정렬된 고유 줄로",
 };
