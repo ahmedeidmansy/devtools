@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 158, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 169, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -167,7 +167,7 @@ const arQueries = ['جيسون', 'بيس64', 'رابط', 'معرف', 'طابع �
 enQueries.forEach((q, i) => assert.ok(D.toolMatches(q, D.TOOLS_META[i].search), q + ' should match tool ' + i));
 arQueries.forEach((q, i) => assert.ok(D.toolMatches(q, D.TOOLS_META[i].search), q + ' should match tool ' + i));
 // queries that hit exactly one tool
-assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('jwt', t.search)).length, 1);
+assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('jwt', t.search)).length, 2); // decoder + HS256 sign/verify
 assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('uuid', t.search)).length, 1);
 assert.strictEqual(D.TOOLS_META.filter(t => D.toolMatches('kebab', t.search)).length, 1);
 // colour/color both spellings
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 158);
+assert.strictEqual(D.TOOLS_META.length, 169);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 158);
+assert.strictEqual(D.TOOLS_META.length, 169);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2297,3 +2297,60 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   });
   console.log('wave-13 additions ok');
 }
+
+// ---- wave-14 additions (async crypto) ----
+(async () => {
+  const bc = require('../vendor/bcryptjs/bcrypt.js');
+  assert.strictEqual(D.md5Hex(''), 'd41d8cd98f00b204e9800998ecf8427e');
+  assert.strictEqual(D.md5Hex('abc'), '900150983cd24fb0d6963f7d28e17f72');
+  assert.strictEqual(D.md5Hex('The quick brown fox jumps over the lazy dog'), '9e107d9d372bb6826bd81d3542a419d6');
+  assert.strictEqual(D.sha3Hex('', 256, false), 'a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a');
+  assert.strictEqual(D.sha3Hex('abc', 256, false), '3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532');
+  assert.strictEqual(D.sha3Hex('', 512, false), 'a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a615b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26');
+  assert.strictEqual(D.sha3Hex('', 256, true), 'c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470');
+  assert.strictEqual(D.sha3Hex('abc', 256, true), '4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45');
+  assert.strictEqual(D.xxh32(''), '02cc5d05');
+  assert.strictEqual(D.xxh64(''), 'ef46db3751d8e999');
+  assert.strictEqual(D.xxh32('abc'), '32d153ff');
+  const j = await D.jwtSignHs256('{"alg":"HS256","typ":"JWT"}', '{"sub":"123"}', 'secret');
+  assert.ok(j.ok && j.out.split('.').length === 3);
+  const v = await D.jwtVerifyHs256(j.out, 'secret');
+  assert.ok(v.ok && (v.match === true || v.valid === true || v.verified === true || v.sigOk === true));
+  const v2 = await D.jwtVerifyHs256(j.out, 'wrong');
+  assert.ok(v2.ok && !(v2.match || v2.valid || v2.verified || v2.sigOk));
+  const bad = await D.jwtSignHs256('{bad', '{}', 'x');
+  assert.strictEqual(bad.ok, false);
+  const pk = await D.pkceGenerate();
+  assert.ok(pk.ok && pk.verifier.length === 64 && /^[A-Za-z0-9\-._~]+$/.test(pk.verifier) && pk.challenge.length === 43);
+  const sri = await D.sriHash('', 'SHA-256');
+  assert.strictEqual(sri.out, 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=');
+  const w = await D.whsigCheck('sec', 'payload', 'sha256=' + (await D.hmacSign('SHA-256', 'sec', 'payload')).out);
+  assert.ok(w.ok && w.match === true);
+  const w2 = await D.whsigCheck('sec', 'payload', 'sha256=' + '0'.repeat(64));
+  assert.ok(w2.ok && w2.match === false);
+  const w3 = await D.whsigCheck('sec', 'payload', 't=1700000000,v1=' + (await D.hmacSign('SHA-256', 'sec', '1700000000.payload')).out);
+  assert.ok(w3.ok && w3.match === true && w3.scheme === 'Stripe');
+  const w4 = await D.whsigCheck('sec', 'payload', 'not-a-signature');
+  assert.strictEqual(w4.ok, false);
+  const pem = '-----BEGIN TEST-----\nAQIDBA==\n-----END TEST-----';
+  const u = D.pemUnwrap(pem);
+  assert.ok(u.ok && u.label === 'TEST' && u.der === '01020304');
+  assert.strictEqual(D.pemWrap64('TEST', '01020304').out, pem);
+  assert.strictEqual(D.pemWrap64('X', '0f0').ok, false);
+  assert.strictEqual(D.pemUnwrap('garbage').ok, false);
+  const sc = D.sechCheck("Content-Security-Policy: default-src 'self'\nStrict-Transport-Security: max-age=63072000\nX-Content-Type-Options: nosniff\nServer: nginx");
+  assert.ok(sc.ok && sc.good >= 2 && sc.findings.some(f => f.name === 'Server header' && !f.ok));
+  const sc2 = D.sechCheck('');
+  assert.ok(sc2.ok && sc2.good === 0);
+  const csp = D.cspBuild({ 'default-src': ["'self'"], 'script-src': ["'self'", 'cdn.example.com'], 'object-src': ["'none'"] }, { upgrade: true });
+  assert.strictEqual(csp.out, "default-src 'self'; script-src 'self' cdn.example.com; object-src 'none'; upgrade-insecure-requests");
+  const ht = 'user:' + bc.hashSync('pw', bc.genSaltSync(10));
+  assert.ok(/^user:\$2[aby]\$10\$/.test(ht));
+  assert.ok(bc.compareSync('pw', ht.split(':')[1]));
+  assert.ok(!bc.compareSync('nope', ht.split(':')[1]));
+  ['md5','sha3','xxh','jwts','pkc','whs','sri','htp','pemd','sech','cspb'].forEach(function (k) {
+    assert.ok(typeof D.STR.en[k] === 'string' && D.STR.en[k].length > 3, 'en.' + k);
+    assert.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
+  });
+  console.log('wave-14 additions ok');
+})().catch(function (e) { console.error(e); process.exit(1); });

@@ -132,6 +132,17 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Date format translator (strftime-style tokens)
 - Ascii85 / Z85 encode and decode
 - CRC-32 / Adler-32 checksums
+- MD5 hash (legacy checksums only, labelled broken)
+- SHA-3 / Keccak hash (SHA3-256/512 and Keccak-256)
+- xxHash32 / xxHash64 (fast non-cryptographic hashes)
+- JWT HS256 sign and verify (shared secret, local testing)
+- PKCE generator (RFC 7636 verifier + S256 challenge)
+- Webhook signature checker (GitHub sha256=/sha1=, Stripe t=,v1=, bare hex; local validation only)
+- Subresource Integrity (SRI) hash generator
+- .htpasswd generator (bcrypt, vendored bcryptjs)
+- PEM and DER converter (unwrap label + hex, wrap to 64-column PEM)
+- Security headers checker (CSP, HSTS, nosniff, framing, referrer, permissions-policy, server leaks)
+- Content-Security-Policy builder
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

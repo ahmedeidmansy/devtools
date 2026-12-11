@@ -3535,6 +3535,17 @@
     { search: 'date format strftime tokens تنسيق تاريخ' },
     { search: 'ascii85 z85 base85 encode decode ترميز' },
     { search: 'crc32 adler32 checksum integrity بصمة تحقق سلامة' },
+    { search: 'md5 hash legacy checksum digest بصمة' },
+    { search: 'sha3 keccak hash ethereum 256 512 بصمة شا' },
+    { search: 'xxhash fast hash checksum non cryptographic بصمة سريعة' },
+    { search: 'jwt hs256 sign verify token secret hmac توقيع رمز تحقق' },
+    { search: 'pkce oauth code verifier challenge s256 orpc مولد' },
+    { search: 'webhook signature hmac github stripe verify local توقيع خطاف تحقق' },
+    { search: 'sri subresource integrity hash script stylesheet سلامة مورد بصمة' },
+    { search: 'htpasswd bcrypt basic auth apache nginx كلمة مرور' },
+    { search: 'pem der converter certificate base64 تحويل شهادة' },
+    { search: 'security headers checker hsts csp x-frame referrer policy ترويسات أمان فحص' },
+    { search: 'content security policy csp builder directives header سياسة أمان محتوى' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7414,6 +7425,17 @@
       dfmt: 'Date format translator', dfmtD: 'Format a date with strftime-style tokens: %Y %y %m %d %e %H %I %M %S %p %B %b %A %a %j %%. Uses your local time zone.', dfmtFmt: 'Format', dfmtBtn: 'Format', dfmtErr: 'Could not format: ',
       a85: 'Ascii85 / Z85 encode / decode', a85D: 'Base-85 encodings: Ascii85 (with the z shortcut for zero blocks) and Z85 for ZeroMQ. Text is treated as UTF-8; Z85 input must be a whole number of 4-byte groups.', a85Var: 'Variant', a85Enc: 'Encode', a85Dec: 'Decode', a85Err: 'Failed: ',
       crc: 'CRC-32 / Adler-32 checksums', crcD: 'Checksums of a text (UTF-8), in hex. For integrity checks, not security: use the hash generator for that.', crcBtn: 'Checksum',
+      md5: 'MD5 hash', md5D: 'The MD5 digest of a text (UTF-8), in hex. MD5 is broken: use it only for legacy checksums and cache keys, never for passwords, signatures or integrity against an attacker.', md5Btn: 'Hash',
+      sha3: 'SHA-3 / Keccak hash', sha3D: 'SHA3-256, SHA3-512 and the original Keccak-256 (used by Ethereum). Same construction, different padding; pick the variant you need.', sha3Alg: 'Variant', sha3Btn: 'Hash',
+      xxh: 'xxHash32 / xxHash64', xxhD: 'Very fast non-cryptographic hashes, in hex. For checksums, hash tables and deduplication, not security.', xxhBtn: 'Hash',
+      jwts: 'JWT HS256 sign and verify', jwtsD: 'Sign a JWT with a shared secret, or verify one. For local development and testing only: HS256 tokens are only as strong as the secret, and this page never sends it anywhere.', jwtsHead: 'Header JSON', jwtsPay: 'Payload JSON', jwtsSec: 'Shared secret', jwtsSign: 'Sign', jwtsVerify: 'Verify token', jwtsValid: 'Signature VALID for this secret', jwtsInvalid: 'Signature INVALID', jwtsSkip: 'Not an HS256 token (alg: ', jwtsErr: 'JWT: ',
+      pkc: 'PKCE generator', pkcD: 'OAuth 2.0 Proof Key for Code Exchange (RFC 7636): a random 64-character code verifier and its S256 challenge, for authorisation-code flows.', pkcBtn: 'Generate pair', pkcErr: 'PKCE failed: ',
+      whs: 'Webhook signature checker', whsD: 'Verify an HMAC webhook signature locally: GitHub format (sha256=hex or legacy sha1=hex), a bare hex digest, or a Stripe header (t=timestamp,v1=hex). Paste the exact raw request body; nothing leaves this page. This checks a signature you already received; it does not contact or target any service.', whsSec: 'Webhook secret', whsBtn: 'Check signature', whsMatch: 'MATCH: the signature is correct for this secret and payload.', whsNoMatch: 'NO MATCH: the signature does not fit this secret and payload.', whsComputed: 'Computed:', whsErr: 'Check failed: ',
+      sri: 'Subresource Integrity hash', sriD: 'The integrity= attribute for a script or stylesheet tag, from the exact text of the file. Whitespace and line endings change the hash, so use the file as served.', sriAlg: 'Algorithm', sriBtn: 'Make integrity hash', sriErr: 'SRI failed: ',
+      htp: '.htpasswd generator', htpD: 'A bcrypt line for Apache or nginx basic auth, hashed on your device with the vendored bcryptjs library. The password never leaves this page.', htpUser: 'Username', htpPass: 'Password', htpCost: 'Cost', htpBtn: 'Generate line', htpBusy: 'Hashing (bcrypt is deliberately slow)...', htpNeed: 'Enter a username and a password.', htpErr: 'htpasswd failed: ',
+      pemd: 'PEM and DER converter', pemdD: 'Unwrap a PEM block to its label and DER bytes as hex, or wrap DER hex back into a 64-column PEM block.', pemdLbl: 'PEM label', pemdUnwrap: 'PEM to DER hex', pemdWrap: 'DER hex to PEM', pemdLabel: 'Label:', pemdErr: 'Conversion failed: ',
+      sech: 'Security headers checker', sechD: 'Paste HTTP response headers (one per line) and get a checklist: CSP, HSTS, X-Content-Type-Options, framing protection, Referrer-Policy, Permissions-Policy, and headers that reveal your server.', sechBtn: 'Check headers', sechScore: '{g} of {t} checks passed',
+      cspb: 'Content-Security-Policy builder', cspbD: 'Fill in the directives you want (sources separated by spaces) and get a ready header. Leave a directive empty to omit it.', cspbUp: 'upgrade-insecure-requests', cspbMix: 'block-all-mixed-content', cspbBtn: 'Build header', cspbEmpty: '(no directives set)',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -7700,6 +7722,17 @@
       dfmt: 'مترجم تنسيق التواريخ', dfmtD: 'نسّق تاريخًا برموز بأسلوب strftime: %Y %y %m %d %e %H %I %M %S %p %B %b %A %a %j %%. يستخدم منطقتك الزمنية المحلية.', dfmtFmt: 'التنسيق', dfmtBtn: 'نسّق', dfmtErr: 'تعذّر التنسيق: ',
       a85: 'ترميز Ascii85 / Z85 وفكه', a85D: 'ترميزات بأساس ٨٥: Ascii85 (مع اختصار z للكتل الصفرية) وZ85 لـ ZeroMQ. يُعامل النص كـ UTF-8؛ ومدخل Z85 يجب أن يكون مجموعات كاملة من ٤ بايتات.', a85Var: 'النوع', a85Enc: 'رمّز', a85Dec: 'فك', a85Err: 'فشل: ',
       crc: 'بصمتا CRC-32 / Adler-32', crcD: 'بصمات نص (UTF-8) بالصيغة الست عشرية. لفحوص السلامة، وليس للأمان: استخدم مولّد البصمات لذلك.', crcBtn: 'احسب البصمة',
+      md5: 'بصمة MD5', md5D: 'بصمة MD5 لنص (UTF-8) بالصيغة الست عشرية. MD5 مكسور: استخدمه فقط لبصمات قديمة ومفاتيح التخزين المؤقت، ولا تستخدمه أبدًا لكلمات المرور أو التوقيعات أو السلامة ضد مهاجم.', md5Btn: 'احسب',
+      sha3: 'بصمة SHA-3 / Keccak', sha3D: 'SHA3-256 وSHA3-512 وKeccak-256 الأصلي (المستخدم في Ethereum). البنية نفسها والحشو مختلف؛ اختر النوع الذي تحتاجه.', sha3Alg: 'النوع', sha3Btn: 'احسب',
+      xxh: 'xxHash32 / xxHash64', xxhD: 'بصمات غير تشفيرية سريعة جدًا بالصيغة الست عشرية. لبصمات وجداول التجزئة وإزالة التكرار، وليس للأمان.', xxhBtn: 'احسب',
+      jwts: 'توقيع JWT HS256 والتحقق منه', jwtsD: 'وقّع رمز JWT بسر مشترك أو تحقق من واحد. للتطوير والاختبار المحلي فقط: قوة رموز HS256 بقوة السر، وهذه الصفحة لا ترسله لأي جهة.', jwtsHead: 'ترويسة JSON', jwtsPay: 'حمولة JSON', jwtsSec: 'السر المشترك', jwtsSign: 'وقّع', jwtsVerify: 'تحقق من الرمز', jwtsValid: 'التوقيع صحيح لهذا السر', jwtsInvalid: 'التوقيع غير صحيح', jwtsSkip: 'ليس رمز HS256 (الخوارزمية: ', jwtsErr: 'JWT: ',
+      pkc: 'مولّد PKCE', pkcD: 'إثبات مفتاح تبادل الشيفرة في OAuth 2.0 (RFC 7636): مُتحقق عشوائي من ٦٤ حرفًا وتحدّيه بطريقة S256، لتدفقات رمز التفويض.', pkcBtn: 'ولّد الزوج', pkcErr: 'فشل PKCE: ',
+      whs: 'مدقّق توقيعات Webhook', whsD: 'تحقق من توقيع HMAC لخطاف ويب محليًا: صيغة GitHub (sha256=hex أو sha1=hex القديمة)، أو بصمة hex مجردة، أو ترويسة Stripe (t=timestamp,v1=hex). الصق جسم الطلب الخام كما هو؛ لا شيء يغادر هذه الصفحة. هذا يتحقق من توقيع استلمته أنت؛ لا يتصل بأي خدمة ولا يستهدفها.', whsSec: 'سر الخطاف', whsBtn: 'تحقق من التوقيع', whsMatch: 'تطابق: التوقيع صحيح لهذا السر وهذه الحمولة.', whsNoMatch: 'لا تطابق: التوقيع لا يناسب هذا السر وهذه الحمولة.', whsComputed: 'المحسوب:', whsErr: 'فشل التحقق: ',
+      sri: 'بصمة سلامة المورد الفرعي', sriD: 'قيمة السمة integrity= لوسم script أو stylesheet، من نص الملف كما هو بالضبط. المسافات ونهايات الأسطر تغيّر البصمة، لذلك استخدم الملف كما يُقدَّم.', sriAlg: 'الخوارزمية', sriBtn: 'اصنع البصمة', sriErr: 'فشل SRI: ',
+      htp: 'مولّد .htpasswd', htpD: 'سطر bcrypt لمصادقة Apache أو nginx الأساسية، يُحسب على جهازك بمكتبة bcryptjs المضمّنة. كلمة المرور لا تغادر هذه الصفحة.', htpUser: 'اسم المستخدم', htpPass: 'كلمة المرور', htpCost: 'التكلفة', htpBtn: 'ولّد السطر', htpBusy: 'جارٍ الحساب (bcrypt بطيء عمدًا)...', htpNeed: 'أدخل اسم مستخدم وكلمة مرور.', htpErr: 'فشل htpasswd: ',
+      pemd: 'محوّل PEM وDER', pemdD: 'فكّ كتلة PEM إلى تسميتها وبايتات DER كهيكس، أو لفّ هيكس DER إلى كتلة PEM بأعمدة ٦٤.', pemdLbl: 'تسمية PEM', pemdUnwrap: 'PEM إلى هيكس DER', pemdWrap: 'هيكس DER إلى PEM', pemdLabel: 'التسمية:', pemdErr: 'فشل التحويل: ',
+      sech: 'مدقّق ترويسات الأمان', sechD: 'الصق ترويسات استجابة HTTP (واحدة في كل سطر) واحصل على قائمة تحقق: CSP وHSTS وX-Content-Type-Options وحماية التأطير وReferrer-Policy وPermissions-Policy، والترويسات التي تكشف خادمك.', sechBtn: 'افحص الترويسات', sechScore: '{g} من {t} فحوص ناجحة',
+      cspb: 'منشئ Content-Security-Policy', cspbD: 'املأ التوجيهات التي تريدها (المصادر مفصولة بمسافات) واحصل على ترويسة جاهزة. اترك التوجيه فارغًا لحذفه.', cspbUp: 'upgrade-insecure-requests', cspbMix: 'block-all-mixed-content', cspbBtn: 'ابنِ الترويسة', cspbEmpty: '(لا توجيهات مضبوطة)',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
@@ -11585,6 +11618,105 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = checksumText(crcIn.value); crcOut.classList.remove('err'); crcOut.textContent = 'CRC-32: ' + r.crc32 + '\nAdler-32: ' + r.adler32; }, text: S.crcBtn })]));
     wrap.appendChild(crcOut);
 
+    /* ---- wave-14 cards ---- */
+    var md5In = w12ta(S.md5), md5Out = w12out();
+    wrap.appendChild(el('h2', { text: S.md5 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.md5D }));
+    wrap.appendChild(md5In);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { md5Out.classList.remove('err'); md5Out.textContent = md5Hex(md5In.value); }, text: S.md5Btn })]));
+    wrap.appendChild(md5Out);
+
+    var sha3In = w12ta(S.sha3), sha3Out = w12out();
+    var sha3Alg = el('select', { class: 'dt', 'aria-label': S.sha3Alg }, ['SHA3-256', 'SHA3-512', 'Keccak-256'].map(function (a) { return el('option', { value: a, text: a }); }));
+    wrap.appendChild(el('h2', { text: S.sha3 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.sha3D }));
+    wrap.appendChild(sha3In);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [sha3Alg, el('button', { onclick: function () { var a = sha3Alg.value; sha3Out.classList.remove('err'); sha3Out.textContent = sha3Hex(sha3In.value, a === 'SHA3-512' ? 512 : 256, a === 'Keccak-256'); }, text: S.sha3Btn })]));
+    wrap.appendChild(sha3Out);
+
+    var xxhIn = w12ta(S.xxh), xxhOut = w12out();
+    wrap.appendChild(el('h2', { text: S.xxh }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.xxhD }));
+    wrap.appendChild(xxhIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { xxhOut.classList.remove('err'); xxhOut.textContent = 'xxHash32: ' + xxh32(xxhIn.value) + '\nxxHash64: ' + xxh64(xxhIn.value); }, text: S.xxhBtn })]));
+    wrap.appendChild(xxhOut);
+
+    var jwtsH = el('input', { class: 'dt', type: 'text', value: '{"alg":"HS256","typ":"JWT"}', 'aria-label': S.jwtsHead, dir: 'ltr' });
+    var jwtsP = el('input', { class: 'dt', type: 'text', value: '{"sub":"1234567890","name":"Jane"}', 'aria-label': S.jwtsPay, dir: 'ltr' });
+    var jwtsS = el('input', { class: 'dt', type: 'text', placeholder: S.jwtsSec, 'aria-label': S.jwtsSec, dir: 'ltr' });
+    var jwtsT = w12ta(S.jwts), jwtsOut = w12out();
+    wrap.appendChild(el('h2', { text: S.jwts }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jwtsD }));
+    wrap.appendChild(jwtsH); wrap.appendChild(jwtsP); wrap.appendChild(jwtsS);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { jwtSignHs256(jwtsH.value, jwtsP.value, jwtsS.value).then(function (r) { show(jwtsOut, r, S.jwtsErr); }); }, text: S.jwtsSign }),
+      el('button', { onclick: function () { jwtVerifyHs256(jwtsT.value, jwtsS.value).then(function (r) { if (!r.ok) { show(jwtsOut, r, S.jwtsErr); return; } jwtsOut.classList.remove('err'); jwtsOut.textContent = r.checked === false ? S.jwtsSkip + (r.alg || '?') : (r.match ? S.jwtsValid : S.jwtsInvalid); }); }, text: S.jwtsVerify })
+    ]));
+    wrap.appendChild(jwtsT);
+    wrap.appendChild(jwtsOut);
+
+    var pkcOut = w12out();
+    wrap.appendChild(el('h2', { text: S.pkc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pkcD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { pkceGenerate().then(function (r) { pkcOut.classList.toggle('err', !r.ok); pkcOut.textContent = r.ok ? 'code_verifier:\n' + r.verifier + '\n\ncode_challenge (' + r.method + '):\n' + r.challenge : S.pkcErr + r.err; }); }, text: S.pkcBtn })]));
+    wrap.appendChild(pkcOut);
+
+    var whsS = el('input', { class: 'dt', type: 'text', placeholder: S.whsSec, 'aria-label': S.whsSec, dir: 'ltr' });
+    var whsP = w12ta(S.whs), whsH = el('input', { class: 'dt', type: 'text', placeholder: 'sha256=...  or  t=...,v1=...', 'aria-label': S.whs, dir: 'ltr' });
+    var whsOut = w12out();
+    wrap.appendChild(el('h2', { text: S.whs }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.whsD }));
+    wrap.appendChild(whsS); wrap.appendChild(whsP); wrap.appendChild(whsH);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { whsigCheck(whsS.value, whsP.value, whsH.value).then(function (r) { if (!r.ok) { show(whsOut, r, S.whsErr); return; } whsOut.classList.remove('err'); whsOut.textContent = (r.match ? S.whsMatch : S.whsNoMatch) + '  [' + r.scheme + ']\n' + S.whsComputed + ' ' + r.computed; }); }, text: S.whsBtn })]));
+    wrap.appendChild(whsOut);
+
+    var sriIn = w12ta(S.sri), sriOut = w12out();
+    var sriAlg = el('select', { class: 'dt', 'aria-label': S.sriAlg }, ['SHA-384', 'SHA-256', 'SHA-512'].map(function (a) { return el('option', { value: a, text: a }); }));
+    wrap.appendChild(el('h2', { text: S.sri }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.sriD }));
+    wrap.appendChild(sriIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [sriAlg, el('button', { onclick: function () { sriHash(sriIn.value, sriAlg.value).then(function (r) { show(sriOut, r, S.sriErr); }); }, text: S.sriBtn })]));
+    wrap.appendChild(sriOut);
+
+    var htpU = el('input', { class: 'dt', type: 'text', placeholder: S.htpUser, 'aria-label': S.htpUser, dir: 'ltr', style: 'max-width:12em' });
+    var htpP = el('input', { class: 'dt', type: 'password', placeholder: S.htpPass, 'aria-label': S.htpPass, dir: 'ltr', style: 'max-width:12em' });
+    var htpC = el('select', { class: 'dt', 'aria-label': S.htpCost }, [10, 11, 12, 13, 14].map(function (c) { var o = el('option', { value: String(c), text: S.htpCost + ' ' + c }); if (c === 12) o.setAttribute('selected', 'selected'); return o; }));
+    var htpOut = w12out();
+    wrap.appendChild(el('h2', { text: S.htp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.htpD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [htpU, htpP, htpC,
+      el('button', { onclick: function () { var bc = (typeof bcrypt !== 'undefined') ? bcrypt : null; if (!bc) { htpOut.classList.add('err'); htpOut.textContent = S.htpErr + 'bcrypt not loaded'; return; } if (!htpU.value || !htpP.value) { htpOut.classList.add('err'); htpOut.textContent = S.htpNeed; return; } htpOut.classList.remove('err'); htpOut.textContent = S.htpBusy; setTimeout(function () { try { htpOut.textContent = htpU.value + ':' + bc.hashSync(htpP.value, bc.genSaltSync(+htpC.value)); } catch (e) { htpOut.classList.add('err'); htpOut.textContent = S.htpErr + e; } }, 30); }, text: S.htpBtn })
+    ]));
+    wrap.appendChild(htpOut);
+
+    var pemIn = w12ta(S.pemd), pemOut = w12out();
+    var pemLbl = el('input', { class: 'dt', type: 'text', value: 'CERTIFICATE', 'aria-label': S.pemdLbl, dir: 'ltr', style: 'max-width:14em' });
+    wrap.appendChild(el('h2', { text: S.pemd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pemdD }));
+    wrap.appendChild(pemIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [pemLbl,
+      el('button', { onclick: function () { var r = pemUnwrap(pemIn.value); show(pemOut, r.ok ? { ok: true, out: S.pemdLabel + ' ' + r.label + '\n' + r.der } : r, S.pemdErr); }, text: S.pemdUnwrap }),
+      el('button', { onclick: function () { show(pemOut, pemWrap64(pemLbl.value.toUpperCase() || 'CERTIFICATE', pemIn.value), S.pemdErr); }, text: S.pemdWrap })
+    ]));
+    wrap.appendChild(pemOut);
+
+    var secIn = w12ta(S.sech), secOut = w12out();
+    wrap.appendChild(el('h2', { text: S.sech }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.sechD }));
+    wrap.appendChild(secIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = sechCheck(secIn.value); secOut.classList.remove('err'); secOut.textContent = S.sechScore.replace('{g}', r.good).replace('{t}', r.total) + '\n' + r.findings.map(function (f) { return (f.ok ? '\u2713 ' : '\u2717 ') + f.name + (f.note ? '  (' + f.note + ')' : ''); }).join('\n'); }, text: S.sechBtn })]));
+    wrap.appendChild(secOut);
+
+    var cspInputs = {};
+    wrap.appendChild(el('h2', { text: S.cspb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cspbD }));
+    CSP_DIRECTIVES.forEach(function (d) { cspInputs[d] = el('input', { class: 'dt', type: 'text', placeholder: "'self'", 'aria-label': d, dir: 'ltr' }); wrap.appendChild(el('label', { class: 'muted', style: 'display:block;margin:.2em 0;font-size:.85em' }, [el('span', { text: d + '  ' }), cspInputs[d]])); });
+    var cspUp = w12chk(S.cspbUp, false), cspMix = w12chk(S.cspbMix, false), cspOut = w12out();
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cspUp.node, cspMix.node,
+      el('button', { onclick: function () { var rules = {}; CSP_DIRECTIVES.forEach(function (d) { var v = cspInputs[d].value.trim(); if (v) rules[d] = v.split(/\s+/); }); var r = cspBuild(rules, { upgrade: cspUp.cb.checked, blockMixed: cspMix.cb.checked }); cspOut.classList.remove('err'); cspOut.textContent = r.out || S.cspbEmpty; }, text: S.cspbBtn })
+    ]));
+    wrap.appendChild(cspOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -12114,6 +12246,256 @@
     return { ok: true, crc32: ('0000000' + crc32Bytes(b).toString(16)).slice(-8), adler32: ('0000000' + adler32Bytes(b).toString(16)).slice(-8) };
   }
 
+  /* ---- wave-14: MD5 (RFC 1321) ---- */
+  function md5Hex(str) {
+    var msg = new TextEncoder().encode(str);
+    var ml = msg.length, bitLen = ml * 8;
+    var padded = ml + 1; while (padded % 64 !== 56) padded++;
+    var b = new Uint8Array(padded + 8);
+    b.set(msg); b[ml] = 0x80;
+    for (var i = 0; i < 8; i++) b[padded + i] = (bitLen / Math.pow(256, i)) & 0xff;
+    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    var S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+    var K = [];
+    for (i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
+    function rol(x, n) { return (x << n) | (x >>> (32 - n)); }
+    for (var off = 0; off < b.length; off += 64) {
+      var M = [];
+      for (i = 0; i < 16; i++) M[i] = b[off + i * 4] | (b[off + i * 4 + 1] << 8) | (b[off + i * 4 + 2] << 16) | (b[off + i * 4 + 3] << 24);
+      var A = a0, B = b0, C = c0, Dv = d0, F, g;
+      for (i = 0; i < 64; i++) {
+        if (i < 16) { F = (B & C) | (~B & Dv); g = i; }
+        else if (i < 32) { F = (Dv & B) | (~Dv & C); g = (5 * i + 1) % 16; }
+        else if (i < 48) { F = B ^ C ^ Dv; g = (3 * i + 5) % 16; }
+        else { F = C ^ (B | ~Dv); g = (7 * i) % 16; }
+        F = (F + A + K[i] + M[g]) | 0;
+        A = Dv; Dv = C; C = B; B = (B + rol(F, S[i])) | 0;
+      }
+      a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + Dv) | 0;
+    }
+    function le(w) { return [w & 255, (w >>> 8) & 255, (w >>> 16) & 255, (w >>> 24) & 255].map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+    return le(a0) + le(b0) + le(c0) + le(d0);
+  }
+  /* ---- wave-14: SHA-3 / Keccak (Keccak-f[1600], 32-bit lane pairs) ---- */
+  var KECCAK_RC = [[0x00000001, 0x00000000], [0x00008082, 0x00000000], [0x0000808a, 0x80000000], [0x80008000, 0x80000000], [0x0000808b, 0x00000000], [0x80000001, 0x00000000], [0x80008081, 0x80000000], [0x00008009, 0x80000000], [0x0000008a, 0x00000000], [0x00000088, 0x00000000], [0x80008009, 0x00000000], [0x8000000a, 0x00000000], [0x8000808b, 0x00000000], [0x0000008b, 0x80000000], [0x00008089, 0x80000000], [0x00008003, 0x80000000], [0x00008002, 0x80000000], [0x00000080, 0x80000000], [0x0000800a, 0x00000000], [0x8000000a, 0x80000000], [0x80008081, 0x80000000], [0x00008080, 0x80000000], [0x80000001, 0x00000000], [0x80008008, 0x80000000]];
+  var KECCAK_ROT = [[0, 36, 3, 41, 18], [1, 44, 10, 45, 2], [62, 6, 43, 15, 61], [28, 55, 25, 21, 56], [27, 20, 39, 8, 14]];
+  function keccakF(st) {
+    var x, y, i, t, lo, hi, C = [], D = [], B = [];
+    for (var round = 0; round < 24; round++) {
+      for (x = 0; x < 5; x++) { C[x] = [st[x][0] ^ st[x + 5][0] ^ st[x + 10][0] ^ st[x + 15][0] ^ st[x + 20][0], st[x][1] ^ st[x + 5][1] ^ st[x + 10][1] ^ st[x + 15][1] ^ st[x + 20][1]]; }
+      for (x = 0; x < 5; x++) {
+        var c = C[(x + 1) % 5], r = 1;
+        lo = (c[0] << r) | (c[1] >>> (32 - r)); hi = (c[1] << r) | (c[0] >>> (32 - r));
+        D[x] = [C[(x + 4) % 5][0] ^ lo, C[(x + 4) % 5][1] ^ hi];
+      }
+      for (x = 0; x < 5; x++) for (y = 0; y < 5; y++) { st[x + y * 5][0] ^= D[x][0]; st[x + y * 5][1] ^= D[x][1]; }
+      for (x = 0; x < 5; x++) for (y = 0; y < 5; y++) {
+        var idx = x + y * 5, nx = y, ny = (2 * x + 3 * y) % 5, rot = KECCAK_ROT[x][y] % 64;
+        var s = st[idx];
+        if (rot === 0) { B[nx + ny * 5] = [s[0], s[1]]; }
+        else if (rot < 32) { B[nx + ny * 5] = [(s[0] << rot) | (s[1] >>> (32 - rot)), (s[1] << rot) | (s[0] >>> (32 - rot))]; }
+        else { rot -= 32; B[nx + ny * 5] = [(s[1] << rot) | (s[0] >>> (32 - rot)), (s[0] << rot) | (s[1] >>> (32 - rot))]; }
+      }
+      for (x = 0; x < 5; x++) for (y = 0; y < 5; y++) {
+        i = x + y * 5;
+        st[i] = [B[i][0] ^ ((~B[(x + 1) % 5 + y * 5][0]) & B[(x + 2) % 5 + y * 5][0]), B[i][1] ^ ((~B[(x + 1) % 5 + y * 5][1]) & B[(x + 2) % 5 + y * 5][1])];
+      }
+      st[0][0] ^= KECCAK_RC[round][0]; st[0][1] ^= KECCAK_RC[round][1];
+    }
+  }
+  function sha3Hex(str, bits, keccakPad) {
+    var rate = (1600 - 2 * bits) / 8;
+    var msg = new TextEncoder().encode(str);
+    var st = [];
+    for (var i = 0; i < 25; i++) st.push([0, 0]);
+    var suffix = keccakPad ? 0x01 : 0x06;
+    var padded = msg.slice();
+    var need = rate - (msg.length % rate);
+    var b = new Uint8Array(msg.length + need);
+    b.set(msg);
+    b[msg.length] = suffix;
+    b[b.length - 1] |= 0x80;
+    for (var off = 0; off < b.length; off += rate) {
+      for (i = 0; i < rate / 8; i++) {
+        var lane = 0, base = off + i * 8, l = [0, 0];
+        for (var k = 0; k < 4; k++) { l[0] |= b[base + k] << (8 * k); l[1] |= b[base + 4 + k] << (8 * k); }
+        st[i][0] ^= l[0]; st[i][1] ^= l[1];
+      }
+      keccakF(st);
+    }
+    var out = '', bytes = [];
+    for (i = 0; i < 25 && bytes.length < bits / 8; i++) { for (k = 0; k < 4; k++) { bytes.push(st[i][0] >>> (8 * k) & 255); } for (k = 0; k < 4; k++) { bytes.push(st[i][1] >>> (8 * k) & 255); } }
+    return bytes.slice(0, bits / 8).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  /* ---- wave-14: xxHash32/64 ---- */
+  function xxh32(data, seed) {
+    var b = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+    seed = seed >>> 0;
+    var P1 = 0x9E3779B1, P2 = 0x85EBCA77, P3 = 0xC2B2AE3D, P4 = 0x27D4EB2F, P5 = 0x165667B1;
+    function rol(x, n) { return (x << n) | (x >>> (32 - n)); }
+    function mul(a, c) { return Math.imul(a, c) >>> 0; }
+    function round(acc, lane) { return mul(rol((acc + mul(lane, P2)) >>> 0, 13), P1); }
+    var i = 0, h;
+    function lane32(p) { return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0; }
+    if (b.length >= 16) {
+      var v1 = (seed + P1 + P2) >>> 0, v2 = (seed + P2) >>> 0, v3 = seed, v4 = (seed - P1) >>> 0;
+      while (i <= b.length - 16) { v1 = round(v1, lane32(i)); v2 = round(v2, lane32(i + 4)); v3 = round(v3, lane32(i + 8)); v4 = round(v4, lane32(i + 12)); i += 16; }
+      h = (rol(v1, 1) + rol(v2, 7) + rol(v3, 12) + rol(v4, 18)) >>> 0;
+    } else h = (seed + P5) >>> 0;
+    h = (h + b.length) >>> 0;
+    while (i <= b.length - 4) { h = mul(rol((h + mul(lane32(i), P3)) >>> 0, 17), P4); i += 4; }
+    while (i < b.length) { h = mul(rol((h + mul(b[i], P5)) >>> 0, 11), P1); i++; }
+    h ^= h >>> 15; h = mul(h, P2); h ^= h >>> 13; h = mul(h, P3); h ^= h >>> 16;
+    return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+  }
+  function xxh64(data, seed) {
+    var b = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+    var P1 = 0x9E3779B185EBCA87n, P2 = 0xC2B2AE3D27D4EB4Fn, P3 = 0x165667B19E3779F9n, P4 = 0x85EBCA77C2B2AE63n, P5 = 0x27D4EB2F165667C5n, M = 0xFFFFFFFFFFFFFFFFn;
+    seed = BigInt(seed || 0) & M;
+    function rol(x, n) { return ((x << BigInt(n)) | (x >> BigInt(64 - n))) & M; }
+    function lane(p) { var v = 0n; for (var k = 0; k < 8; k++) v |= BigInt(b[p + k]) << BigInt(8 * k); return v; }
+    function lane4(p) { var v = 0n; for (var k = 0; k < 4; k++) v |= BigInt(b[p + k]) << BigInt(8 * k); return v; }
+    function round(acc, l) { acc = (acc + l * P2) & M; acc = rol(acc, 31); return (acc * P1) & M; }
+    function merge(acc, v) { acc ^= round(0n, v); return ((acc * P1) + P4) & M; }
+    var i = 0, h;
+    if (b.length >= 32) {
+      var v1 = (seed + P1 + P2) & M, v2 = (seed + P2) & M, v3 = seed, v4 = (seed - P1) & M;
+      while (i <= b.length - 32) { v1 = round(v1, lane(i)); v2 = round(v2, lane(i + 8)); v3 = round(v3, lane(i + 16)); v4 = round(v4, lane(i + 24)); i += 32; }
+      h = (rol(v1, 1) + rol(v2, 7) + rol(v3, 12) + rol(v4, 18)) & M;
+      h = merge(h, v1); h = merge(h, v2); h = merge(h, v3); h = merge(h, v4);
+    } else h = (seed + P5) & M;
+    h = (h + BigInt(b.length)) & M;
+    while (i <= b.length - 8) { var k1 = round(0n, lane(i)); h ^= k1; h = (rol(h, 27) * P1 + P4) & M; i += 8; }
+    if (i <= b.length - 4) { h ^= (lane4(i) * P1) & M; h = (rol(h, 23) * P2 + P3) & M; i += 4; }
+    while (i < b.length) { h ^= (BigInt(b[i]) * P5) & M; h = (rol(h, 11) * P1) & M; i++; }
+    h ^= h >> 33n; h = (h * P2) & M; h ^= h >> 29n; h = (h * P3) & M; h ^= h >> 32n;
+    var hex = h.toString(16);
+    return ('000000000000000' + hex).slice(-16);
+  }
+
+  /* ---- wave-14: JWT HS256 sign ---- */
+  function b64urlBytes(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function jwtSignHs256(headerJson, payloadJson, secret) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    var enc = new TextEncoder(), hB64, pB64;
+    try {
+      hB64 = b64urlBytes(enc.encode(JSON.stringify(JSON.parse(headerJson))));
+      pB64 = b64urlBytes(enc.encode(JSON.stringify(JSON.parse(payloadJson))));
+    } catch (e) { return Promise.resolve({ ok: false, err: 'header or payload is not valid JSON' }); }
+    var data = enc.encode(hB64 + '.' + pB64);
+    return subtle.importKey('raw', enc.encode(String(secret)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']).then(function (k) {
+      return subtle.sign('HMAC', k, data);
+    }).then(function (sig) {
+      return { ok: true, out: hB64 + '.' + pB64 + '.' + b64urlBytes(new Uint8Array(sig)) };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+  }
+  /* ---- wave-14: PKCE (RFC 7636) ---- */
+  function pkceGenerate() {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    var rnd = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto.getRandomValues.bind(crypto) : null;
+    if (!subtle || !rnd) return Promise.resolve({ ok: false, err: 'crypto unavailable' });
+    var bytes = new Uint8Array(64);
+    rnd(bytes);
+    var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~', verifier = '';
+    for (var i = 0; i < 64; i++) verifier += chars[bytes[i] % 66];
+    return subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (d) {
+      return { ok: true, verifier: verifier, challenge: b64urlBytes(new Uint8Array(d)), method: 'S256' };
+    });
+  }
+  /* ---- wave-14: SRI hash ---- */
+  function sriHash(text, algo) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    algo = ['SHA-256', 'SHA-384', 'SHA-512'].indexOf(algo) >= 0 ? algo : 'SHA-384';
+    return subtle.digest(algo, new TextEncoder().encode(text)).then(function (d) {
+      var b = new Uint8Array(d), bin = '';
+      for (var i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+      return { ok: true, out: algo.toLowerCase().replace('-', '') + '-' + btoa(bin) };
+    });
+  }
+  /* ---- wave-14: webhook HMAC signature check (local validation only) ---- */
+  function timingSafeEq(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  }
+  function whsigCheck(secret, payload, header) {
+    var h = String(header).trim();
+    var algo = 'SHA-256', expected = '';
+    if (/^sha1=/i.test(h)) { algo = 'SHA-1'; expected = h.slice(6); }
+    else if (/^sha256=/i.test(h)) { algo = 'SHA-256'; expected = h.slice(7); }
+    else if (/^t=\d+,v1=/.test(h)) {
+      var m = /^t=(\d+),v1=([0-9a-f]+)/i.exec(h);
+      if (!m) return Promise.resolve({ ok: false, err: 'unrecognised Stripe signature header' });
+      return hmacSign('SHA-256', secret, m[1] + '.' + payload).then(function (r) {
+        if (!r.ok) return r;
+        return { ok: true, scheme: 'Stripe', match: timingSafeEq(r.out, m[2].toLowerCase()), computed: r.out };
+      });
+    } else if (/^[0-9a-f]{64}$/i.test(h)) { algo = 'SHA-256'; expected = h; }
+    else if (/^[0-9a-f]{40}$/i.test(h)) { algo = 'SHA-1'; expected = h; }
+    else return Promise.resolve({ ok: false, err: 'unrecognised signature format (use sha256=..., sha1=..., a hex digest, or a Stripe t=...,v1=... header)' });
+    return hmacSign(algo, secret, payload).then(function (r) {
+      if (!r.ok) return r;
+      return { ok: true, scheme: algo === 'SHA-1' ? 'GitHub legacy sha1' : 'GitHub/generic sha256', match: timingSafeEq(r.out, expected.toLowerCase()), computed: r.out };
+    });
+  }
+  /* ---- wave-14: PEM <-> DER ---- */
+  function pemUnwrap(pem) {
+    var m = /-----BEGIN ([A-Z0-9 ]+)-----([A-Za-z0-9+/=\r\n]+)-----END \1-----/.exec(String(pem).trim());
+    if (!m) return { ok: false, err: 'No PEM block found' };
+    var b64 = m[2].replace(/\s+/g, ''), bin;
+    try { bin = atob(b64); } catch (e) { return { ok: false, err: 'Bad base64 body' }; }
+    var hex = '';
+    for (var i = 0; i < bin.length; i++) hex += ('0' + (bin.charCodeAt(i) & 255).toString(16)).slice(-2);
+    return { ok: true, label: m[1], der: hex, base64: b64 };
+  }
+  function pemWrap64(label, derHex) {
+    if (!/^[0-9a-fA-F\s]+$/.test(derHex) || derHex.replace(/\s+/g, '').length % 2) return { ok: false, err: 'DER must be an even number of hex digits' };
+    var clean = derHex.replace(/\s+/g, '').toLowerCase(), bin = '';
+    for (var i = 0; i < clean.length; i += 2) bin += String.fromCharCode(parseInt(clean.substr(i, 2), 16));
+    var b64 = btoa(bin), lines = [];
+    for (i = 0; i < b64.length; i += 64) lines.push(b64.substr(i, 64));
+    return { ok: true, out: '-----BEGIN ' + label + '-----\n' + lines.join('\n') + '\n-----END ' + label + '-----' };
+  }
+  /* ---- wave-14: security headers check ---- */
+  function sechCheck(text) {
+    var headers = {}, lines = String(text).split(/\r?\n/);
+    lines.forEach(function (l) { var i = l.indexOf(':'); if (i > 0) headers[l.slice(0, i).trim().toLowerCase()] = l.slice(i + 1).trim(); });
+    var findings = [];
+    function has(k) { return Object.prototype.hasOwnProperty.call(headers, k); }
+    function f(name, ok, note) { findings.push({ name: name, ok: ok, note: note }); }
+    f('Content-Security-Policy', has('content-security-policy'), has('content-security-policy') ? '' : 'missing');
+    if (has('content-security-policy') && /unsafe-inline|unsafe-eval/.test(headers['content-security-policy'])) f('CSP strength', false, 'allows unsafe-inline or unsafe-eval');
+    f('Strict-Transport-Security', has('strict-transport-security'), has('strict-transport-security') ? '' : 'missing');
+    if (has('strict-transport-security')) { var ma = /max-age=(\d+)/i.exec(headers['strict-transport-security']); if (ma && +ma[1] < 15768000) f('HSTS max-age', false, 'max-age below 6 months'); }
+    f('X-Content-Type-Options', headers['x-content-type-options'] === 'nosniff', has('x-content-type-options') ? 'not nosniff' : 'missing');
+    f('X-Frame-Options or CSP frame-ancestors', has('x-frame-options') || (has('content-security-policy') && /frame-ancestors/.test(headers['content-security-policy'])), 'missing');
+    f('Referrer-Policy', has('referrer-policy'), has('referrer-policy') ? '' : 'missing');
+    f('Permissions-Policy', has('permissions-policy'), has('permissions-policy') ? '' : 'missing');
+    if (has('server')) f('Server header', false, 'reveals: ' + headers['server'].slice(0, 40));
+    if (has('x-powered-by')) f('X-Powered-By header', false, 'reveals: ' + headers['x-powered-by'].slice(0, 40));
+    var good = findings.filter(function (x) { return x.ok; }).length;
+    return { ok: true, findings: findings, good: good, total: findings.length };
+  }
+  /* ---- wave-14: CSP builder ---- */
+  var CSP_DIRECTIVES = ['default-src', 'script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'media-src', 'object-src', 'frame-src', 'frame-ancestors', 'base-uri', 'form-action'];
+  function cspBuild(rules, extras) {
+    var parts = [];
+    CSP_DIRECTIVES.forEach(function (d) {
+      var srcs = (rules[d] || []).filter(Boolean);
+      if (srcs.length) parts.push(d + ' ' + srcs.join(' '));
+    });
+    if (extras && extras.upgrade) parts.push('upgrade-insecure-requests');
+    if (extras && extras.blockMixed) parts.push('block-all-mixed-content');
+    return { ok: true, out: parts.join('; ') };
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -12168,5 +12550,6 @@
            jsonToCode: jsonToCode, jwtVerifyHs256: jwtVerifyHs256, pemWrap: pemWrap, rsaKeyPairPEM: rsaKeyPairPEM,
            wsInspect: wsInspect, wsConvert: wsConvert, wsVisible: wsVisible, rrReplace: rrReplace, linesToComma: linesToComma, commaToLines: commaToLines, pfxLines: pfxLines, wordFreq: wordFreq, stripDiacritics: stripDiacritics, smartToStraight: smartToStraight, straightToSmart: straightToSmart, invisScan: invisScan, invisStrip: invisStrip, fwToHw: fwToHw, hwToFw: hwToFw, digitsConvert: digitsConvert, textToHex: textToHex, hexToText: hexToText, textToBin: textToBin, binToText: binToText, caesar: caesar, qpEncode: qpEncode, qpDecode: qpDecode,
            UNITS: UNITS, unitDims: unitDims, unitList: unitList, unitConvert: unitConvert, fmtDuration: fmtDuration, transferTime: transferTime, pctCalc: pctCalc, isPrime: isPrime, factorize: factorize, gcdBig: gcdBig, lcmBig: lcmBig, toRoman: toRoman, fromRoman: fromRoman, numberToWords: numberToWords, isoDurParse: isoDurParse, isoDurFormat: isoDurFormat, weekInfo: weekInfo, dfmtFormat: dfmtFormat, ascii85Encode: ascii85Encode, ascii85Decode: ascii85Decode, crc32Bytes: crc32Bytes, adler32Bytes: adler32Bytes, checksumText: checksumText,
+           md5Hex: md5Hex, sha3Hex: sha3Hex, xxh32: xxh32, xxh64: xxh64, jwtSignHs256: jwtSignHs256, pkceGenerate: pkceGenerate, sriHash: sriHash, whsigCheck: whsigCheck, timingSafeEq: timingSafeEq, pemUnwrap: pemUnwrap, pemWrap64: pemWrap64, sechCheck: sechCheck, CSP_DIRECTIVES: CSP_DIRECTIVES, cspBuild: cspBuild,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
