@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 52, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 57, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 52);
+assert.strictEqual(D.TOOLS_META.length, 57);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 52);
+assert.strictEqual(D.TOOLS_META.length, 57);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1053,4 +1053,175 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.deepStrictEqual(D.srScan('{"token":"fake"}\n'.repeat(3001)), {error:'Many'});
   assert.ok(D.toolMatches('coding session redactor', D.TOOLS_META[51].search));
   console.log('coding session redactor ok');
+}
+
+// Structured JSON diff + RFC 6902 patch
+{
+  const a = '{"name":"A","age":30,"tags":["x","y"],"addr":{"city":"Cairo","zip":""},"gone":1}';
+  const b = '{"name":"B","age":30,"tags":["x","z","w"],"addr":{"city":"Giza","zip":""},"new":null}';
+  const r = D.jsonDiff(a, b);
+  assert.ok(r.ok);
+  const byPath = {}; r.changes.forEach(c => { byPath[c.path] = c; });
+  assert.strictEqual(byPath['/name'].op, 'changed');
+  assert.strictEqual(byPath['/gone'].op, 'removed');
+  assert.strictEqual(byPath['/new'].op, 'added');
+  assert.strictEqual(byPath['/new'].toEmpty, true); // null counts as empty, distinct from missing
+  assert.strictEqual(byPath['/tags/1'].op, 'changed');
+  assert.strictEqual(byPath['/tags/-'].op, 'added');
+  assert.ok(byPath['/addr/city']);
+  assert.ok(!byPath['/age'], 'unchanged fields are not reported');
+  assert.ok(!byPath['/addr/zip'], 'empty-but-equal is not a change');
+  const ops = r.patch.map(p => p.op).sort().join(',');
+  assert.ok(ops.indexOf('add') >= 0 && ops.indexOf('remove') >= 0 && ops.indexOf('replace') >= 0);
+  // patch escaping
+  const r2 = D.jsonDiff('{"a/b":1}', '{"a/b":2}');
+  assert.strictEqual(r2.patch[0].path, '/a~1b');
+  assert.strictEqual(D.jsonDiff('{bad', '{}').ok, false);
+  assert.strictEqual(D.jsonDiff('{}', '{bad').ok, false);
+  assert.strictEqual(D.jsonDiff('{"x":1}', '{"x":1}').changes.length, 0);
+  console.log('json diff ok');
+}
+
+// JSON Schema validation
+{
+  const schema = JSON.stringify({ type: 'object', required: ['id'], properties: { id: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 2 }, email: { type: 'string', pattern: '^[^@]+@[^@]+$' }, tags: { type: 'array', items: { type: 'string' }, uniqueItems: true }, role: { enum: ['a', 'b'] } }, additionalProperties: false });
+  assert.strictEqual(D.jsonSchemaValidate(schema, '{"id":7,"name":"Ahmed","email":"a@b.c","tags":["x"],"role":"a"}').valid, true);
+  let r = D.jsonSchemaValidate(schema, '{"name":"A"}');
+  assert.strictEqual(r.valid, false);
+  assert.ok(r.errors.some(e => /missing required/.test(e.msg)));
+  r = D.jsonSchemaValidate(schema, '{"id":0,"name":"Ahmed"}');
+  assert.ok(r.errors.some(e => /minimum/.test(e.msg)));
+  r = D.jsonSchemaValidate(schema, '{"id":1,"name":"Ahmed","extra":1}');
+  assert.ok(r.errors.some(e => /unexpected field/.test(e.msg)));
+  r = D.jsonSchemaValidate(schema, '{"id":1,"name":"Ahmed","tags":["x","x"]}');
+  assert.ok(r.errors.some(e => /duplicate item/.test(e.msg)));
+  r = D.jsonSchemaValidate(schema, '{"id":1.5,"name":"Ahmed"}');
+  assert.ok(r.errors.some(e => /expected integer/.test(e.msg)));
+  // $ref local
+  const rs = JSON.stringify({ definitions: { pos: { type: 'integer', minimum: 0 } }, type: 'object', properties: { n: { $ref: '#/definitions/pos' } } });
+  assert.strictEqual(D.jsonSchemaValidate(rs, '{"n":5}').valid, true);
+  assert.strictEqual(D.jsonSchemaValidate(rs, '{"n":-1}').valid, false);
+  // unsupported keyword is reported, not trusted
+  r = D.jsonSchemaValidate('{"type":"string","minWords":3}', '"hi"');
+  assert.strictEqual(r.valid, null);
+  assert.ok(r.unsupported.indexOf('minWords') >= 0);
+  // oneOf / not
+  assert.strictEqual(D.jsonSchemaValidate('{"oneOf":[{"type":"string"},{"type":"number"}]}', '"hi"').valid, true);
+  assert.strictEqual(D.jsonSchemaValidate('{"not":{"type":"null"}}', 'null').valid, false);
+  assert.strictEqual(D.jsonSchemaValidate('{bad', '{}').ok, false);
+  console.log('json schema ok');
+}
+
+// .env comparison
+{
+  const tpl = 'DB_HOST=\nDB_PASSWORD=\n# comment\nAPI_KEY=\nDB_HOST=\n';
+  const act = 'DB_HOST=localhost\nDB_PASSWORD=\nEXTRA=1\nDB_HOST=other\n';
+  const r = D.envCompare(tpl, act);
+  assert.ok(r.ok);
+  assert.deepStrictEqual(r.missing.map(x => x.key), ['API_KEY']);
+  assert.deepStrictEqual(r.extra.map(x => x.key), ['EXTRA']);
+  assert.deepStrictEqual(r.emptyVals.map(x => x.key), ['DB_PASSWORD']);
+  assert.ok(r.tplDupes.indexOf('DB_HOST') >= 0 && r.actDupes.indexOf('DB_HOST') >= 0);
+  // unchanged secret-looking template value is flagged
+  const r2 = D.envCompare('APP_SECRET=changeme\n', 'APP_SECRET=changeme\n');
+  assert.deepStrictEqual(r2.unchanged.map(x => x.key), ['APP_SECRET']);
+  // values never appear in the report shape: only key + line
+  const r3 = D.envCompare('A=topsecretvalue\n', 'B=othervalue\n');
+  assert.ok(!JSON.stringify(r3).match(/topsecretvalue|othervalue/));
+  // export prefix and quotes handled
+  const p = D.envParse('export A="quoted"\nB=plain\n');
+  assert.strictEqual(p.entries[0].key, 'A');
+  assert.strictEqual(p.entries[0].value, 'quoted');
+  console.log('env compare ok');
+}
+
+// cURL parsing and conversion (never executes)
+{
+  let r = D.curlParse("curl -X POST https://api.example.com/v1/items -H 'Content-Type: application/json' -d '{\"a\":1}'");
+  assert.ok(r.ok);
+  assert.strictEqual(r.req.method, 'POST');
+  assert.strictEqual(r.req.url, 'https://api.example.com/v1/items');
+  assert.deepStrictEqual(r.req.headers, [['Content-Type', 'application/json']]);
+  assert.strictEqual(r.req.data, '{"a":1}');
+  // line continuations and double quotes
+  r = D.curlParse('curl \\\n  "https://example.com/a?b=1" \\\n  -H "X-Test: yes"');
+  assert.ok(r.ok);
+  assert.strictEqual(r.req.method, 'GET');
+  assert.strictEqual(r.req.url, 'https://example.com/a?b=1');
+  // default method POST with data, auth, insecure
+  r = D.curlParse('curl -u user:pass -k https://x.test -d a=1 -d b=2');
+  assert.strictEqual(r.req.method, 'POST');
+  assert.strictEqual(r.req.data, 'a=1&b=2');
+  assert.strictEqual(r.req.auth, 'user:pass');
+  assert.strictEqual(r.req.insecure, true);
+  // --get moves data to the query string
+  r = D.curlParse('curl -G https://x.test/s -d q=hi');
+  assert.strictEqual(r.req.url, 'https://x.test/s?q=hi');
+  assert.strictEqual(r.req.data, null);
+  // bare URL, no scheme
+  r = D.curlParse('curl example.com/x');
+  assert.strictEqual(r.req.url, 'http://example.com/x');
+  // flag=value form
+  r = D.curlParse('curl --request=PUT --header="A: b" https://x.test');
+  assert.strictEqual(r.req.method, 'PUT');
+  assert.deepStrictEqual(r.req.headers, [['A', 'b']]);
+  // not curl / empty
+  assert.strictEqual(D.curlParse('wget http://x').ok, false);
+  assert.strictEqual(D.curlParse('').ok, false);
+  // code generation
+  let c = D.curlConvert("curl -X POST https://api.x/v1 -H 'A: b' -d 'x=1'", 'fetch');
+  assert.ok(c.out.indexOf("fetch('https://api.x/v1'") === 0);
+  assert.ok(c.out.indexOf("'A': 'b'") > 0);
+  assert.ok(c.out.indexOf("body: 'x=1'") > 0);
+  c = D.curlConvert('curl -u u:p https://api.x', 'python');
+  assert.ok(c.out.indexOf("auth=('u', 'p')") > 0);
+  c = D.curlConvert('curl https://api.x/path?a=1', 'raw');
+  assert.ok(c.out.indexOf('GET /path?a=1 HTTP/1.1') === 0);
+  assert.ok(c.out.indexOf('Host: api.x') > 0);
+  console.log('curl convert ok');
+}
+
+// HAR analysis and redaction
+{
+  const har = { log: { entries: [
+    { startedDateTime: 't', time: 150, request: { method: 'GET', url: 'https://api.example.com/a?access_token=sekret', headers: [{ name: 'Authorization', value: 'Bearer abc.def' }, { name: 'Accept', value: 'application/json' }], cookies: [{ name: 'sid', value: 'xyz' }] }, response: { status: 200, headers: [{ name: 'Set-Cookie', value: 's=1' }], cookies: [], content: { mimeType: 'application/json' }, bodySize: 100, headersSize: 50 }, timings: { wait: 100, receive: 50 } },
+    { startedDateTime: 't', time: 5000, request: { method: 'POST', url: 'https://other.net/b', headers: [{ name: 'Origin', value: 'https://api.example.com' }], postData: { text: '{"token":"t0k3n","x":1}' } }, response: { status: 404, headers: [], content: { mimeType: 'text/plain' }, bodySize: 10, headersSize: 10 }, timings: { wait: 4900, receive: 100 } }
+  ] } };
+  const an = D.harAnalyze(har);
+  assert.strictEqual(an.count, 2);
+  assert.strictEqual(an.errCount, 1);
+  assert.strictEqual(an.rows[0].ms, 5000, 'slowest first');
+  assert.ok(an.rows[0].flags.some(f => /404/.test(f)));
+  assert.ok(an.rows[0].flags.some(f => /slow wait/.test(f)));
+  assert.ok(an.rows[0].flags.some(f => /CORS/.test(f)), 'cross-origin without ACAO flagged');
+  assert.strictEqual(an.rows[1].flags.length, 0);
+  const hits = D.harFindSensitive(har);
+  const kinds = hits.map(h => h.kind).sort();
+  assert.ok(kinds.indexOf('header') >= 0 && kinds.indexOf('cookie') >= 0 && kinds.indexOf('url-param') >= 0 && kinds.indexOf('body') >= 0);
+  const red = D.harRedact(har, {});
+  const dump = JSON.stringify(red);
+  assert.ok(dump.indexOf('abc.def') < 0 && dump.indexOf('sekret') < 0 && dump.indexOf('t0k3n') < 0 && dump.indexOf('s=1') < 0);
+  assert.ok(dump.indexOf('application/json') >= 0, 'non-sensitive header kept');
+  // keeping one hit preserves its value
+  const keepKey = hits.filter(h => h.kind === 'url-param')[0].path;
+  const kp = {}; kp[keepKey] = 1;
+  assert.ok(JSON.stringify(D.harRedact(har, kp)).indexOf('sekret') >= 0);
+  assert.strictEqual(D.harParse('{bad').ok, false);
+  assert.strictEqual(D.harParse('{"log":{}}').ok, false);
+  console.log('har ok');
+}
+
+// Edge cases for local reports and parsers.
+{
+  const env = D.envCompare('FIRST=\n__proto__=\n', 'FIRST="multiline\nPRIVATE_VALUE_FRAGMENT\ninner_key=secret\nend"\nNEW= # empty\n__proto__=nonempty\n');
+  assert.deepStrictEqual(env.emptyVals.map(v => v.key), ['NEW']);
+  assert.ok(!JSON.stringify(env).includes('PRIVATE_VALUE_FRAGMENT'));
+  assert.ok(!JSON.stringify(env).includes('inner_key'));
+  assert.strictEqual(D.jsonSchemaValidate('{"properties":{"missing":{"prefixItems":[true]}}}', '{}').valid,null);
+  assert.strictEqual(D.jsonSchemaValidate('{"const":{"b":1,"a":2}}', '{"a":2,"b":1}').valid,true);
+  assert.strictEqual(D.jsonSchemaValidate('{"not":{"$ref":"#/missing"}}','1').ok,false);
+  assert.strictEqual(D.curlConvert('curl https://example.test --unsupported arg', 'fetch').ok,false);
+  assert.strictEqual(D.curlConvert('curl https://example.test -d @file', 'fetch').ok,false);
+  assert.strictEqual(D.harParse('{"log":{"entries":[null]}}').ok,false);
+  assert.strictEqual(D.jsonDiff('{"x":9007199254740993}', '{}').ok,false);
 }

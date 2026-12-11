@@ -3457,7 +3457,12 @@
     { search: 'architecture graph dependency imports modules cycles codebase map context summary ai coding repo zip folder مخطط معمارية اعتماديات استيراد وحدات مستودع شيفرة' },
     { search: 'cost per commit accepted change claude code session log jsonl git log tokens price estimate ai coding spend تكلفة لكل تعديل مقبول سجل جلسة كلود كود' },
     { search: 'chain pipeline several tools in a row base64 decode json format hash output feeds next share link url steps workflow سلسلة أدوات ربط خطوات تنسيق تجزئة رابط مشاركة' },
-    { search: 'coding session redactor claude code jsonl scrub sanitize tool output privacy تنظيف سجل جلسة البرمجة إخفاء البيانات الحساسة' }
+    { search: 'coding session redactor claude code jsonl scrub sanitize tool output privacy تنظيف سجل جلسة البرمجة إخفاء البيانات الحساسة' },
+    { search: 'json diff structured compare fields patch rfc 6902 changes missing empty مقارنة جيسون حقول تغييرات باتش' },
+    { search: 'json schema validate validation rules types required draft تحقق مخطط جيسون قواعد' },
+    { search: 'env dotenv example template compare keys missing duplicate secrets masked إعدادات بيئة مقارنة مفاتيح أسرار' },
+    { search: 'curl convert code fetch python requests http parse command no execute تحويل كيرل كود طلب' },
+    { search: 'har analyzer timings errors cors redact headers cookies tokens network devtools تحليل هار طلبات شبكة أخطاء إخفاء' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -3482,6 +3487,496 @@
     }
     return { ask: ask };
   })();
+
+
+  /* ---- Structured JSON diff + RFC 6902 patch ---- */
+  function jdEsc(seg) { return String(seg).replace(/~/g, '~0').replace(/\//g, '~1'); }
+  function jdIsObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function jdEmpty(v) { return v === null || v === '' || (Array.isArray(v) && !v.length) || (jdIsObj(v) && !Object.keys(v).length); }
+  function jdEq(a, b) {
+    if (a === b) return true;
+    if (typeof a === 'number' && typeof b === 'number' && isNaN(a) && isNaN(b)) return true;
+    return false;
+  }
+  /* Walk a and b; collect human changes and RFC 6902 ops (a -> b). Arrays compare by index. */
+  function jdWalk(a, b, path, changes, patch) {
+    if (jdEq(a, b)) return;
+    var ta = Array.isArray(a) ? 'array' : (a === null ? 'null' : typeof a);
+    var tb = Array.isArray(b) ? 'array' : (b === null ? 'null' : typeof b);
+    var p = path || '';
+    if (ta !== tb || (ta !== 'array' && ta !== 'object')) {
+      if (ta !== tb && (ta === 'object' || ta === 'array') && (tb === 'object' || tb === 'array')) {
+        /* both containers of different kind: replace */
+      }
+      if (a === undefined) { changes.push({ path: p, op: 'added', to: b, toEmpty: jdEmpty(b) }); patch.push({ op: 'add', path: p || '', value: b }); return; }
+      if (b === undefined) { changes.push({ path: p, op: 'removed', from: a, fromEmpty: jdEmpty(a) }); patch.push({ op: 'remove', path: p || '' }); return; }
+      changes.push({ path: p, op: ta !== tb ? 'type' : 'changed', from: a, to: b, fromType: ta, toType: tb, fromEmpty: jdEmpty(a), toEmpty: jdEmpty(b) });
+      patch.push({ op: 'replace', path: p || '', value: b });
+      return;
+    }
+    if (ta === 'object') {
+      var ka = Object.keys(a), kb = Object.keys(b), i, k;
+      for (i = 0; i < ka.length; i++) { k = ka[i]; jdWalk(a[k], Object.prototype.hasOwnProperty.call(b, k) ? b[k] : undefined, p + '/' + jdEsc(k), changes, patch); }
+      for (i = 0; i < kb.length; i++) { k = kb[i]; if (!Object.prototype.hasOwnProperty.call(a, k)) jdWalk(undefined, b[k], p + '/' + jdEsc(k), changes, patch); }
+      return;
+    }
+    /* arrays: index-wise; extra tail items are added/removed from the end so indices stay valid */
+    var n = Math.min(a.length, b.length);
+    for (var j = 0; j < n; j++) jdWalk(a[j], b[j], p + '/' + j, changes, patch);
+    if (a.length > b.length) { for (var x = a.length - 1; x >= b.length; x--) { changes.push({ path: p + '/' + x, op: 'removed', from: a[x], fromEmpty: jdEmpty(a[x]) }); patch.push({ op: 'remove', path: p + '/' + x }); } }
+    else if (b.length > a.length) { for (var y = a.length; y < b.length; y++) { changes.push({ path: p + '/-', op: 'added', to: b[y], toEmpty: jdEmpty(b[y]) }); patch.push({ op: 'add', path: p + '/-', value: b[y] }); } }
+  }
+  function jdNumber(k,v) { if (typeof v === 'number' && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v)))) throw Error('Number exceeds JavaScript safe precision'); return v; }
+  function jsonDiff(textA, textB) {
+    var a, b;
+    if (textA.length + textB.length > 2000000) return {ok:false,err:'Combined input exceeds 2 million characters'};
+    try { a = JSON.parse(textA, jdNumber);  } catch (e) { return { ok: false, err: 'A: ' + String((e && e.message) || e) }; }
+    try { b = JSON.parse(textB,jdNumber); } catch (e) { return { ok: false, err: 'B: ' + String((e && e.message) || e) }; }
+    var changes = [], patch = [];
+    try { jdWalk(a, b, '', changes, patch); } catch(e) { return {ok:false,err:'JSON nesting is too deep to compare'}; }
+    return { ok: true, changes: changes, patch: patch };
+  }
+  function jdShort(v) {
+    var s;
+    try { s = JSON.stringify(v); } catch (e) { s = String(v); }
+    if (s === undefined) s = 'undefined';
+    return s.length > 60 ? s.slice(0, 57) + '...' : s;
+  }
+
+  /* ---- JSON Schema validation (documented subset) ---- */
+  var JSV_KEYWORDS = ['$ref','type','enum','const','required','properties','patternProperties','additionalProperties','items','minItems','maxItems','uniqueItems','minLength','maxLength','pattern','minimum','maximum','exclusiveMinimum','exclusiveMaximum','multipleOf','minProperties','maxProperties','allOf','anyOf','oneOf','not','format','title','description','default','examples','$id','$schema','$comment','definitions','$defs','readOnly','writeOnly','deprecated'];
+  function jsvType(v) { return Array.isArray(v) ? 'array' : (v === null ? 'null' : typeof v === 'number' ? 'number' : typeof v); }
+  function jsvTypeOk(v, t) {
+    if (t === 'integer') return typeof v === 'number' && isFinite(v) && Math.floor(v) === v;
+    if (t === 'number') return typeof v === 'number' && isFinite(v);
+    if (t === 'boolean') return typeof v === 'boolean';
+    if (t === 'object') return jdIsObj(v);
+    if (t === 'array') return Array.isArray(v);
+    if (t === 'null') return v === null;
+    return typeof v === t;
+  }
+  function jsvResolve(ref, root) {
+    if (typeof ref !== 'string' || ref.slice(0, 2) !== '#/') return null;
+    var parts = ref.slice(2).split('/'), cur = root;
+    for (var i = 0; i < parts.length; i++) {
+      var k = parts[i].replace(/~1/g, '/').replace(/~0/g, '~');
+      if (!jdIsObj(cur) || !Object.prototype.hasOwnProperty.call(cur, k)) return null;
+      cur = cur[k];
+    }
+    return cur;
+  }
+  function jsvCheck(schema, data, path, root, errors, unsupported, depth) {
+    if (depth > 50) throw Error('Validation exceeds the supported nesting limit');
+    if (schema === true || schema === undefined) return;
+    if (schema === false) { errors.push({ path: path, msg: 'not allowed here' }); return; }
+    if (!jdIsObj(schema)) { errors.push({ path: path, msg: 'schema is not an object' }); return; }
+    Object.keys(schema).forEach(function (k) {
+      if (JSV_KEYWORDS.indexOf(k) < 0 && unsupported.indexOf(k) < 0) unsupported.push(k);
+    });
+    if (typeof schema.$ref === 'string') {
+      var target = jsvResolve(schema.$ref, root);
+      if (target === null || (typeof target !== 'boolean' && !jdIsObj(target))) throw Error('Unresolvable local schema reference');
+      jsvCheck(target, data, path, root, errors, unsupported, depth + 1);
+    }
+    var i;
+    if (schema.type !== undefined) {
+      var types = Array.isArray(schema.type) ? schema.type : [schema.type], okT = false;
+      for (i = 0; i < types.length; i++) if (jsvTypeOk(data, types[i])) { okT = true; break; }
+      if (!okT) { errors.push({ path: path, msg: 'expected ' + types.join(' or ') + ', got ' + jsvType(data) }); return; }
+    }
+    if (schema.const !== undefined && !jdEq(schema.const, data) && jsvCanonical(schema.const) !== jsvCanonical(data)) errors.push({ path: path, msg: 'must equal ' + jdShort(schema.const) });
+    if (Array.isArray(schema.enum)) {
+      var okE = false, es = jsvCanonical(data);
+      for (i = 0; i < schema.enum.length; i++) if (jdEq(schema.enum[i], data) || jsvCanonical(schema.enum[i]) === es) { okE = true; break; }
+      if (!okE) errors.push({ path: path, msg: 'not one of the allowed values' });
+    }
+    if (typeof data === 'number') {
+      if (typeof schema.minimum === 'number' && data < schema.minimum) errors.push({ path: path, msg: 'below minimum ' + schema.minimum });
+      if (typeof schema.maximum === 'number' && data > schema.maximum) errors.push({ path: path, msg: 'above maximum ' + schema.maximum });
+      if (typeof schema.exclusiveMinimum === 'number' && data <= schema.exclusiveMinimum) errors.push({ path: path, msg: 'must be above ' + schema.exclusiveMinimum });
+      if (typeof schema.exclusiveMaximum === 'number' && data >= schema.exclusiveMaximum) errors.push({ path: path, msg: 'must be below ' + schema.exclusiveMaximum });
+      if (typeof schema.multipleOf === 'number' && schema.multipleOf > 0 && Math.abs(data / schema.multipleOf - Math.round(data / schema.multipleOf)) > 1e-9) errors.push({ path: path, msg: 'not a multiple of ' + schema.multipleOf });
+    }
+    if (typeof data === 'string') {
+      if (typeof schema.minLength === 'number' && Array.from(data).length < schema.minLength) errors.push({ path: path, msg: 'shorter than minLength ' + schema.minLength });
+      if (typeof schema.maxLength === 'number' && Array.from(data).length > schema.maxLength) errors.push({ path: path, msg: 'longer than maxLength ' + schema.maxLength });
+      if (typeof schema.pattern === 'string') {
+        var re = null; try { re = new RegExp(schema.pattern,'u'); } catch (e) { errors.push({ path: path, msg: 'bad schema pattern: ' + schema.pattern }); }
+        if (re && !re.test(data)) errors.push({ path: path, msg: 'does not match pattern ' + schema.pattern });
+      }
+      if (typeof schema.format === 'string' && unsupported.indexOf('format:' + schema.format) < 0) unsupported.push('format:' + schema.format);
+    }
+    if (Array.isArray(data)) {
+      if (typeof schema.minItems === 'number' && data.length < schema.minItems) errors.push({ path: path, msg: 'fewer than minItems ' + schema.minItems });
+      if (typeof schema.maxItems === 'number' && data.length > schema.maxItems) errors.push({ path: path, msg: 'more than maxItems ' + schema.maxItems });
+      if (schema.uniqueItems === true) {
+        var seen = {};
+        for (i = 0; i < data.length; i++) { var key = jsvCanonical(data[i]); if (seen[key]) { errors.push({ path: path, msg: 'duplicate item at index ' + i }); break; } seen[key] = 1; }
+      }
+      if (Array.isArray(schema.items)) {
+        for (i = 0; i < Math.min(data.length, schema.items.length); i++) jsvCheck(schema.items[i], data[i], path + '/' + i, root, errors, unsupported, depth + 1);
+      } else if (schema.items !== undefined) {
+        for (i = 0; i < data.length; i++) jsvCheck(schema.items, data[i], path + '/' + i, root, errors, unsupported, depth + 1);
+      }
+    }
+    if (jdIsObj(data)) {
+      var keys = Object.keys(data);
+      if (typeof schema.minProperties === 'number' && keys.length < schema.minProperties) errors.push({ path: path, msg: 'fewer than minProperties ' + schema.minProperties });
+      if (typeof schema.maxProperties === 'number' && keys.length > schema.maxProperties) errors.push({ path: path, msg: 'more than maxProperties ' + schema.maxProperties });
+      if (Array.isArray(schema.required)) schema.required.forEach(function (rk) {
+        if (!Object.prototype.hasOwnProperty.call(data, rk)) errors.push({ path: path, msg: 'missing required field "' + rk + '"' });
+      });
+      var props = jdIsObj(schema.properties) ? schema.properties : {};
+      var patProps = jdIsObj(schema.patternProperties) ? schema.patternProperties : {};
+      keys.forEach(function (k) {
+        var matched = false, sub = path + '/' + jdEsc(k);
+        if (Object.prototype.hasOwnProperty.call(props, k)) { matched = true; jsvCheck(props[k], data[k], sub, root, errors, unsupported, depth + 1); }
+        Object.keys(patProps).forEach(function (pp) {
+          var pre = null; try { pre = new RegExp(pp); } catch (e) { errors.push({ path: sub, msg: 'bad patternProperty: ' + pp }); }
+          if (pre && pre.test(k)) { matched = true; jsvCheck(patProps[pp], data[k], sub, root, errors, unsupported, depth + 1); }
+        });
+        if (!matched && schema.additionalProperties !== undefined) {
+          if (schema.additionalProperties === false) errors.push({ path: sub, msg: 'unexpected field "' + k + '"' });
+          else if (jdIsObj(schema.additionalProperties)) jsvCheck(schema.additionalProperties, data[k], sub, root, errors, unsupported, depth + 1);
+        }
+      });
+    }
+    function subs(list, countOk) {
+      var n = 0;
+      (list || []).forEach(function (s) {
+        var e2 = [], u2 = [];
+        jsvCheck(s, data, path, root, e2, unsupported, depth + 1);
+        if (!e2.length) n++;
+      });
+      return n;
+    }
+    if (Array.isArray(schema.allOf)) { var na = subs(schema.allOf); if (na < schema.allOf.length) errors.push({ path: path, msg: 'fails allOf (' + na + '/' + schema.allOf.length + ' matched)' }); }
+    if (Array.isArray(schema.anyOf)) { var nb = subs(schema.anyOf); if (!nb && schema.anyOf.length) errors.push({ path: path, msg: 'matches no anyOf branch' }); }
+    if (Array.isArray(schema.oneOf)) { var nc = subs(schema.oneOf); if (nc !== 1) errors.push({ path: path, msg: 'oneOf needs exactly one match, got ' + nc }); }
+    if (schema.not !== undefined) { var e3 = [], u3 = []; jsvCheck(schema.not, data, path, root, e3, unsupported, depth + 1); if (!e3.length) errors.push({ path: path, msg: 'matches a forbidden "not" schema' }); }
+  }
+  function jsvPreflight(schema, unsupported, depth) {
+    if (depth > 50) throw Error('Schema exceeds the supported nesting limit');
+    if (typeof schema === 'boolean') return;
+    if (!jdIsObj(schema)) throw Error('Expected a schema object or boolean');
+    Object.keys(schema).forEach(function(k){
+      var v=schema[k];
+      if (JSV_KEYWORDS.indexOf(k)<0 || k==='format') { if(!unsupported.includes(k)) unsupported.push(k); return; }
+      if (k==='$schema' && v!=='http://json-schema.org/draft-07/schema#' && v!=='https://json-schema.org/draft/2020-12/schema') { if(!unsupported.includes(k)) unsupported.push(k); }
+      if (k==='$ref' && (typeof v!=='string' || !v.startsWith('#/'))) throw Error('Only local JSON Pointer references are supported');
+      if (['properties','patternProperties','definitions','$defs'].includes(k)) {
+        if (!jdIsObj(v)) throw Error('Expected an object for '+k);
+        Object.keys(v).forEach(function(key){jsvPreflight(v[key],unsupported,depth+1);});
+      }
+      if (['allOf','anyOf','oneOf'].includes(k)) {
+        if (!Array.isArray(v)||!v.length) throw Error('Expected a nonempty schema array for '+k);
+        v.forEach(function(sub){jsvPreflight(sub,unsupported,depth+1);});
+      }
+      if (['items','additionalProperties','not'].includes(k)) {
+        if (Array.isArray(v) && k==='items') {if(!unsupported.includes('tuple items'))unsupported.push('tuple items');}
+        else jsvPreflight(v,unsupported,depth+1);
+      }
+      if (k==='required' && (!Array.isArray(v)||v.some(function(x){return typeof x!=='string';}))) throw Error('Invalid required list');
+      if (k==='type' && !(Array.isArray(v)?v:[v]).every(function(x){return ['object','array','null','boolean','number','integer','string'].includes(x);})) throw Error('Invalid type');
+      if (['minLength','maxLength','minItems','maxItems','minProperties','maxProperties'].includes(k) && (!Number.isInteger(v)||v<0)) throw Error('Invalid '+k);
+      if (['minimum','maximum','exclusiveMinimum','exclusiveMaximum','multipleOf'].includes(k) && (!Number.isFinite(v)||(k==='multipleOf'&&v<=0))) throw Error('Invalid '+k);
+      if (k==='pattern') {if(typeof v!=='string')throw Error('Invalid pattern'); new RegExp(v,'u');}
+      if (k==='enum' && (!Array.isArray(v)||!v.length)) throw Error('Invalid enum');
+      if (k==='uniqueItems' && typeof v!=='boolean') throw Error('Invalid uniqueItems');
+    });
+  }
+  function jsvCanonical(v) {
+    if (Array.isArray(v)) return '['+v.map(jsvCanonical).join(',')+']';
+    if (jdIsObj(v)) return '{'+Object.keys(v).sort().map(function(k){return JSON.stringify(k)+':'+jsvCanonical(v[k]);}).join(',')+'}';
+    return JSON.stringify(v);
+  }
+  function jsonSchemaValidate(schemaText, dataText) {
+    var schema, data;
+    if (schemaText.length + dataText.length > 500000) return {ok:false,err:'Combined input exceeds 500,000 characters'};
+    try { schema = JSON.parse(schemaText); } catch (e) { return { ok: false, err: 'schema: ' + String((e && e.message) || e) }; }
+    try { data = JSON.parse(dataText); } catch (e) { return { ok: false, err: 'data: ' + String((e && e.message) || e) }; }
+    var errors = [], unsupported = [];
+    try { jsvPreflight(schema,unsupported,0); if (!unsupported.length) jsvCheck(schema, data, '', schema, errors, unsupported, 0); }
+    catch(e){return {ok:false,err:String(e.message || e)};}
+    return { ok: true, valid: unsupported.length ? null : errors.length === 0, errors: errors.slice(0, 200), moreErrors: Math.max(0, errors.length - 200), unsupported: unsupported };
+  }
+
+  /* ---- .env vs template comparison. Values are never shown, only key names and line numbers. ---- */
+  function envParse(text) {
+    var entries = [], dupes = [], seen = new Set(), open = null;
+    String(text).split(/\r\n|\r|\n/).forEach(function (line, ix) {
+      if (open) {
+        if (line.indexOf(open.quote) >= 0) { open.entry.empty = false; open = null; }
+        return;
+      }
+      var m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+      if (!m) return;
+      var key = m[1], val = m[2].trim(), q = val.charAt(0), end = -1;
+      if (q === '"' || q === "'" || q === '`') end = val.indexOf(q, 1);
+      var quoted = q === '"' || q === "'" || q === '`';
+      var entry = {key: key, line: ix+1, value: quoted ? (end < 0 ? null : val.slice(1,end)) : val.split('#',1)[0].trim()};
+      entry.empty = entry.value === '';
+      if (quoted && end < 0) open = {quote:q,entry:entry};
+      if (seen.has(key)) dupes.push(key); else seen.add(key);
+      entries.push(entry);
+    });
+    return {entries:entries, dupes:dupes};
+  }
+  function envSecretish(key) { return /(SECRET|PASSWORD|PASSWD|TOKEN|KEY|PRIVATE|CREDENTIAL|AUTH|SALT)/i.test(key); }
+  function envCompare(templateText, actualText) {
+    var tpl = envParse(templateText), act = envParse(actualText);
+    var tKeys = Object.create(null), aKeys = Object.create(null), i, k;
+    for (i = 0; i < tpl.entries.length; i++) { k = tpl.entries[i].key; if (!tKeys[k]) tKeys[k] = tpl.entries[i]; }
+    for (i = 0; i < act.entries.length; i++) { k = act.entries[i].key; if (!aKeys[k]) aKeys[k] = act.entries[i]; }
+    var missing = [], extra = [], emptyVals = [], unchanged = [];
+    Object.keys(tKeys).forEach(function (k) {
+      var a = aKeys[k];
+      if (!a) { missing.push({ key: k, line: tKeys[k].line }); return; }
+      if (!a.empty && envSecretish(k) && a.value !== null && tKeys[k].value !== null && a.value === tKeys[k].value && a.value !== '') unchanged.push({ key: k, line: a.line });
+    });
+    Object.keys(aKeys).forEach(function (k) { if (!tKeys[k]) extra.push({ key: k, line: aKeys[k].line }); });
+    act.entries.forEach(function (a) { if (a.empty) emptyVals.push({key:a.key,line:a.line}); });
+    return { ok: true, missing: missing, extra: extra, emptyVals: emptyVals, unchanged: unchanged, tplDupes: tpl.dupes, actDupes: act.dupes, tplCount: tpl.entries.length, actCount: act.entries.length };
+  }
+
+  /* ---- cURL command parsing (never executes) and code generation ---- */
+  function curlTokens(cmd) {
+    var s = String(cmd).replace(/\r\n/g, '\n').replace(/\\\r?\n/g, ' ');
+    var toks = [], cur = '', q = null, word = false, i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charAt(i);
+      if (q === "'") { if (c === "'") q = null; else cur += c; continue; }
+      if (q !== "'" && (c === '$' || c === '`')) return null;
+      if (q === '"') { if (c === '"') q = null; else if (c === '\\' && i + 1 < s.length && '"\\$`'.indexOf(s.charAt(i + 1)) >= 0) { cur += s.charAt(i + 1); i++; } else cur += c; continue; }
+      if (c === "'") { q = "'"; word = true; continue; }
+      if (c === '"') { q = '"'; word = true; continue; }
+      if (c === '\\' && i + 1 < s.length) { cur += s.charAt(i + 1); word = true; i++; continue; }
+      if (/\s/.test(c)) { if (word) { toks.push(cur); cur = ''; word = false; } continue; }
+      if (/[;&|<>()[\]{}*?]/.test(c) && !/[?]/.test(c)) return null;
+      cur += c; word = true;
+    }
+    if (q) return null;
+    if (word) toks.push(cur);
+    return toks;
+  }
+  function curlParse(cmd) {
+    var toks = curlTokens(cmd);
+    if (!toks) return {ok:false,err:'Expected literal arguments in one curl command, with balanced quotes.'};
+    if (!toks.length) return { ok: false, err: 'empty command' };
+    if (toks[0] !== 'curl') return {ok:false,err:'Expected a curl command'};
+    var req = { method: null, url: null, headers: [], data: null, form: [], auth: null, ua: null, referer: null, cookie: null, insecure: false, follow: false, head: false, getWithData: false, output: null };
+    var needsValue = { '-X': 'm', '--request': 'm', '-H': 'h', '--header': 'h', '-d': 'd', '--data': 'd', '--data-raw': 'd', '--data-binary': 'd', '--data-ascii': 'd', '--data-urlencode': 'd', '-u': 'u', '--user': 'u', '-A': 'a', '--user-agent': 'a', '-e': 'r', '--referer': 'r', '-b': 'c', '--cookie': 'c', '-F': 'f', '--form': 'f', '--url': 'U', '-o': 'o', '--output': 'o', '--max-time': 'x', '--connect-timeout': 'x', '--resolve': 'x', '--cacert': 'x', '--cert': 'x', '--proxy': 'x', '-x': 'x' };
+    var flags = { '-k': 'insecure', '--insecure': 'insecure', '-L': 'follow', '--location': 'follow', '-I': 'head', '--head': 'head', '-G': 'getd', '--get': 'getd', '-s': 1, '-S': 1, '-i': 1, '-v': 1, '--compressed': 'compressed', '-0': 1, '--http1.0': 1, '--http1.1': 1, '--http2': 1 };
+    for (var i = 1; i < toks.length; i++) {
+      var t = toks[i], kind = null, val = null;
+      var eqm = /^(--[a-z][a-z0-9-]*)=(.*)$/i.exec(t);
+      if (eqm && needsValue[eqm[1]]) { kind = needsValue[eqm[1]]; val = eqm[2]; }
+      else if (needsValue[t]) { kind = needsValue[t]; val = toks[++i]; if (val === undefined) return { ok: false, err: 'flag ' + t + ' needs a value' }; }
+      else if (flags[t]) { var f = flags[t]; if (f === 1) continue; req[f === 'getd' ? 'getWithData' : f] = true; continue; }
+      else if (t.charAt(0) === '-' || req.url !== null) return {ok:false,err:'Unsupported option or multiple URLs'};
+      else { req.url = t; continue; }
+      if (kind === 'x' || kind === 'o' || kind === 'f' || (kind === 'd' && (val.charAt(0) === '@' || t.startsWith('--data-urlencode'))) || (kind === 'c' && val.indexOf('=') < 0)) return {ok:false,err:'This option cannot be translated faithfully'};
+      if (kind === 'm') req.method = String(val).toUpperCase();
+      else if (kind === 'h') { var ci = val.indexOf(':'); if (ci < 0) return { ok: false, err: 'bad header: ' + val.slice(0, 24) }; req.headers.push([val.slice(0, ci).trim(), val.slice(ci + 1).trim()]); }
+      else if (kind === 'd') req.data = req.data === null ? String(val) : req.data + '&' + val;
+      else if (kind === 'u') req.auth = String(val);
+      else if (kind === 'a') req.ua = String(val);
+      else if (kind === 'r') req.referer = String(val);
+      else if (kind === 'c') req.cookie = String(val);
+      else if (kind === 'f') req.form.push(String(val));
+      else if (kind === 'U') req.url = String(val);
+      else if (kind === 'o') req.output = String(val);
+    }
+    if (!req.url) return { ok: false, err: 'no URL found' };
+    if (!/^https?:\/\//i.test(req.url)) req.url = 'http://' + req.url;
+    try { var u = new URL(req.url); if (u.username || u.password || /[\r\n]/.test(req.url)) throw Error(); }
+    catch(e) { return {ok:false,err:'Expected an HTTP(S) URL without embedded credentials'}; }
+    if (req.head) req.method = 'HEAD';
+    if (!req.method) req.method = (req.data !== null || req.form.length) ? 'POST' : 'GET';
+    if (req.getWithData && req.data !== null) {
+      req.url += (req.url.indexOf('?') >= 0 ? '&' : '?') + req.data;
+      req.data = null; req.method = 'GET';
+    }
+    if (!/^[A-Z][A-Z0-9_-]*$/.test(req.method) || req.headers.some(function(h){return !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(h[0]) || /[\r\n]/.test(h[1]);})) return {ok:false,err:'Invalid method or header'};
+    if (req.data !== null && !req.headers.some(function(h){ return h[0].toLowerCase()==='content-type'; })) req.headers.push(['Content-Type','application/x-www-form-urlencoded']);
+    return { ok: true, req: req };
+  }
+
+  function curlQ(s) { return JSON.stringify(String(s)).slice(1,-1).replace(/'/g,"\\'"); }
+  function curlQP(s) { return JSON.stringify(String(s)).slice(1,-1); }
+  function curlToFetch(req) {
+    var o = ["fetch('" + curlQ(req.url) + "', {", "  method: '" + req.method + "',"];
+    o.push("  redirect: '" + (req.follow ? 'follow' : 'manual') + "',");
+    if (req.headers.length || req.ua || req.referer || req.cookie || req.auth) {
+      o.push('  headers: {');
+      req.headers.forEach(function (h) { o.push("    '" + curlQ(h[0]) + "': '" + curlQ(h[1]) + "',"); });
+      if (req.ua) o.push("    'User-Agent': '" + curlQ(req.ua) + "',");
+      if (req.referer) o.push("    'Referer': '" + curlQ(req.referer) + "',");
+      if (req.cookie) o.push("    'Cookie': '" + curlQ(req.cookie) + "',");
+      if (req.auth) { var b = ''; try { b = b64encode(req.auth); } catch (e) { b = 'BASE64(' + req.auth + ')'; } o.push("    'Authorization': 'Basic " + b + "',"); }
+      o.push('  },');
+    }
+    if (req.data !== null) o.push("  body: '" + curlQ(req.data) + "',");
+    if (req.form.length) {
+      o.push('  body: (function () { var f = new FormData();');
+      req.form.forEach(function (f) { var eq = f.indexOf('='); if (eq > 0) o.push("    f.append('" + curlQ(f.slice(0, eq)) + "', '" + curlQ(f.slice(eq + 1)) + "');"); });
+      o.push('    return f; })(),');
+    }
+    o.push('}).then(function (r) { return r.text(); }).then(console.log);');
+    return o.join('\n');
+  }
+  function curlToPython(req) {
+    var o = ['import requests', ''];
+    if (req.headers.length || req.ua || req.referer || req.cookie) {
+      o.push('headers = {');
+      req.headers.forEach(function (h) { o.push('    "' + curlQP(h[0]) + '": "' + curlQP(h[1]) + '",'); });
+      if (req.ua) o.push('    "User-Agent": "' + curlQP(req.ua) + '",');
+      if (req.referer) o.push('    "Referer": "' + curlQP(req.referer) + '",');
+      if (req.cookie) o.push('    "Cookie": "' + curlQP(req.cookie) + '",');
+      o.push('}', '');
+    }
+    if (req.data !== null) o.push('data = "' + curlQP(req.data) + '"', '');
+    if (req.form.length) {
+      o.push('files = {');
+      req.form.forEach(function (f) { var eq = f.indexOf('='); if (eq > 0) o.push('    "' + curlQP(f.slice(0, eq)) + '": "' + curlQP(f.slice(eq + 1)) + '",'); });
+      o.push('}', '');
+    }
+    var args = ["'" + curlQ(req.url) + "'"];
+    if (req.headers.length || req.ua || req.referer || req.cookie) args.push('headers=headers');
+    if (req.data !== null) args.push('data=data');
+    if (req.form.length) args.push('files=files');
+    if (req.auth) { var p = req.auth.split(':'); args.push("auth=('" + curlQ(p[0]) + "', '" + curlQ(p.slice(1).join(':')) + "')"); }
+    args.push('allow_redirects=' + (req.follow ? 'True' : 'False'), 'timeout=30');
+    o.push('r = requests.request(' + JSON.stringify(req.method) + ', ' + args.join(', ') + ')');
+    o.push('print(r.status_code, r.text)');
+    return o.join('\n');
+  }
+  function curlToRaw(req) {
+    var u;
+    try { u = new URL(req.url); } catch (e) { return req.method + ' ' + req.url + ' HTTP/1.1'; }
+    var o = [req.method + ' ' + (u.pathname || '/') + u.search + ' HTTP/1.1', 'Host: ' + u.host];
+    req.headers.forEach(function (h) { o.push(h[0] + ': ' + h[1]); });
+    if (req.ua) o.push('User-Agent: ' + req.ua);
+    if (req.referer) o.push('Referer: ' + req.referer);
+    if (req.cookie) o.push('Cookie: ' + req.cookie);
+    if (req.auth) { var b = ''; try { b = b64encode(req.auth); } catch (e) { b = 'BASE64(' + req.auth + ')'; } o.push('Authorization: Basic ' + b); }
+    if (req.data !== null) { o.push('Content-Length: ' + new TextEncoder().encode(req.data).length); o.push('', req.data); }
+    else o.push('');
+    return o.join('\n');
+  }
+  function curlConvert(cmd, target) {
+    var p = curlParse(cmd);
+    if (!p.ok) return p;
+    var req = p.req, code;
+    if (req.insecure) return {ok:false,err:'Cannot translate a command that disables HTTPS verification.'};
+    if (target !== 'python' && target !== 'raw' && (req.cookie || req.referer || req.headers.some(function(h){return /^(cookie|host|origin|referer|content-length|user-agent|connection|proxy-|sec-)/i.test(h[0]);}) || (req.data !== null && /^(GET|HEAD)$/.test(req.method)))) return {ok:false,err:'This command does not map to browser Fetch. Try Python requests.'};
+    if (target === 'python') code = curlToPython(req);
+    else if (target === 'raw') code = curlToRaw(req);
+    else code = curlToFetch(req);
+    return { ok: true, req: req, out: code };
+  }
+
+  /* ---- HAR analysis (local only) ---- */
+  function harParse(text) {
+    var h;
+    if (new TextEncoder().encode(text).length > 20 * 1024 * 1024) return {ok:false,err:'File exceeds the 20 MB limit.'};
+    try { h = JSON.parse(text); } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+    var entries = h && h.log && Array.isArray(h.log.entries) ? h.log.entries : null;
+    if (!entries || entries.length > 10000 || entries.some(function(e) {
+      return !jdIsObj(e) || !jdIsObj(e.request) || !jdIsObj(e.response) || typeof e.request.url !== 'string' ||
+        (e.response.content && typeof e.response.content.mimeType !== 'undefined' && typeof e.response.content.mimeType !== 'string') ||
+        [e.request.headers,e.response.headers,e.request.cookies,e.response.cookies,e.request.queryString].some(function(v) {
+          return v !== undefined && (!Array.isArray(v) || v.some(function(x) { return !jdIsObj(x) || typeof x.name !== 'string'; }));
+        });
+    })) return { ok: false, err: 'Expected a HAR log with up to 10,000 valid entries.' };
+    return { ok: true, har: h, entries: entries };
+  }
+  function harHost(u) { try { return new URL(u).origin; } catch (e) { return ''; } }
+  function harAnalyze(har) {
+    var entries = har.log.entries, rows = [], totalMs = 0, totalBytes = 0, errCount = 0;
+    var pageOrigin = '';
+    if (har.log.pages && har.log.pages[0] && har.log.pages[0].title) { try { pageOrigin = new URL(har.log.pages[0].title).origin; } catch (e) {} }
+    entries.forEach(function (en, i) {
+      var st = en.response ? en.response.status : 0;
+      var ms = typeof en.time === 'number' ? Math.round(en.time) : null;
+      var t = en.timings || {};
+      var bytes = 0;
+      if (en.response) {
+        if (typeof en.response.bodySize === 'number' && en.response.bodySize > 0) bytes += en.response.bodySize;
+        if (typeof en.response.headersSize === 'number' && en.response.headersSize > 0) bytes += en.response.headersSize;
+      }
+      var flags = [];
+      if (st >= 400) flags.push('HTTP ' + st);
+      if (!st || st >= 400 || (en.response && en.response._error)) errCount++;
+      if (st === 0 || (en.response && en.response.status === 0)) flags.push('failed');
+      if (en.response && en.response._error) flags.push('network error');
+      if (st >= 300 && st < 400) flags.push('redirect');
+      if (t.wait != null && t.wait > 2000) flags.push('slow wait ' + Math.round(t.wait) + 'ms');
+      /* CORS suspicion: cross-origin XHR with no ACAO header on the response */
+      var reqHeads = {}, resHeads = {};
+      ((en.request && en.request.headers) || []).forEach(function (h) { reqHeads[String(h.name).toLowerCase()] = h.value; });
+      ((en.response && en.response.headers) || []).forEach(function (h) { resHeads[String(h.name).toLowerCase()] = h.value; });
+      var origin = reqHeads['origin'];
+      if (origin && harHost(en.request && en.request.url) && origin !== harHost(en.request.url) && !resHeads['access-control-allow-origin']) flags.push('no ACAO (CORS?)');
+      if (ms !== null) totalMs += ms;
+      totalBytes += bytes;
+      var mime = (en.response && en.response.content && en.response.content.mimeType) || '';
+      rows.push({ i: i, method: (en.request && en.request.method) || '?', url: (en.request && en.request.url) || '', status: st, ms: ms, wait: t.wait != null ? Math.round(t.wait) : null, receive: t.receive != null ? Math.round(t.receive) : null, bytes: bytes, mime: mime.split(';')[0], flags: flags });
+    });
+    rows.sort(function (a, b) { return (b.ms || 0) - (a.ms || 0); });
+    return { ok: true, rows: rows, count: entries.length, errCount: errCount, totalMs: totalMs, totalBytes: totalBytes };
+  }
+  var HAR_SENS_HEADERS = ['authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'x-api-key', 'x-auth-token', 'x-access-token', 'x-csrf-token', 'x-xsrf-token', 'api-key'];
+  var HAR_SENS_PARAMS = /^(token|access_token|id_token|refresh_token|api[_-]?key|apikey|key|secret|password|passwd|pwd|sig|signature|auth|session|sessionid|jwt)$/i;
+  var HAR_BEARER = /^(Bearer|Basic)\s+\S+/i;
+  function harRedactions(har, keep, apply) {
+    var hits = [], masked = '[REDACTED]';
+    function val(path, kind, old, set) {
+      if (apply) { if (!Object.prototype.hasOwnProperty.call(keep,path)) set(masked); }
+      else hits.push({path:path,kind:kind,sample:String(old).slice(0,80)});
+    }
+    har.log.entries.forEach(function(en,i) {
+      var base = 'entries/' + i;
+      ['request','response'].forEach(function(side) {
+        var obj = en[side] || {};
+        (obj.headers || []).forEach(function(h,k) {
+          var name = h.name.toLowerCase();
+          if (HAR_SENS_HEADERS.indexOf(name) >= 0 || /token|secret|credential|^location$|^referer$/i.test(name) || HAR_BEARER.test(String(h.value || ''))) {
+            val(base+'/'+side+'/headers/'+k+' ('+h.name+')','header',h.value,function(v){h.value=v;});
+          }
+        });
+        (obj.cookies || []).forEach(function(c,k) { val(base+'/'+side+'/cookies/'+k,'cookie',c.value,function(v){c.value=v;}); });
+      });
+      var req=en.request || {}, res=en.response || {};
+      try {
+        var u=new URL(req.url), changes=false;
+        if(u.username || u.password || u.hash) val(base+'/url credentials or fragment','URL',req.url,function(){u.username='';u.password='';u.hash='';changes=true;});
+        var params=Array.from(u.searchParams.entries()), seen=new Set();
+        params.forEach(function(pair) {
+          var name=pair[0]; if(!HAR_SENS_PARAMS.test(name) || seen.has(name))return;
+          seen.add(name);
+          val(base+'/url param ('+name+')','url-param',u.searchParams.getAll(name).join(', '),function(v){
+            params.forEach(function(p){if(p[0]===name)p[1]=v;});
+            (req.queryString||[]).forEach(function(p){if(p.name===name)p.value=v;}); changes=true;
+          });
+        });
+        if(changes){ u.search=new URLSearchParams(params).toString(); req.url=u.toString(); }
+        (req.queryString||[]).forEach(function(p,k){if(HAR_SENS_PARAMS.test(p.name)&&!seen.has(p.name))val(base+'/queryString/'+k,'url-param',p.value,function(v){p.value=v;});});
+      } catch(e) {
+        if(req.url)val(base+'/unparsed URL','URL',req.url,function(){req.url='https://redacted.invalid/'; req.queryString=[];});
+      }
+      if (res.redirectURL) val(base+'/response/redirectURL','URL',res.redirectURL,function(){res.redirectURL='';});
+      if(req.postData && (req.postData.text || (req.postData.params||[]).length)) val(base+'/request postData','body',req.postData.text || '[form data]',function(){delete req.postData;});
+      if(res.content && res.content.text) val(base+'/response content','body',res.content.text,function(){delete res.content.text;delete res.content.encoding;});
+    });
+    return hits;
+  }
+  function harFindSensitive(har) { return harRedactions(har, {}, false); }
+  function harRedact(har, keep) {
+    var copy = JSON.parse(JSON.stringify(har));
+    harRedactions(copy, keep || {}, true);
+    return copy;
+  }
 
   var STR = {
     en: {
@@ -3565,6 +4060,21 @@
       hcModel: "model", hcInput: "input", hcCacheRead: "cache read", hcWShort: "write (short)", hcWLong: "write (long)", hcOutput: "output", hcTtlShort: "short TTL min", hcTtlLong: "long TTL min", hcW5: "write (5 min)", hcW1h: "write (1 h)", hcRemove: "remove", hcCommit: "commit", hcSubject: "subject", hcCalls: "calls", hcCost: "est. cost", hcMatch1: " match", hcMatchN: " matches",
       chn: "Chain", chnD: "Link tools in a row. Paste text once, add steps, and the output of each step feeds the next one. Example: decode Base64, format the JSON, then hash it. Share the whole chain as a link. Nothing leaves this page, and the single tools are unchanged.", chnIn: "Input text", chnInPh: "Paste or type the text to start with", chnFile: "Load input from a file", chnAdd: "Add step", chnAddPick: "Choose a step...", chnPreset: "Start from an example", chnPresetPick: "Examples...", chnP1: "Base64 to JSON to SHA-256", chnP2: "Read a JWT", chnP3: "URL-encoded JSON to YAML", chnP4: "Clean a list of lines", chnStep: "Step", chnUp: "Move up", chnDown: "Move down", chnDel: "Remove step", chnSkipped: "Skipped because an earlier step failed.", chnChars: "characters", chnShown: "First {n} characters shown. Copy gets everything.", chnFinal: "Final output", chnShare: "Copy link to this chain", chnShareIn: "Include the input text in the link", chnShareBig: "The link is {n} characters long. Some apps cut long links, so use Save chain instead if it does not open.", chnShareDone: "Link copied", chnSave: "Save chain (file)", chnLoad: "Load chain (file)", chnBad: "That chain could not be read.", chnClear: "Clear all", chnEmpty: "No steps yet. Add one below or start from an example.", chnMs: "ms", chnCEnc: "Encoding", chnCData: "Data formats", chnCHash: "Hash and tokens", chnCText: "Text", chnCNum: "Numbers and time", chnOPath: "JSONPath", chnORoot: "Root type name", chnOAlgo: "Algorithm", chnOKey: "Secret key", chnOStyle: "Style", chnOFind: "Find", chnOWith: "Replace with", chnORegex: "Regular expression", chnODesc: "Descending", chnONum: "Numeric", chnOPat: "Pattern (regular expression)", chnOInv: "Keep the lines that do not match", chnOTo: "Convert to", chnTb64e: "Base64 encode", chnTb64d: "Base64 decode", chnTb64ue: "Base64URL encode", chnTb64ud: "Base64URL decode", chnTurle: "URL encode", chnTurld: "URL decode", chnThexe: "Text to hex", chnThexd: "Hex to text", chnThtmle: "HTML escape", chnThtmld: "HTML unescape", chnTjsone: "JSON string escape", chnTjsonu: "JSON string unescape", chnTgzip: "Gzip to Base64", chnTgunzip: "Base64 to Gzip-decoded text", chnTjsonf: "JSON format", chnTjsonm: "JSON minify", chnTjsons: "JSON sort keys", chnTjsonp: "JSONPath query", chnTy2j: "YAML to JSON", chnTj2y: "JSON to YAML", chnTc2j: "CSV to JSON", chnTj2c: "JSON to CSV", chnTj2ts: "JSON to TypeScript", chnTl2j: "Lines to JSON array", chnTj2l: "JSON array to lines", chnThash: "Hash", chnThmac: "HMAC", chnTjwt: "Decode JWT", chnTtrim: "Trim spaces", chnTlower: "Lowercase", chnTupper: "Uppercase", chnTcaseof: "Change naming style", chnTslug: "Make a slug", chnTsortl: "Sort lines", chnTuniq: "Remove duplicate lines", chnTrevl: "Reverse line order", chnTrepl: "Find and replace", chnTgrep: "Filter lines", chnTxtr: "Extract matches", chnTsqlf: "SQL format", chnTu2d: "Unix time to date", chnTd2u: "Date to Unix time", chnTbasec: "Number base",
       dpCsv: "Download CSV", dpQuantH: "Memory by vector format", dpQuantNote: "Computed from the sizes, not measured. Smaller formats lower recall and usually need a re-rank step with the full vectors, so check recall on your own data first. The graph size is kept the same.", dpAllModels: "Same run on every price row, cheapest first", dpMedian: "Median per commit", dpP90: "90th percentile", dpMax: "Highest", dpByModel: "By model:",
+      jd: 'JSON diff (structured)', jdD: 'Compare two JSON documents field by field: added, removed, changed and retyped fields, telling a missing field apart from one that is now empty. Exports a standard JSON Patch (RFC 6902) file. Arrays compare by index.',
+      jdA: 'JSON A (before)', jdB: 'JSON B (after)', jdGo: 'Compare', jdSame: 'No differences.', jdSummary: '{n} changes',
+      jdAdded: 'added', jdRemoved: 'removed', jdChanged: 'changed', jdType: 'type changed', jdWasEmpty: '(was empty)', jdNowEmpty: '(now empty)',
+      jdPatch: 'JSON Patch (RFC 6902, turns A into B)', jdDl: 'Download patch file', jdErr: 'Invalid JSON in ',
+      jsv: 'JSON Schema validator', jsvD: 'Check JSON data against a JSON Schema: types, required fields, value ranges, string patterns, array and object sizes, enum/const, allOf/anyOf/oneOf/not and local $ref. Unsupported keywords are listed, not silently trusted. The current syntax-only check stays in the JSON formatter above.',
+      jsvSchema: 'JSON Schema', jsvData: 'JSON data', jsvGo: 'Validate', jsvValid: 'Valid. No errors.', jsvInvalid: 'Not valid.', jsvUnsup: 'Not checked: unsupported schema keywords: ', jsvMore: '...and {n} more errors', jsvErr: 'Invalid JSON in ',
+      envx: '.env template comparison', envxD: 'Compare a project .env against its committed template (.env.example): keys missing from your file, extra keys, empty values, duplicate lines, and secret-looking keys still holding the template value. Values are never displayed or exported, only key names and line numbers. Everything runs on your device.',
+      envxTpl: '.env.example (template)', envxAct: '.env (your file)', envxGo: 'Compare', envxOk: 'No differences to report.',
+      envxMissing: 'Missing from your file', envxExtra: 'Not in the template', envxEmpty: 'Empty value in your file', envxUnchanged: 'Secret-looking key still has the template value', envxDupesT: 'Duplicate keys in the template', envxDupesA: 'Duplicate keys in your file', envxLine: 'line {n}',
+      curlx: 'cURL to code', curlxD: 'Turn a copied curl command into ready-to-paste code (JavaScript fetch, Python requests, or a raw HTTP request). The command is parsed locally and never executed; nothing is sent anywhere.',
+      curlxIn: 'Paste a curl command', curlxGo: 'Convert', curlxParsed: 'Parsed: {m} {u}', curlxErr: 'Cannot parse the command: ',
+      harxWarning: 'Suggested masks can miss secrets in paths, custom fields, or other text. Review the full export before sharing.', harxReviewed: 'I reviewed the full export', harx: 'HAR analyzer', harxD: 'Open a .har export from browser devtools: per-request timing, status errors, redirects, slow responses and likely CORS problems. Finds sensitive headers, cookies, URL parameters and request bodies before export; you review each suggested redaction. Analysis and export happen on your device.',
+      harxFile: 'Open .har file', harxIn: '...or paste HAR JSON here', harxGo: 'Analyze', harxSummary: '{n} requests, {e} errors, sum of request times {t} ms, {b} bytes',
+      harxErr: 'Cannot read this HAR: ', harxLarge: 'File exceeds the 20 MB limit.', harxReading: 'Reading file...', harxReadError: 'Could not read this file as UTF-8 text.',
+      harxSens: 'Suggested redactions ({n})', harxNone: 'No sensitive headers, cookies, URL parameters or bodies found.', harxDl: 'Download redacted HAR', harxFlags: 'Flags', harxTop: 'Slowest first.',
     },
     ar: {
       srShow: "اعرض القيمة الأصلية (محلياً)",
@@ -3647,6 +4157,21 @@
       hcModel: "النموذج", hcInput: "المدخلات", hcCacheRead: "قراءة الكاش", hcWShort: "كتابة (قصير)", hcWLong: "كتابة (طويل)", hcOutput: "المخرجات", hcTtlShort: "TTL القصير (د)", hcTtlLong: "TTL الطويل (د)", hcW5: "كتابة (5 د)", hcW1h: "كتابة (ساعة)", hcRemove: "إزالة", hcCommit: "الالتزام", hcSubject: "العنوان", hcCalls: "الاستدعاءات", hcCost: "التكلفة التقديرية", hcMatch1: " تطابق", hcMatchN: " تطابقات",
       chn: "سلسلة الأدوات", chnD: "اربط الأدوات ببعضها. الصق النص مرة واحدة وأضف الخطوات، ويصبح ناتج كل خطوة مدخلاً للتي بعدها. مثال: فك ترميز Base64 ثم تنسيق JSON ثم حساب التجزئة. شارك السلسلة كاملة برابط. لا يغادر شيء هذه الصفحة، والأدوات المنفردة كما هي.", chnIn: "نص الإدخال", chnInPh: "الصق أو اكتب النص الذي تبدأ به", chnFile: "حمّل الإدخال من ملف", chnAdd: "أضف خطوة", chnAddPick: "اختر خطوة...", chnPreset: "ابدأ من مثال", chnPresetPick: "أمثلة...", chnP1: "من Base64 إلى JSON إلى SHA-256", chnP2: "قراءة JWT", chnP3: "JSON مرمّز في الرابط إلى YAML", chnP4: "تنظيف قائمة أسطر", chnStep: "الخطوة", chnUp: "انقل لأعلى", chnDown: "انقل لأسفل", chnDel: "احذف الخطوة", chnSkipped: "تم التخطي لأن خطوة سابقة فشلت.", chnChars: "محرفاً", chnShown: "تُعرض أول {n} محرفاً. النسخ يشمل كل شيء.", chnFinal: "الناتج النهائي", chnShare: "انسخ رابط هذه السلسلة", chnShareIn: "أدرج نص الإدخال في الرابط", chnShareBig: "طول الرابط {n} محرفاً. بعض التطبيقات تقطع الروابط الطويلة، فاستخدم «احفظ السلسلة» إن لم يُفتح.", chnShareDone: "تم نسخ الرابط", chnSave: "احفظ السلسلة (ملف)", chnLoad: "حمّل سلسلة (ملف)", chnBad: "تعذرت قراءة هذه السلسلة.", chnClear: "امسح الكل", chnEmpty: "لا توجد خطوات بعد. أضف واحدة أدناه أو ابدأ من مثال.", chnMs: "مللي ثانية", chnCEnc: "الترميز", chnCData: "صيغ البيانات", chnCHash: "التجزئة والرموز", chnCText: "النص", chnCNum: "الأرقام والوقت", chnOPath: "JSONPath", chnORoot: "اسم النوع الجذر", chnOAlgo: "الخوارزمية", chnOKey: "المفتاح السري", chnOStyle: "النمط", chnOFind: "ابحث عن", chnOWith: "استبدل بـ", chnORegex: "تعبير نمطي", chnODesc: "تنازلي", chnONum: "رقمي", chnOPat: "النمط (تعبير نمطي)", chnOInv: "أبقِ الأسطر غير المطابقة", chnOTo: "حوّل إلى", chnTb64e: "ترميز Base64", chnTb64d: "فك ترميز Base64", chnTb64ue: "ترميز Base64URL", chnTb64ud: "فك ترميز Base64URL", chnTurle: "ترميز الرابط", chnTurld: "فك ترميز الرابط", chnThexe: "نص إلى hex", chnThexd: "hex إلى نص", chnThtmle: "تهريب HTML", chnThtmld: "إلغاء تهريب HTML", chnTjsone: "تهريب سلسلة JSON", chnTjsonu: "إلغاء تهريب سلسلة JSON", chnTgzip: "ضغط Gzip إلى Base64", chnTgunzip: "من Base64 إلى نص بعد فك Gzip", chnTjsonf: "تنسيق JSON", chnTjsonm: "ضغط JSON", chnTjsons: "ترتيب مفاتيح JSON", chnTjsonp: "استعلام JSONPath", chnTy2j: "من YAML إلى JSON", chnTj2y: "من JSON إلى YAML", chnTc2j: "من CSV إلى JSON", chnTj2c: "من JSON إلى CSV", chnTj2ts: "من JSON إلى TypeScript", chnTl2j: "أسطر إلى مصفوفة JSON", chnTj2l: "مصفوفة JSON إلى أسطر", chnThash: "تجزئة", chnThmac: "HMAC", chnTjwt: "فك JWT", chnTtrim: "إزالة المسافات الطرفية", chnTlower: "أحرف صغيرة", chnTupper: "أحرف كبيرة", chnTcaseof: "تغيير نمط التسمية", chnTslug: "إنشاء slug", chnTsortl: "ترتيب الأسطر", chnTuniq: "إزالة الأسطر المكررة", chnTrevl: "عكس ترتيب الأسطر", chnTrepl: "بحث واستبدال", chnTgrep: "تصفية الأسطر", chnTxtr: "استخراج المطابقات", chnTsqlf: "تنسيق SQL", chnTu2d: "وقت يونكس إلى تاريخ", chnTd2u: "تاريخ إلى وقت يونكس", chnTbasec: "نظام العد",
       dpCsv: "نزّل CSV", dpQuantH: "الذاكرة حسب صيغة المتجه", dpQuantNote: "محسوبة من الأحجام وليست مقيسة. الصيغ الأصغر تخفض الدقة وتحتاج غالباً إلى إعادة ترتيب بالمتجهات الكاملة، فاختبر الدقة على بياناتك أولاً. حجم الرسم ثابت.", dpAllModels: "التشغيل نفسه على كل صف أسعار، الأرخص أولاً", dpMedian: "الوسيط لكل التزام", dpP90: "المئين 90", dpMax: "الأعلى", dpByModel: "حسب النموذج:",
+      jd: 'مقارنة JSON منظّمة', jdD: 'قارن مستندي JSON حقلًا بحقل: الحقول المضافة والمحذوفة والمتغيّرة والمتبدّلة النوع، مع التفريق بين حقل ناقص وحقل أصبحت قيمته فاضية. يصدّر ملف تغييرات قياسي (JSON Patch وفق RFC 6902). المصفوفات تُقارن حسب الترتيب.',
+      jdA: 'JSON أ (قبل)', jdB: 'JSON ب (بعد)', jdGo: 'قارن', jdSame: 'لا اختلافات.', jdSummary: '{n} تغييرًا',
+      jdAdded: 'أُضيف', jdRemoved: 'حُذف', jdChanged: 'تغيّر', jdType: 'تبدّل النوع', jdWasEmpty: '(كان فارغًا)', jdNowEmpty: '(أصبح فارغًا)',
+      jdPatch: 'ملف التغييرات JSON Patch (RFC 6902، يحوّل أ إلى ب)', jdDl: 'تنزيل ملف التغييرات', jdErr: 'JSON غير صالح في ',
+      jsv: 'مدقّق JSON Schema', jsvD: 'تحقّق من بيانات JSON مقابل مخطط JSON Schema: الأنواع والحقول المطلوبة ومجالات القيم وأنماط النصوص وأحجام المصفوفات والكائنات وenum/const وallOf/anyOf/oneOf/not والمرجع المحلي $ref. الكلمات غير المدعومة تُعرَض بوضوح ولا يُوثق بها بصمت. الفحص الحالي لصيغة الكتابة فقط موجود في منسّق JSON أعلاه.',
+      jsvSchema: 'مخطط JSON Schema', jsvData: 'بيانات JSON', jsvGo: 'تحقّق', jsvValid: 'صالحة. لا أخطاء.', jsvInvalid: 'غير صالحة.', jsvUnsup: 'لم يتم التحقق: كلمات غير مدعومة في المخطط: ', jsvMore: '...و{n} أخطاء أخرى', jsvErr: 'JSON غير صالح في ',
+      envx: 'مقارنة ملف .env بالنموذج', envxD: 'قارن ملف .env في مشروعك بالملف النموذجي المرفوع (.env.example): المفاتيح الناقصة من ملفك والزائدة عن النموذج والقيم الفاضية والأسطر المكررة، والمفاتيح الشبيهة بالأسرار التي ما زالت تحمل قيمة النموذج. القيم لا تُعرَض ولا تُصدَّر أبدًا، فقط أسماء المفاتيح وأرقام الأسطر. كل شيء يعمل على جهازك.',
+      envxTpl: '‎.env.example (النموذج)', envxAct: '‎.env (ملفك)', envxGo: 'قارن', envxOk: 'لا فروق تُذكر.',
+      envxMissing: 'ناقصة من ملفك', envxExtra: 'ليست في النموذج', envxEmpty: 'قيمة فارغة في ملفك', envxUnchanged: 'مفتاح يشبه الأسرار ما زال يحمل قيمة النموذج', envxDupesT: 'مفاتيح مكررة في النموذج', envxDupesA: 'مفاتيح مكررة في ملفك', envxLine: 'سطر {n}',
+      curlx: 'تحويل cURL إلى كود', curlxD: 'حوّل أمر curl منسوخًا إلى كود جاهز للّصق (fetch في جافاسكريبت أو requests في بايثون أو طلب HTTP خام). الأمر يُحلَّل على جهازك ولا يُنفَّذ أبدًا، ولا يُرسَل شيء لأي جهة.',
+      curlxIn: 'الصق أمر curl', curlxGo: 'حوّل', curlxParsed: 'تم التحليل: {m} {u}', curlxErr: 'تعذّر تحليل الأمر: ',
+      harxWarning: 'قد تفوت بعض الأسرار داخل المسارات والحقول المخصصة والنصوص. راجع الملف الناتج بالكامل قبل مشاركته.', harxReviewed: 'راجعت الملف الناتج بالكامل', harx: 'محلّل ملفات HAR', harxD: 'افتح ملف ‎.har من أدوات المطوّر في المتصفح: زمن كل طلب وأخطاء الحالة والتحويلات والاستجابات البطيئة ومشاكل CORS المرجّحة. يكتشف الترويسات والكوكيز ومعاملات الرابط ومحتوى الطلبات الحساسة قبل التصدير، وتراجع أنت كل إخفاء مقترح. التحليل والتصدير يتمان على جهازك.',
+      harxFile: 'افتح ملف ‎.har', harxIn: '...أو الصق محتوى HAR هنا', harxGo: 'حلّل', harxSummary: '{n} طلبًا، {e} أخطاء، الإجمالي {t} مللي ثانية، {b} بايت',
+      harxErr: 'تعذّرت قراءة ملف HAR: ', harxLarge: 'الملف أكبر من حد 20 ميجابايت.', harxReading: 'جارٍ قراءة الملف...', harxReadError: 'تعذّرت قراءة هذا الملف كنص UTF-8.',
+      harxSens: 'إخفاءات مقترحة ({n})', harxNone: 'لم يُعثر على ترويسات أو كوكيز أو معاملات رابط أو محتوى حساس.', harxDl: 'تنزيل HAR بعد الإخفاء', harxFlags: 'ملاحظات', harxTop: 'الأبطأ أولًا.',
     }
   };
 
@@ -5333,6 +5858,205 @@
       [el('h3', { text: S.srReview }), el('p', { class: 'muted', text: S.srHelp }), list, el('h3', { text: S.srPreview }), preview, el('div', { class: 'dtrow' }, [download])].forEach(function (n) { result.appendChild(n); });
     })();
 
+    /* ---- Structured JSON diff UI ---- */
+    wrap.appendChild(el('h2', { text: S.jd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jdD }));
+    var jdAIn = el('textarea', { class: 'dt', dir: 'ltr', rows: '5', placeholder: '{"a": 1}', 'aria-label': S.jdA });
+    var jdBIn = el('textarea', { class: 'dt', dir: 'ltr', rows: '5', placeholder: '{"a": 2}', 'aria-label': S.jdB });
+    wrap.appendChild(el('p', { class: 'muted', text: S.jdA })); wrap.appendChild(jdAIn);
+    wrap.appendChild(el('p', { class: 'muted', text: S.jdB })); wrap.appendChild(jdBIn);
+    var jdOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var jdPatchOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var jdLastPatch = '';
+    [jdAIn,jdBIn].forEach(function(input){ input.addEventListener('input', function(){jdLastPatch = ''; jdOut.textContent = ''; jdPatchOut.textContent = '';}); });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.jdGo, onclick: function () {
+        var r = jsonDiff(jdAIn.value, jdBIn.value);
+        if (!r.ok) { jdOut.classList.add('err'); jdOut.textContent = S.jdErr + r.err; jdPatchOut.textContent = ''; jdLastPatch = ''; return; }
+        jdOut.classList.remove('err');
+        if (!r.changes.length) { jdOut.textContent = S.jdSame; jdPatchOut.textContent = '[]'; jdLastPatch = '[]'; return; }
+        var lines = [S.jdSummary.replace('{n}', r.changes.length.toLocaleString(langCode)), ''];
+        r.changes.slice(0, 300).forEach(function (c) {
+          var p = c.path || '/';
+          if (c.op === 'added') lines.push('+ ' + p + ' = ' + jdShort(c.to) + '  (' + S.jdAdded + (c.toEmpty ? ' ' + S.jdNowEmpty : '') + ')');
+          else if (c.op === 'removed') lines.push('- ' + p + '  (' + S.jdRemoved + (c.fromEmpty ? ' ' + S.jdWasEmpty : '') + ')');
+          else if (c.op === 'type') lines.push('~ ' + p + ': ' + c.fromType + ' -> ' + c.toType + '  (' + S.jdType + ') ' + jdShort(c.from) + ' -> ' + jdShort(c.to));
+          else lines.push('~ ' + p + ': ' + jdShort(c.from) + ' -> ' + jdShort(c.to) + '  (' + S.jdChanged + (c.toEmpty ? ' ' + S.jdNowEmpty : c.fromEmpty ? ' ' + S.jdWasEmpty : '') + ')');
+        });
+        if (r.changes.length > 300) lines.push('... +' + (r.changes.length - 300));
+        jdOut.textContent = lines.join('\n');
+        jdLastPatch = JSON.stringify(r.patch, null, 2);
+        jdPatchOut.textContent = jdLastPatch;
+      } }),
+      el('button', { type: 'button', text: S.jdDl, onclick: function () {
+        if (!jdLastPatch) return;
+        var url = URL.createObjectURL(new Blob([jdLastPatch], { type: 'application/json-patch+json' }));
+        var a = el('a', { href: url, download: 'changes.patch.json' });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      } })
+    ]));
+    wrap.appendChild(jdOut);
+    wrap.appendChild(el('h3', { text: S.jdPatch }));
+    wrap.appendChild(jdPatchOut);
+
+    /* ---- JSON Schema validator UI ---- */
+    wrap.appendChild(el('h2', { text: S.jsv }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jsvD }));
+    var jsvSch = el('textarea', { class: 'dt', dir: 'ltr', rows: '5', placeholder: '{"type":"object","required":["id"],"properties":{"id":{"type":"integer"}}}', 'aria-label': S.jsvSchema });
+    var jsvDat = el('textarea', { class: 'dt', dir: 'ltr', rows: '5', placeholder: '{"id": 7}', 'aria-label': S.jsvData });
+    wrap.appendChild(el('p', { class: 'muted', text: S.jsvSchema })); wrap.appendChild(jsvSch);
+    wrap.appendChild(el('p', { class: 'muted', text: S.jsvData })); wrap.appendChild(jsvDat);
+    var jsvOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var jsvWorker, jsvTimer;
+    function jsvStop(){ clearTimeout(jsvTimer); if(jsvWorker) jsvWorker.terminate(); jsvWorker=null; }
+    function jsvShow(r){
+      jsvStop();
+      if (!r.ok) { jsvOut.classList.add('err'); jsvOut.textContent = S.jsvErr + r.err; return; }
+      jsvOut.classList.toggle('err', !r.valid);
+      var lines = [r.unsupported.length ? S.jsvUnsup + r.unsupported.join(', ') : r.valid ? S.jsvValid : S.jsvInvalid];
+      r.errors.forEach(function (e) { lines.push((e.path || '/') + '  ' + e.msg); });
+      if (r.moreErrors) lines.push(S.jsvMore.replace('{n}', r.moreErrors));
+      jsvOut.textContent = lines.join('\n');
+    }
+    [jsvSch,jsvDat].forEach(function(t){t.addEventListener('input',function(){jsvStop();jsvOut.textContent='';});});
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.jsvGo, onclick: function () {
+      jsvStop(); jsvOut.textContent='…';
+      try {
+        jsvWorker = new Worker('schema-worker.js');
+        jsvWorker.onmessage = function(e){jsvShow(e.data);};
+        jsvWorker.onerror = function(){jsvShow({ok:false,err:'Validator worker unavailable'});};
+        jsvTimer = setTimeout(function(){jsvShow({ok:false,err:'Validation timed out'});},2500);
+        jsvWorker.postMessage([jsvSch.value,jsvDat.value]);
+      } catch(e){jsvShow({ok:false,err:'Validator worker unavailable'});}
+    } })]));
+    wrap.appendChild(jsvOut);
+
+    /* ---- .env template comparison UI ---- */
+    wrap.appendChild(el('h2', { text: S.envx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.envxD }));
+    var envTpl = el('textarea', { class: 'dt', dir: 'ltr', rows: '5', placeholder: 'DB_HOST=\nDB_PASSWORD=', 'aria-label': S.envxTpl, spellcheck: 'false', autocomplete: 'off' });
+    var envAct = el('textarea', { class: 'dt', dir: 'ltr', rows: '5', placeholder: 'DB_HOST=localhost', 'aria-label': S.envxAct, spellcheck: 'false', autocomplete: 'off' });
+    wrap.appendChild(el('p', { class: 'muted', text: S.envxTpl })); wrap.appendChild(envTpl);
+    wrap.appendChild(el('p', { class: 'muted', text: S.envxAct })); wrap.appendChild(envAct);
+    var envOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.envxGo, onclick: function () {
+      var r = envCompare(envTpl.value, envAct.value);
+      envOut.classList.remove('err');
+      function grp(title, arr, fmt) {
+        if (!arr.length) return [];
+        var lines = ['', title + ' (' + arr.length + '):'];
+        arr.forEach(function (x) { lines.push('  ' + fmt(x)); });
+        return lines;
+      }
+      var kl = function (x) { return x.key + '  ' + S.envxLine.replace('{n}', x.line); };
+      var kd = function (k) { return k; };
+      var lines = [r.tplCount + ' / ' + r.actCount];
+      lines = lines.concat(grp(S.envxMissing, r.missing, kl), grp(S.envxExtra, r.extra, kl), grp(S.envxEmpty, r.emptyVals, kl), grp(S.envxUnchanged, r.unchanged, kl), grp(S.envxDupesT, r.tplDupes, kd), grp(S.envxDupesA, r.actDupes, kd));
+      envOut.textContent = lines.length > 1 ? lines.join('\n') : S.envxOk;
+    } })]));
+    wrap.appendChild(envOut);
+
+    /* ---- cURL to code UI ---- */
+    wrap.appendChild(el('h2', { text: S.curlx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.curlxD }));
+    var cxIn = el('textarea', { class: 'dt', dir: 'ltr', rows: '4', placeholder: "curl -X POST https://api.example.com/v1/items -H 'Content-Type: application/json' -d '{\"a\":1}'", 'aria-label': S.curlxIn, spellcheck: 'false', autocomplete: 'off' });
+    wrap.appendChild(cxIn);
+    var cxSel = el('select', { 'aria-label': 'target' }, [
+      el('option', { value: 'fetch', text: 'JavaScript fetch' }),
+      el('option', { value: 'python', text: 'Python requests' }),
+      el('option', { value: 'raw', text: 'Raw HTTP' })
+    ]);
+    var cxOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var cxInfo = el('p', { class: 'muted', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cxSel, el('button', { type: 'button', text: S.curlxGo, onclick: function () {
+      var r = curlConvert(cxIn.value, cxSel.value);
+      if (!r.ok) { cxOut.classList.add('err'); cxOut.textContent = S.curlxErr + r.err; cxInfo.textContent = ''; return; }
+      cxOut.classList.remove('err');
+      cxInfo.textContent = S.curlxParsed.replace('{m}', r.req.method).replace('{u}', r.req.url);
+      cxOut.textContent = r.out;
+    } })]));
+    wrap.appendChild(cxInfo);
+    wrap.appendChild(cxOut);
+
+    /* ---- HAR analyzer UI ---- */
+    wrap.appendChild(el('h2', { text: S.harx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.harxD }));
+    (function () {
+      var input = el('textarea', { class: 'dt', dir: 'ltr', rows: '4', placeholder: '{"log":{"entries":[...]}}', 'aria-label': S.harxIn, spellcheck: 'false', autocomplete: 'off' });
+      var file = el('input', { type: 'file', accept: '.har,.json', 'aria-label': S.harxFile });
+      var info = el('p', { role: 'status', class: 'muted' });
+      var out = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+      var result = el('div', { hidden: 'hidden' }), list = el('ol', { class: 'sr-list' });
+      var review = el('textarea', {class:'dt',dir:'ltr',rows:'5',readonly:'readonly','aria-label':S.srPreview});
+      var checked = el('input', {type:'checkbox'});
+      var har = null, keep = {}, ticket = 0;
+      function fail(m) { info.className = 'err'; info.textContent = m; }
+      function reset() { review.value = ''; checked.checked = false; dl.disabled = true; har = null; keep = {}; result.hidden = true; list.textContent = ''; out.textContent = ''; info.className = 'muted'; info.textContent = ''; }
+      input.addEventListener('input', function(){ ++ticket; file.value = ''; reset(); });
+      function run(text) {
+        reset();
+        var p = harParse(text);
+        if (!p.ok) { fail(S.harxErr + p.err); return; }
+        har = p.har;
+        var an = harAnalyze(har);
+        var lines = [S.harxSummary.replace('{n}', an.count.toLocaleString(langCode)).replace('{e}', an.errCount.toLocaleString(langCode)).replace('{t}', Math.round(an.totalMs).toLocaleString(langCode)).replace('{b}', an.totalBytes.toLocaleString(langCode)), S.harxTop, ''];
+        an.rows.slice(0, 100).forEach(function (r) {
+          var u = harHost(r.url) || '?';
+          var line = '#' + (r.i + 1) + '  ' + r.method + ' ' + r.status + '  ' + (r.ms === null ? '?' : r.ms) + 'ms  ' + u;
+          if (r.flags.length) line += '   [' + r.flags.join('; ') + ']';
+          lines.push(line);
+        });
+        if (an.rows.length > 100) lines.push('... +' + (an.rows.length - 100));
+        out.textContent = lines.join('\n');
+        var hits = harFindSensitive(har);
+        if (hits.length > 3000) { har = null; fail(S.srMany); return; }
+        info.textContent = hits.length ? S.harxSens.replace('{n}', hits.length.toLocaleString(langCode)) : S.harxNone;
+        hits.forEach(function (h) {
+          var cb = el('input', { type: 'checkbox', checked: 'checked' });
+          cb.addEventListener('change', function () { if (cb.checked) delete keep[h.path]; else keep[h.path] = 1; review.value=''; checked.checked=false; dl.disabled=true; });
+          var shown = el('pre', { dir: 'ltr' }), detail = el('details', {}, [el('summary', { text: S.srShow }), shown]);
+          detail.addEventListener('toggle', function () { shown.textContent = detail.open ? h.sample : ''; });
+          list.appendChild(el('li', {}, [el('label', {}, [cb, document.createTextNode(' ' + h.path + '  (' + h.kind + ')')]), detail]));
+        });
+        list.hidden = !hits.length;
+        result.hidden = false;
+      }
+      file.addEventListener('change', function () {
+        var f = file.files && file.files[0], current = ++ticket;
+        reset(); input.value = '';
+        if (!f) return;
+        if (f.size > 20 * 1024 * 1024) { fail(S.harxLarge); return; }
+        info.className = 'muted'; info.textContent = S.harxReading;
+        f.arrayBuffer().then(function (bytes) {
+          if (current !== ticket) return;
+          var text;
+          try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+          catch (e) { fail(S.harxReadError); return; }
+          input.value = text; run(text);
+        }, function () { if (current === ticket) fail(S.harxReadError); });
+      });
+      var dl = el('button', { type: 'button', text: S.harxDl, onclick: function () {
+        if (!har || !checked.checked || !review.value) return;
+        var url = URL.createObjectURL(new Blob([review.value], { type: 'application/json' }));
+        var a = el('a', { href: url, download: 'redacted.har' });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      } });
+      wrap.appendChild(el('div', { class: 'dtrow' }, [el('label', { class: 'muted' }, [document.createTextNode(S.harxFile + ' '), file])]));
+      wrap.appendChild(input);
+      wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.harxGo, onclick: function () { ++ticket; run(input.value); } })]));
+      wrap.appendChild(info); wrap.appendChild(out);
+      result.appendChild(el('h3', { text: S.srReview }));
+      result.appendChild(el('p', { class: 'muted', text: S.srHelp }));
+      result.appendChild(el('p', { class: 'mtbanner', text: S.harxWarning }));
+      result.appendChild(list);
+      result.appendChild(el('div', { class:'dtrow' }, [el('button', { type:'button',text:S.srPreview,onclick:function(){if(har) review.value=JSON.stringify(harRedact(har,keep),null,2); checked.checked=false; dl.disabled=true;}})]));
+      result.appendChild(review);
+      checked.addEventListener('change',function(){dl.disabled=!checked.checked || !review.value;});
+      result.appendChild(el('label', {},[checked,document.createTextNode(' '+S.harxReviewed)]));
+      result.appendChild(el('div', { class: 'dtrow' }, [dl]));
+      wrap.appendChild(result);
+    })();
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -5395,8 +6119,8 @@
       var tm = /^#tool-(\d+)$/.exec(location.hash || '');
       var m = /^#calculators(?:\/(\d+))?$/.exec(location.hash || ''), one = m && m[1] !== undefined ? +m[1] : -1;
       clxMode = m ? (one >= 0 && clxIdx.indexOf(one) >= 0 ? { kind: 'one', i: one } : { kind: 'calcs', i: -1 }) : { kind: 'all', i: -1 };
-      if (/^#chain/.test(location.hash || '')) { m = true; clxMode = { kind: 'one', i: secDivs.length - 2 }; }
-      if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: secDivs.length - 1 };
+      if (/^#chain/.test(location.hash || '')) { m = true; clxMode = { kind: 'one', i: 50 }; }
+      if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: 51 };
       var calcPage = clxMode.kind !== 'all';
       clxHead.style.display = calcPage && location.hash !== '#session-redactor' ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
       clxHead.textContent = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2').firstChild.textContent : S.clxTitle;
@@ -5425,5 +6149,5 @@
   }
 
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults };
 });

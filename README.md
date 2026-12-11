@@ -68,6 +68,11 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - OpenAPI validator: Swagger 2.0 and OpenAPI 3.0/3.1 (JSON or YAML); checks structure, path parameters, responses, duplicate operationIds, $ref links and cycles, security names; endpoint list grouped by tag
 - Connection string parser/builder: MySQL, MariaDB and PostgreSQL; reads URL, JDBC, libpq keywords and ADO.NET style; builds URL, JDBC, libpq, ADO.NET, CLI and .env forms; optional password masking
 - Folder compare: pick two folders, see different / only-in-A / only-in-B / identical files, text diff or first differing bytes (hex); File System Access picker in Chromium browsers, folder-upload fallback elsewhere; nothing leaves the device
+- Structured JSON diff: field-by-field added/removed/changed/retyped, missing vs now-empty, RFC 6902 JSON Patch export; arrays by index
+- JSON Schema validator: types, required, ranges, patterns, sizes, enum/const, allOf/anyOf/oneOf/not, local $ref; unsupported keywords are listed, not trusted
+- .env template comparison: missing/extra/empty/duplicate keys and secret-looking keys still holding the template value; values are never shown, only key names and line numbers
+- cURL to code: parses a curl command locally (never executes) into JavaScript fetch, Python requests or raw HTTP
+- HAR analyzer: per-request timing, status errors, redirects, slow responses, likely CORS problems; reviewable redaction of sensitive headers, cookies, URL parameters and bodies before export
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
