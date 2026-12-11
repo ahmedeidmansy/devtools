@@ -8274,6 +8274,7 @@
         if (q && e[1].indexOf(q) < 0) return;
         hits++;
         emoGrid.appendChild(el('button', { type: 'button', text: e[0], title: e[2], 'aria-label': e[2], style: 'font-size:1.25rem;background:none;border:none;cursor:pointer;padding:.1em', onclick: function () {
+          emoInfo.textContent = e[0] + '  ' + e[2];
           var done = function () { emoInfo.textContent = e[0] + ' ' + S.copied; };
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(e[0]).then(done, function () {});
           else { var ta = document.createElement('textarea'); ta.value = e[0]; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (x) {} document.body.removeChild(ta); }

@@ -1,4 +1,4 @@
-const CACHE = 'devtools-v48';
+const CACHE = 'devtools-v49';
 const FILES = ['./', 'index.html', 'style.css', 'devtools.js', 'boot.js', 'ai-worker.js', 'schema-worker.js', 'browser-workbench.js', 'js-sandbox-worker.mjs', 'sqlite-workbench-worker.js', 'local-projects.js', 'diagram-frame.js', 'vendor/readme/markdown-it.min.js', 'vendor/readme/highlight.min.js', 'vendor/fflate/fflate.js', 'vendor/diff3/diff3.js', 'project-recipes.js', 'git-snapshot-worker.js', 'vendor/isomorphic-git/git-read.min.js', 'vendor/bcryptjs/bcrypt.js', 'emoji-data.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('devtools-v') === 0 && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
