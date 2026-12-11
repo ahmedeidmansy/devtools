@@ -3479,6 +3479,14 @@
     { search: 'morse code encode decode translator مورس شفرة تحويل' },
     { search: 'keyboard event keycode inspector javascript keys لوحة مفاتيح أزرار فحص' },
     { search: 'color palette from image dominant colors extract ألوان صورة استخراج لوحة' },
+    { search: 'colour color shade tint scale tailwind css variables palette درجات لون تيلويند متغيرات' },
+    { search: 'cubic bezier easing animation css timing transition bounce منحنى حركة انتقال تخفيف' },
+    { search: 'ieee 754 float double precision binary mantissa exponent bits فاصلة عائمة ثنائي بت' },
+    { search: 'bitwise and or xor not shift rotate binary bits calculator عمليات ثنائية بت إزاحة' },
+    { search: 'hash identifier detect algorithm md5 sha bcrypt argon2 ntlm بصمة تعرّف خوارزمية' },
+    { search: 'ssh key fingerprint public ed25519 rsa ecdsa openssh مفتاح بصمة عام' },
+    { search: 'gzip deflate compress decompress text base64 ضغط نص فك' },
+    { search: 'svg placeholder image dummy mockup dimensions size صورة مؤقتة أبعاد نموذج' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -5828,6 +5836,238 @@
     }, { ok: true, out: '' });
   }
 
+  /* ---- Wave 6: colour shade scale, cubic-bezier easing, IEEE-754 float explorer,
+     bitwise calculator, hash identifier, SSH key fingerprint, gzip text, SVG placeholder ---- */
+
+  /* Colour shade scale: mix a base colour towards white/black, Tailwind-style 50..950 */
+  var SHADE_STOPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+  var SHADE_MIX = [[92, 'w'], [78, 'w'], [62, 'w'], [44, 'w'], [24, 'w'], [0, 'w'], [12, 'b'], [26, 'b'], [42, 'b'], [58, 'b'], [72, 'b']];
+  function mixChannel(c, t, p) { return Math.round(c + (t - c) * p / 100); }
+  function colorScale(input) {
+    var c = parseColor(input);
+    if (!c.ok) return { ok: false, err: c.err };
+    var r = parseInt(c.hex.slice(1, 3), 16), g = parseInt(c.hex.slice(3, 5), 16), b = parseInt(c.hex.slice(5, 7), 16);
+    var stops = SHADE_STOPS.map(function (n, i) {
+      var m = SHADE_MIX[i], t = m[1] === 'w' ? 255 : 0;
+      return { name: n, hex: rgbToHex(mixChannel(r, t, m[0]), mixChannel(g, t, m[0]), mixChannel(b, t, m[0])) };
+    });
+    var css = ':root {\n' + stops.map(function (s) { return '  --color-' + s.name + ': ' + s.hex + ';'; }).join('\n') + '\n}';
+    var tw = '// tailwind.config.js\ntheme: {\n  extend: {\n    colors: {\n      brand: {\n' + stops.map(function (s) { return "        '" + s.name + "': '" + s.hex + "',"; }).join('\n') + '\n      }\n    }\n  }\n}';
+    return { ok: true, stops: stops, css: css, tailwind: tw };
+  }
+
+  /* Cubic-bezier easing: evaluate and validate CSS timing functions */
+  var EASINGS = {
+    linear: [0, 0, 1, 1], ease: [0.25, 0.1, 0.25, 1], 'ease-in': [0.42, 0, 1, 1], 'ease-out': [0, 0, 0.58, 1], 'ease-in-out': [0.42, 0, 0.58, 1],
+    'ease-in-back': [0.36, 0, 0.66, -0.56], 'ease-out-back': [0.34, 1.56, 0.64, 1], snap: [0.16, 1, 0.3, 1]
+  };
+  function bezierCoord(p1, p2, t) {
+    var u = 1 - t;
+    return 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t;
+  }
+  function bezierYatX(x1, y1, x2, y2, x) {
+    var lo = 0, hi = 1, t = x, i;
+    for (i = 0; i < 40; i++) {
+      var xt = bezierCoord(x1, x2, t);
+      if (Math.abs(xt - x) < 1e-7) break;
+      if (xt < x) lo = t; else hi = t;
+      t = (lo + hi) / 2;
+    }
+    return bezierCoord(y1, y2, t);
+  }
+  function bezierCss(x1, y1, x2, y2) {
+    var v = [x1, y1, x2, y2].map(Number);
+    if (v.some(function (n) { return !isFinite(n); })) return { ok: false, err: 'four numbers required' };
+    if (v[0] < 0 || v[0] > 1 || v[2] < 0 || v[2] > 1) return { ok: false, err: 'x1 and x2 must be between 0 and 1' };
+    return { ok: true, css: 'cubic-bezier(' + v.join(', ') + ')', vals: v };
+  }
+
+  /* IEEE-754 binary floating point explorer (32- and 64-bit) */
+  function floatExplore(input, bits) {
+    bits = bits === 32 ? 32 : 64;
+    var s = String(input).trim().toLowerCase(), v;
+    if (s === '') return { ok: false, err: 'empty input' };
+    if (s === 'inf' || s === '+inf' || s === 'infinity' || s === '+infinity') v = Infinity;
+    else if (s === '-inf' || s === '-infinity') v = -Infinity;
+    else if (s === 'nan') v = NaN;
+    else {
+      v = Number(s);
+      if (Number.isNaN(v)) return { ok: false, err: 'not a valid number' };
+    }
+    var buf = new ArrayBuffer(8), dv = new DataView(buf);
+    var expW, manW;
+    if (bits === 64) { dv.setFloat64(0, v); expW = 11; manW = 52; }
+    else { dv.setFloat32(0, v); expW = 8; manW = 23; }
+    var bias = (1 << (expW - 1)) - 1;
+    var bytes = [], i;
+    for (i = 0; i < bits / 8; i++) bytes.push(dv.getUint8(i));
+    var full = 0n;
+    for (i = 0; i < bytes.length; i++) full = (full << 8n) | BigInt(bytes[i]);
+    var bitStr = '';
+    for (i = bits - 1; i >= 0; i--) bitStr += ((full >> BigInt(i)) & 1n).toString();
+    var expRaw = parseInt(bitStr.slice(1, 1 + expW), 2);
+    var manBits = bitStr.slice(1 + expW);
+    var manVal = BigInt('0b' + manBits);
+    var cls;
+    if (expRaw === (1 << expW) - 1) cls = manVal === 0n ? 'infinity' : 'nan';
+    else if (expRaw === 0) cls = manVal === 0n ? 'zero' : 'subnormal';
+    else cls = 'normal';
+    var shown = bits === 64 ? dv.getFloat64(0) : dv.getFloat32(0);
+    return { ok: true, bits: bits, hex: '0x' + bytes.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''),
+      bitString: bitStr, sign: bitStr[0] === '1' ? 1 : 0,
+      exponentRaw: expRaw, exponentUnbiased: cls === 'normal' ? expRaw - bias : (cls === 'subnormal' ? 1 - bias : null),
+      mantissa: manBits, cls: cls, value: String(shown) };
+  }
+
+  /* Bitwise integer calculator at a chosen width */
+  function bwParse(s) {
+    s = String(s).trim().toLowerCase().replace(/_/g, '');
+    if (s === '') return null;
+    var neg = false;
+    if (s[0] === '-') { neg = true; s = s.slice(1); }
+    if (!/^(0x[0-9a-f]+|0b[01]+|0o[0-7]+|[0-9]+)$/.test(s)) return null;
+    try { var v = BigInt(s); return neg ? -v : v; } catch (e) { return null; }
+  }
+  function bwGroupBits(binStr) {
+    var out = '', i;
+    for (i = 0; i < binStr.length; i++) out += (i > 0 && (binStr.length - i) % 4 === 0 ? ' ' : '') + binStr[i];
+    return out;
+  }
+  function bitwise(op, aStr, bStr, width) {
+    width = [8, 16, 32, 64].indexOf(+width) >= 0 ? +width : 32;
+    var a = bwParse(aStr);
+    if (a === null) return { ok: false, err: 'first operand is not a number (dec, 0x.., 0b.., 0o..)' };
+    var mask = (1n << BigInt(width)) - 1n;
+    a &= mask;
+    var needsB = ['and', 'or', 'xor', 'nand', 'nor', 'xnor', 'shl', 'shr', 'rol', 'ror'];
+    var b = null;
+    if (needsB.indexOf(op) >= 0) {
+      b = bwParse(bStr);
+      if (b === null) return { ok: false, err: 'second operand is not a number' };
+      b &= mask;
+    }
+    var r;
+    if (op === 'and') r = a & b;
+    else if (op === 'or') r = a | b;
+    else if (op === 'xor') r = a ^ b;
+    else if (op === 'nand') r = ~(a & b);
+    else if (op === 'nor') r = ~(a | b);
+    else if (op === 'xnor') r = ~(a ^ b);
+    else if (op === 'not') r = ~a;
+    else if (op === 'shl') r = a << (b % BigInt(width));
+    else if (op === 'shr') r = a >> (b % BigInt(width));
+    else if (op === 'rol' || op === 'ror') {
+      var k = Number(b % BigInt(width));
+      if (op === 'ror') k = (width - k) % width;
+      r = k === 0 ? a : ((a << BigInt(k)) | (a >> BigInt(width - k)));
+    } else return { ok: false, err: 'unknown op' };
+    r &= mask;
+    var hexPad = width / 4;
+    var hex = r.toString(16);
+    while (hex.length < hexPad) hex = '0' + hex;
+    return { ok: true, value: r.toString(10), hex: '0x' + hex, bin: bwGroupBits((function () { var s = r.toString(2); while (s.length < width) s = '0' + s; return s; })()) };
+  }
+
+  /* Guess which algorithm produced a hash from shape alone */
+  function identifyHash(input) {
+    var s = String(input).trim();
+    if (!s) return { ok: false, err: 'empty input' };
+    var c = [];
+    if (/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(s)) c.push('bcrypt');
+    if (/^\$argon2(i|d|id)\$/.test(s)) c.push('Argon2');
+    if (/^\$scrypt\$/.test(s) || /^\$7\$/.test(s)) c.push('scrypt');
+    if (/^\$6\$/.test(s)) c.push('SHA-512 crypt (Unix)');
+    if (/^\$5\$/.test(s)) c.push('SHA-256 crypt (Unix)');
+    if (/^\$1\$/.test(s)) c.push('MD5 crypt (Unix)');
+    if (/^\$y\$/.test(s)) c.push('yescrypt');
+    if (/^\$[PH]\$/.test(s)) c.push('phpass (WordPress/phpBB)');
+    if (/^\$pbkdf2/.test(s)) c.push('PBKDF2 (Django format)');
+    if (/^[0-9a-f]{8}$/i.test(s)) c.push('CRC-32', 'Adler-32');
+    if (/^[0-9a-f]{16}$/i.test(s)) c.push('MySQL 3.23 PASSWORD()', 'MD5 (truncated)');
+    if (/^[0-9a-f]{32}$/i.test(s)) c.push('MD5', 'MD4', 'NTLM');
+    if (/^[0-9a-f]{40}$/i.test(s)) c.push('SHA-1', 'RIPEMD-160');
+    if (/^[0-9a-f]{56}$/i.test(s)) c.push('SHA-224', 'SHA3-224');
+    if (/^[0-9a-f]{64}$/i.test(s)) c.push('SHA-256', 'SHA3-256', 'BLAKE2s');
+    if (/^[0-9a-f]{96}$/i.test(s)) c.push('SHA-384', 'SHA3-384');
+    if (/^[0-9a-f]{128}$/i.test(s)) c.push('SHA-512', 'SHA3-512', 'BLAKE2b', 'Whirlpool');
+    var looksUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+    return { ok: true, candidates: c, looksUuid: looksUuid };
+  }
+
+  /* OpenSSH public key parsing and SHA-256 fingerprint (ssh-keygen -lf style) */
+  function sshReadStr(u8, off) {
+    if (off + 4 > u8.length) return null;
+    var len = ((u8[off] << 24) | (u8[off + 1] << 16) | (u8[off + 2] << 8) | u8[off + 3]) >>> 0;
+    if (off + 4 + len > u8.length) return null;
+    return { bytes: u8.slice(off + 4, off + 4 + len), next: off + 4 + len };
+  }
+  function sshParseKey(input) {
+    var s = String(input).trim();
+    var m = s.match(/^(ssh-rsa|ssh-ed25519|ssh-dss|ecdsa-sha2-nistp(?:256|384|521))\s+([A-Za-z0-9+/=]+)\s*(.*)$/);
+    if (!m) return { ok: false, err: 'expected "type base64 [comment]" OpenSSH public key' };
+    var blob;
+    try { blob = chnB64ToBytes(m[2]); } catch (e) { return { ok: false, err: 'base64 does not decode' }; }
+    var p1 = sshReadStr(blob, 0);
+    if (!p1) return { ok: false, err: 'blob too short' };
+    var inner = new TextDecoder().decode(p1.bytes);
+    var bits = null;
+    if (inner === 'ssh-rsa') {
+      var p2 = sshReadStr(blob, p1.next);
+      var p3 = p2 && sshReadStr(blob, p2.next);
+      if (!p3) return { ok: false, err: 'truncated RSA key' };
+      var n = p3.bytes, top = 0;
+      while (top < n.length - 1 && n[top] === 0) top++;
+      bits = (n.length - top - 1) * 8 + (32 - Math.clz32(n[top]));
+    } else if (inner === 'ssh-ed25519') {
+      bits = 256;
+    } else if (inner.indexOf('ecdsa-sha2-nistp') === 0) {
+      bits = parseInt(inner.slice('ecdsa-sha2-nistp'.length), 10) || null;
+    }
+    return { ok: true, type: inner, declared: m[1], mismatch: inner !== m[1], comment: m[3] || '', bits: bits, blob: blob };
+  }
+  function sshFingerprint(blob) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    return subtle.digest('SHA-256', blob).then(function (buf) {
+      return { ok: true, fp: 'SHA256:' + chnBytesToB64(new Uint8Array(buf)).replace(/=+$/, '') };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) } });
+  }
+
+  /* gzip / gunzip text via the browser's built-in compression engine */
+  function gzipTextEncode(text) {
+    if (typeof CompressionStream === 'undefined' || typeof Response === 'undefined') return Promise.resolve({ ok: false, err: 'noapi' });
+    var raw = new TextEncoder().encode(String(text));
+    return chnStream('gzip', 'c', raw).then(function (b) {
+      return { ok: true, b64: chnBytesToB64(b), raw: b.length, utf8: raw.length };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) } });
+  }
+  function gzipTextDecode(b64) {
+    if (typeof DecompressionStream === 'undefined' || typeof Response === 'undefined') return Promise.resolve({ ok: false, err: 'noapi' });
+    var bytes;
+    try { bytes = chnB64ToBytes(b64); } catch (e) { return Promise.resolve({ ok: false, err: 'base64 does not decode' }); }
+    return chnStream('gzip', 'd', bytes).then(function (b) {
+      return { ok: true, out: new TextDecoder().decode(b) };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) } });
+  }
+
+  /* SVG placeholder image generator */
+  function svgPlaceholder(opts) {
+    opts = opts || {};
+    var w = Math.round(+opts.w), h = Math.round(+opts.h);
+    if (!isFinite(w) || !isFinite(h) || w < 1 || h < 1 || w > 10000 || h > 10000) return { ok: false, err: 'width/height must be 1-10000 px' };
+    var bg = parseColor(opts.bg || '#cccccc');
+    if (!bg.ok) return { ok: false, err: 'background: ' + bg.err };
+    var fg = parseColor(opts.fg || '#555555');
+    if (!fg.ok) return { ok: false, err: 'text colour: ' + fg.err };
+    var text = String(opts.text != null && opts.text !== '' ? opts.text : w + ' × ' + h);
+    var esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    var fs = Math.max(10, Math.round(Math.min(w, h) / 6));
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
+      '<rect width="' + w + '" height="' + h + '" fill="' + bg.hex + '"/>' +
+      '<text x="50%" y="50%" fill="' + fg.hex + '" font-family="system-ui, sans-serif" font-size="' + fs + '" text-anchor="middle" dominant-baseline="middle">' + esc + '</text></svg>';
+    return { ok: true, svg: svg, dataUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -6083,6 +6323,25 @@
       kbPh: 'focus here and press keys',
       pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
       palFile: 'Choose image', palNone: 'No visible pixels found.',
+      shd: 'Colour shade scale generator', shdD: 'Turns one colour into an 11-stop scale (50-950, like Tailwind) by mixing towards white and black. Copy the result as CSS variables or a Tailwind config snippet.',
+      shdCss: 'CSS variables', shdTw: 'Tailwind snippet',
+      cb: 'Cubic-bezier easing editor', cbD: 'Tune a CSS cubic-bezier timing function with presets and a live preview. x1 and x2 stay within 0-1; y may overshoot for bounce effects.',
+      cbPresets: 'Presets', cbPlay: 'Play preview',
+      fx: 'IEEE-754 float explorer', fxD: 'Shows how a decimal number is stored as 32- or 64-bit binary floating point: sign, exponent, mantissa, hex and the exact stored value.',
+      fx64: '64-bit (double)', fx32: '32-bit (float)', fxSign: 'sign', fxExp: 'exponent', fxMan: 'mantissa', fxVal: 'stored value', fxCls: 'class',
+      fxNormal: 'normal', fxSub: 'subnormal (denormalised)', fxZero: 'zero', fxInf: 'infinity', fxNan: 'NaN (not a number)', fxErr: 'Not a number: ',
+      bw: 'Bitwise calculator', bwD: 'AND, OR, XOR, NOT, shifts and rotates on integers at a chosen bit width. Accepts decimal, 0x.. hex, 0b.. binary and 0o.. octal.',
+      bwErr: 'Bitwise: ',
+      hsId: 'Hash identifier', hsIdD: 'Guesses which algorithm produced a hash from its length, alphabet and prefix (MD5, SHA family, bcrypt, Argon2, Unix crypt and more). A guess, not a proof: many formats share lengths.',
+      hsIdNone: 'No known hash format matches.',
+      sk: 'SSH key fingerprint', skD: 'Reads an OpenSSH public key (ssh-ed25519, ssh-rsa, ecdsa) and shows its type, comment, key size and SHA-256 fingerprint, like ssh-keygen -lf. The key never leaves your device.',
+      skErr: 'Cannot read key: ', skFp: 'Fingerprint (SHA-256)',
+      gz: 'Gzip text compressor', gzD: 'Compresses text with gzip and shows it as base64 (and back), using the compression engine built into the browser. Nothing is uploaded.',
+      gzEnc: 'Compress', gzDec: 'Decompress', gzErr: 'Gzip: ',
+      gzNoApi: 'This browser lacks the CompressionStream API (needs a recent Chrome, Edge, Firefox or Safari).',
+      ph: 'SVG placeholder image', phD: 'Generates a placeholder image as SVG markup and a data URL: pick size, colours and label. Handy for mockups without an external placeholder service.',
+      phW: 'Width (px)', phH: 'Height (px)', phBg: 'Background', phFg: 'Text colour', phTxt: 'Label (blank = w x h)',
+      phSvg: 'SVG markup', phUrl: 'Data URL', phErr: 'Placeholder: ',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -6338,6 +6597,25 @@
       kbPh: 'ركّز هنا واضغط المفاتيح',
       pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
+      shd: 'مولّد مقياس درجات اللون', shdD: 'يحوّل لونًا واحدًا إلى مقياس من 11 درجة (50-950 مثل Tailwind) بمزجه نحو الأبيض والأسود. انسخ النتيجة كمتغيّرات CSS أو مقتطف إعدادات Tailwind.',
+      shdCss: 'متغيّرات CSS', shdTw: 'مقتطف Tailwind',
+      cb: 'محرّر منحنى cubic-bezier', cbD: 'اضبط دالة التوقيت cubic-bezier في CSS مع قوالب جاهزة ومعاينة حيّة. يبقى x1 وx2 بين 0 و1، ويمكن لـ y تجاوز الحدود لتأثير الارتداد.',
+      cbPresets: 'قوالب جاهزة', cbPlay: 'شغّل المعاينة',
+      fx: 'مستكشف الفاصلة العائمة IEEE-754', fxD: 'يعرض كيف يُخزَّن العدد العشري كفاصلة عائمة ثنائية 32 أو 64 بت: الإشارة والأس والمطول والقيمة الست عشرية والقيمة المخزّنة الفعلية.',
+      fx64: '64 بت (مزدوج)', fx32: '32 بت (فردي)', fxSign: 'الإشارة', fxExp: 'الأس', fxMan: 'المطول', fxVal: 'القيمة المخزّنة', fxCls: 'الصنف',
+      fxNormal: 'طبيعي', fxSub: 'دون الطبيعي (مُزال التطبيع)', fxZero: 'صفر', fxInf: 'لانهاية', fxNan: 'NaN (ليس عددًا)', fxErr: 'ليس عددًا: ',
+      bw: 'حاسبة العمليات الثنائية', bwD: 'عمليات AND وOR وXOR وNOT والإزاحات والتدوير على الأعداد الصحيحة بعرض بتات تختاره. تقبل العشري و0x.. الست عشري و0b.. الثنائي و0o.. الثماني.',
+      bwErr: 'عمليات ثنائية: ',
+      hsId: 'مُعرِّف البصمات', hsIdD: 'يخمّن الخوارزمية التي أنتجت بصمة من طولها وأبجديتها وسابقتها (MD5 وعائلة SHA وbcrypt وArgon2 وcrypt يونكس وغيرها). تخمين لا إثبات: صيغ كثيرة تشترك في الأطوال.',
+      hsIdNone: 'لا تطابق أي صيغة بصمة معروفة.',
+      sk: 'بصمة مفتاح SSH', skD: 'يقرأ مفتاح OpenSSH عامًّا (ssh-ed25519 أو ssh-rsa أو ecdsa) ويعرض نوعه وتعليقه وحجمه وبصمته SHA-256 مثل ssh-keygen -lf. المفتاح لا يغادر جهازك.',
+      skErr: 'تعذّرت قراءة المفتاح: ', skFp: 'البصمة (SHA-256)',
+      gz: 'ضاغط نصوص gzip', gzD: 'يضغط النص بـ gzip ويعرضه كـ base64 (وبالعكس) باستخدام محرّك الضغط المدمج في المتصفّح. لا يُرفع أي شيء.',
+      gzEnc: 'اضغط', gzDec: 'فكّ الضغط', gzErr: 'gzip: ',
+      gzNoApi: 'هذا المتصفّح يفتقر إلى واجهة CompressionStream (يلزم Chrome أو Edge أو Firefox أو Safari حديث).',
+      ph: 'صورة SVG مؤقتة', phD: 'يولّد صورة مؤقتة كرمز SVG ورابط بيانات: اختر المقاس والألوان والنص. مفيد للنماذج الأوّلية دون خدمة صور خارجية.',
+      phW: 'العرض (بكسل)', phH: 'الارتفاع (بكسل)', phBg: 'الخلفية', phFg: 'لون النص', phTxt: 'النص (فارغ = العرض × الارتفاع)',
+      phSvg: 'رمز SVG', phUrl: 'رابط البيانات', phErr: 'صورة مؤقتة: ',
     }
   };
 
@@ -9177,6 +9455,209 @@
     });
     wrap.appendChild(palOut);
 
+    /* ---- Colour shade scale UI ---- */
+    wrap.appendChild(el('h2', { text: S.shd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.shdD }));
+    var shdIn = el('input', { class: 'dt', type: 'text', placeholder: '#3b82f6', 'aria-label': S.shd, dir: 'ltr', spellcheck: 'false' });
+    var shdSw = el('div', { class: 'dtrow', style: 'flex-wrap:wrap;gap:.35em' });
+    var shdOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var shdMode = 'css';
+    var shdCssB = el('button', { type: 'button', text: S.shdCss, onclick: function () { shdMode = 'css'; shdRender(); } });
+    var shdTwB = el('button', { type: 'button', text: S.shdTw, onclick: function () { shdMode = 'tw'; shdRender(); } });
+    function shdRender() {
+      var r = colorScale(shdIn.value || '#3b82f6');
+      if (!r.ok) { shdSw.textContent = ''; shdOut.classList.add('err'); shdOut.textContent = r.err; return; }
+      shdOut.classList.remove('err');
+      shdSw.textContent = '';
+      r.stops.forEach(function (st) {
+        shdSw.appendChild(el('div', { style: 'text-align:center' }, [
+          el('div', { style: 'width:3.2em;height:2em;border-radius:4px;border:1px solid #888;background:' + st.hex }),
+          el('div', { class: 'muted', style: 'font-size:.72em', text: String(st.name) })
+        ]));
+      });
+      shdOut.textContent = shdMode === 'css' ? r.css : r.tailwind;
+    }
+    shdIn.addEventListener('input', shdRender);
+    wrap.appendChild(shdIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [shdCssB, shdTwB]));
+    wrap.appendChild(shdSw);
+    wrap.appendChild(shdOut);
+    shdRender();
+
+    /* ---- Cubic-bezier easing editor UI ---- */
+    wrap.appendChild(el('h2', { text: S.cb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cbD }));
+    var cbNums = [0.25, 0.1, 0.25, 1].map(function (v) { return el('input', { class: 'dt', type: 'number', step: '0.01', value: String(v), style: 'width:6em', dir: 'ltr', 'aria-label': 'x1 y1 x2 y2' }); });
+    var cbSel = el('select', { class: 'dt', 'aria-label': S.cbPresets }, [el('option', { value: '', text: S.cbPresets })].concat(Object.keys(EASINGS).map(function (k) { return el('option', { value: k, text: k }); })));
+    var cbTrack = el('div', { style: 'position:relative;height:2.6em;border:1px solid #888;border-radius:6px;margin:.5em 0;overflow:hidden' });
+    var cbDot = el('div', { style: 'position:absolute;top:.55em;left:0;width:1.4em;height:1.4em;border-radius:50%;background:#3b82f6' });
+    cbTrack.appendChild(cbDot);
+    var cbOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function cbVals() { return cbNums.map(function (n) { return parseFloat(n.value); }); }
+    function cbShow() {
+      var r = bezierCss.apply(null, cbVals());
+      cbOut.classList.toggle('err', !r.ok);
+      cbOut.textContent = r.ok ? r.css : r.err;
+    }
+    cbNums.forEach(function (n) { n.addEventListener('input', cbShow); });
+    cbSel.addEventListener('change', function () {
+      var v = EASINGS[cbSel.value];
+      if (v) cbNums.forEach(function (n, i) { n.value = String(v[i]); });
+      cbShow();
+    });
+    var cbAnim = null;
+    function cbPlay() {
+      var r = bezierCss.apply(null, cbVals());
+      if (!r.ok) { cbShow(); return; }
+      var v = r.vals, t0 = null;
+      if (cbAnim) cancelAnimationFrame(cbAnim);
+      var step = function (ts) {
+        if (t0 === null) t0 = ts;
+        var t = Math.min(1, (ts - t0) / 1200);
+        var y = Math.max(-0.1, Math.min(1.1, bezierYatX(v[0], v[1], v[2], v[3], t)));
+        cbDot.style.left = 'calc(' + (y * 100) + '% - ' + (y * 1.4) + 'em)';
+        if (t < 1) cbAnim = requestAnimationFrame(step);
+      };
+      cbAnim = requestAnimationFrame(step);
+    }
+    wrap.appendChild(el('div', { class: 'dtrow' }, cbNums.concat([cbSel, el('button', { type: 'button', text: S.cbPlay, onclick: cbPlay })])));
+    wrap.appendChild(cbTrack);
+    wrap.appendChild(cbOut);
+    cbShow();
+
+    /* ---- IEEE-754 float explorer UI ---- */
+    wrap.appendChild(el('h2', { text: S.fx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fxD }));
+    var fxIn = el('input', { class: 'dt', type: 'text', placeholder: '0.1', 'aria-label': S.fx, dir: 'ltr', spellcheck: 'false' });
+    var fxBits = el('select', { class: 'dt' }, [el('option', { value: '64', text: S.fx64 }), el('option', { value: '32', text: S.fx32 })]);
+    var fxOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function fxShow() {
+      if (!fxIn.value.trim()) { fxOut.classList.remove('err'); fxOut.textContent = ''; return; }
+      var r = floatExplore(fxIn.value, +fxBits.value);
+      if (!r.ok) { show(fxOut, { ok: false, err: r.err }, S.fxErr); return; }
+      var clsName = { normal: S.fxNormal, subnormal: S.fxSub, zero: S.fxZero, infinity: S.fxInf, nan: S.fxNan }[r.cls];
+      var expAt = r.bits === 64 ? 12 : 9;
+      var bitsLabel = r.bitString[0] + ' ' + r.bitString.slice(1, expAt) + ' ' + bwGroupBits(r.bitString.slice(expAt));
+      fxOut.classList.remove('err');
+      fxOut.textContent = S.fxVal + ': ' + r.value + '\n' + S.fxCls + ': ' + clsName + '\n' +
+        S.fxSign + ': ' + r.sign + '    ' + S.fxExp + ': ' + r.exponentRaw + (r.exponentUnbiased !== null ? ' (' + (r.exponentUnbiased >= 0 ? '+' : '') + r.exponentUnbiased + ')' : '') + '\n' +
+        S.fxMan + ': ' + (r.mantissa.indexOf('1') >= 0 ? String(BigInt('0b' + r.mantissa)) : '0') + '\n' + r.hex + '\n' + bitsLabel;
+    }
+    fxIn.addEventListener('input', fxShow);
+    fxBits.addEventListener('change', fxShow);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [fxIn, fxBits]));
+    wrap.appendChild(fxOut);
+
+    /* ---- Bitwise calculator UI ---- */
+    wrap.appendChild(el('h2', { text: S.bw }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.bwD }));
+    var bwA = el('input', { class: 'dt', type: 'text', placeholder: '0b1010 or 0xF0 or 240', 'aria-label': 'a', dir: 'ltr', spellcheck: 'false' });
+    var bwB = el('input', { class: 'dt', type: 'text', placeholder: '0b0110 or 12', 'aria-label': 'b', dir: 'ltr', spellcheck: 'false' });
+    var bwOp = el('select', { class: 'dt' }, ['and', 'or', 'xor', 'nand', 'nor', 'xnor', 'not', 'shl', 'shr', 'rol', 'ror'].map(function (o) { return el('option', { value: o, text: o.toUpperCase() }); }));
+    var bwW = el('select', { class: 'dt' }, [8, 16, 32, 64].map(function (w) {
+      var o = el('option', { value: String(w), text: w + '-bit' });
+      if (w === 32) o.setAttribute('selected', 'selected');
+      return o;
+    }));
+    var bwOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function bwShow() {
+      var r = bitwise(bwOp.value, bwA.value, bwB.value, bwW.value);
+      if (!r.ok) { show(bwOut, { ok: false, err: r.err }, S.bwErr); return; }
+      bwOut.classList.remove('err');
+      bwOut.textContent = 'dec: ' + r.value + '\nhex: ' + r.hex + '\nbin: ' + r.bin;
+    }
+    [bwA, bwB].forEach(function (n) { n.addEventListener('input', bwShow); });
+    [bwOp, bwW].forEach(function (n) { n.addEventListener('change', bwShow); });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [bwA, bwOp, bwB, bwW]));
+    wrap.appendChild(bwOut);
+
+    /* ---- Hash identifier UI ---- */
+    wrap.appendChild(el('h2', { text: S.hsId }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.hsIdD }));
+    var hsIn = el('input', { class: 'dt', type: 'text', placeholder: '5f4dcc3b5aa765d61d8327deb882cf99', 'aria-label': S.hsId, dir: 'ltr', spellcheck: 'false' });
+    var hsOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    hsIn.addEventListener('input', function () {
+      var r = identifyHash(hsIn.value);
+      if (!r.ok) { hsOut.classList.remove('err'); hsOut.textContent = ''; return; }
+      hsOut.classList.remove('err');
+      hsOut.textContent = r.candidates.length ? r.candidates.join('\n') : (r.looksUuid ? 'UUID/GUID' : S.hsIdNone);
+    });
+    wrap.appendChild(hsIn);
+    wrap.appendChild(hsOut);
+
+    /* ---- SSH key fingerprint UI ---- */
+    wrap.appendChild(el('h2', { text: S.sk }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.skD }));
+    var skIn = el('textarea', { class: 'dt', placeholder: 'ssh-ed25519 AAAAC3... user@host', 'aria-label': S.sk, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    var skOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    skIn.addEventListener('input', function () {
+      var r = sshParseKey(skIn.value);
+      if (!skIn.value.trim()) { skOut.classList.remove('err'); skOut.textContent = ''; return; }
+      if (!r.ok) { skOut.classList.add('err'); skOut.textContent = S.skErr + r.err; return; }
+      var lines = ['type: ' + r.type + (r.mismatch ? ' (!= ' + r.declared + ')' : '')];
+      if (r.bits) lines.push('bits: ' + r.bits);
+      if (r.comment) lines.push('comment: ' + r.comment);
+      skOut.classList.remove('err');
+      skOut.textContent = lines.join('\n') + '\n' + S.skFp + ': …';
+      sshFingerprint(r.blob).then(function (f) {
+        if (!f.ok) { skOut.textContent = lines.join('\n') + '\n' + S.skErr + f.err; return; }
+        skOut.textContent = lines.join('\n') + '\n' + S.skFp + ':\n' + f.fp;
+      });
+    });
+    wrap.appendChild(skIn);
+    wrap.appendChild(skOut);
+
+    /* ---- Gzip text UI ---- */
+    wrap.appendChild(el('h2', { text: S.gz }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.gzD }));
+    var gzIn = el('textarea', { class: 'dt', placeholder: S.gz, 'aria-label': S.gz, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    var gzOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function gzHandle(p, enc) {
+      p.then(function (r) {
+        if (!r.ok) { gzOut.classList.add('err'); gzOut.textContent = r.err === 'noapi' ? S.gzNoApi : S.gzErr + r.err; return; }
+        gzOut.classList.remove('err');
+        if (enc) {
+          var pct = r.utf8 ? Math.round(r.raw / r.utf8 * 100) : 0;
+          gzOut.textContent = r.b64 + '\n\n' + r.utf8 + ' B → ' + r.raw + ' B (' + pct + '%)';
+        } else {
+          gzOut.textContent = r.out;
+        }
+      });
+    }
+    wrap.appendChild(gzIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.gzEnc, onclick: function () { gzHandle(gzipTextEncode(gzIn.value), true); } }),
+      el('button', { type: 'button', text: S.gzDec, onclick: function () { gzHandle(gzipTextDecode(gzIn.value), false); } })
+    ]));
+    wrap.appendChild(gzOut);
+
+    /* ---- SVG placeholder UI ---- */
+    wrap.appendChild(el('h2', { text: S.ph }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.phD }));
+    var phW = el('input', { class: 'dt', type: 'number', value: '640', min: '1', max: '10000', 'aria-label': S.phW, dir: 'ltr', style: 'width:6.5em' });
+    var phH = el('input', { class: 'dt', type: 'number', value: '360', min: '1', max: '10000', 'aria-label': S.phH, dir: 'ltr', style: 'width:6.5em' });
+    var phBg = el('input', { type: 'color', value: '#cccccc', 'aria-label': S.phBg });
+    var phFg = el('input', { type: 'color', value: '#555555', 'aria-label': S.phFg });
+    var phTxt = el('input', { class: 'dt', type: 'text', placeholder: S.phTxt, 'aria-label': S.phTxt, dir: 'ltr' });
+    var phImg = el('img', { alt: '', style: 'max-width:100%;border:1px solid #888;border-radius:6px;margin:.5em 0' });
+    var phOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var phMode = 'svg';
+    var phSvgB = el('button', { type: 'button', text: S.phSvg, onclick: function () { phMode = 'svg'; phShow(); } });
+    var phUrlB = el('button', { type: 'button', text: S.phUrl, onclick: function () { phMode = 'url'; phShow(); } });
+    function phShow() {
+      var r = svgPlaceholder({ w: phW.value, h: phH.value, bg: phBg.value, fg: phFg.value, text: phTxt.value });
+      if (!r.ok) { phOut.classList.add('err'); phOut.textContent = S.phErr + r.err; return; }
+      phOut.classList.remove('err');
+      phImg.src = r.dataUrl;
+      phOut.textContent = phMode === 'svg' ? r.svg : r.dataUrl;
+    }
+    [phW, phH, phBg, phFg, phTxt].forEach(function (n) { n.addEventListener('input', phShow); });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [phW, phH, phBg, phFg, phTxt]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [phSvgB, phUrlB]));
+    wrap.appendChild(phImg);
+    wrap.appendChild(phOut);
+    phShow();
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -9289,7 +9770,7 @@
            idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,
            mdTableParse: mdTableParse, mdTableToJSON: mdTableToJSON, mdTableToCSV: mdTableToCSV, jsonToMdTable: jsonToMdTable,
            emailHeadersParse: emailHeadersParse, emailHeadersAnalyze: emailHeadersAnalyze,
-           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE,
+           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder,
            passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
            iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
            ogTags: ogTags, svgOptimize: svgOptimize,

@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 102, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 110, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 102);
+assert.strictEqual(D.TOOLS_META.length, 110);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 102);
+assert.strictEqual(D.TOOLS_META.length, 110);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1579,3 +1579,104 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.morseDecode(D.morseEncode('Attack at dawn 123')).out, 'ATTACK AT DAWN 123');
   console.log('wave-5 additions ok');
 })();
+
+// ---- wave-6 additions ----
+(function () {
+  // colour shade scale
+  var sc = D.colorScale('#3b82f6');
+  assert.ok(sc.ok && sc.stops.length === 11);
+  assert.strictEqual(sc.stops[5].hex, '#3b82f6');
+  assert.strictEqual(sc.stops[0].name, 50);
+  assert.ok(parseInt(sc.stops[0].hex.slice(1, 3), 16) > 0xe0, '50 is very light');
+  assert.ok(parseInt(sc.stops[10].hex.slice(1, 3), 16) < 0x30, '950 is very dark');
+  assert.ok(/:root \{\n  --color-50: #[0-9a-f]{6};/.test(sc.css));
+  assert.ok(sc.tailwind.indexOf("'950': '#") > 0);
+  assert.strictEqual(D.colorScale('not a colour').ok, false);
+  // cubic-bezier
+  assert.strictEqual(D.bezierCss(0.25, 0.1, 0.25, 1).css, 'cubic-bezier(0.25, 0.1, 0.25, 1)');
+  assert.strictEqual(D.bezierCss(1.5, 0, 0, 1).ok, false);
+  assert.strictEqual(D.bezierCss('x', 0, 0, 1).ok, false);
+  assert.strictEqual(D.bezierYatX(0.25, 0.1, 0.25, 1, 0), 0);
+  assert.strictEqual(D.bezierYatX(0.25, 0.1, 0.25, 1, 1), 1);
+  assert.ok(Math.abs(D.bezierYatX(0, 0, 1, 1, 0.5) - 0.5) < 1e-6, 'linear');
+  var em = D.bezierYatX(0.25, 0.1, 0.25, 1, 0.5);
+  assert.ok(em > 0.7 && em < 0.9, 'ease midpoint ' + em);
+  assert.ok(D.EASINGS.ease && D.EASINGS['ease-out'].length === 4);
+  // float explorer
+  var f1 = D.floatExplore('1', 64);
+  assert.ok(f1.ok && f1.hex === '0x3ff0000000000000' && f1.cls === 'normal' && f1.exponentUnbiased === 0 && f1.sign === 0 && f1.value === '1');
+  assert.strictEqual(D.floatExplore('0.1', 32).hex, '0x3dcccccd');
+  var fn = D.floatExplore('-2.5', 64);
+  assert.ok(fn.sign === 1 && fn.value === '-2.5' && fn.hex === '0xc004000000000000');
+  assert.strictEqual(D.floatExplore('inf', 64).cls, 'infinity');
+  assert.strictEqual(D.floatExplore('nan', 64).cls, 'nan');
+  assert.strictEqual(D.floatExplore('0', 64).cls, 'zero');
+  assert.strictEqual(D.floatExplore('5e-324', 64).cls, 'subnormal');
+  assert.strictEqual(D.floatExplore('1e-40', 32).cls, 'subnormal');
+  assert.strictEqual(D.floatExplore('abc', 64).ok, false);
+  assert.strictEqual(D.floatExplore('', 64).ok, false);
+  // bitwise
+  var bw1 = D.bitwise('and', '0b1010', '0b0110', 32);
+  assert.ok(bw1.ok && bw1.value === '2' && bw1.hex === '0x00000002' && bw1.bin === '0000 0000 0000 0000 0000 0000 0000 0010');
+  assert.strictEqual(D.bitwise('not', '0', '', 8).value, '255');
+  assert.strictEqual(D.bitwise('shl', '1', '4', 8).value, '16');
+  assert.strictEqual(D.bitwise('shr', '0xF0', '4', 8).value, '15');
+  assert.strictEqual(D.bitwise('ror', '1', '1', 8).value, '128');
+  assert.strictEqual(D.bitwise('rol', '128', '1', 8).value, '1');
+  assert.strictEqual(D.bitwise('nand', '0b1111', '0b1111', 8).value, '240');
+  assert.strictEqual(D.bitwise('xnor', '0xFF', '0x0F', 8).hex, '0x0f');
+  assert.strictEqual(D.bitwise('and', 'junk', '1', 32).ok, false);
+  assert.strictEqual(D.bwParse('0xFF'), 255n);
+  assert.strictEqual(D.bwParse('-0b101'), -5n);
+  assert.strictEqual(D.bwParse('junk'), null);
+  // hash identifier
+  var h32 = D.identifyHash('5f4dcc3b5aa765d61d8327deb882cf99');
+  assert.ok(h32.candidates.indexOf('MD5') >= 0 && h32.candidates.indexOf('NTLM') >= 0);
+  var hbc = D.identifyHash('$2y$10$' + 'a'.repeat(53));
+  assert.deepStrictEqual(hbc.candidates, ['bcrypt']);
+  assert.ok(D.identifyHash('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855').candidates.indexOf('SHA-256') >= 0);
+  assert.ok(D.identifyHash('$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$abc').candidates.indexOf('Argon2') >= 0);
+  assert.strictEqual(D.identifyHash('hello world').candidates.length, 0);
+  assert.strictEqual(D.identifyHash('550e8400-e29b-41d4-a716-446655440000').looksUuid, true);
+  assert.strictEqual(D.identifyHash('  ').ok, false);
+  // SSH key parsing (blob built from wire format in the test)
+  function sshStr(s) { var b = Buffer.from(s, 'utf8'), l = Buffer.alloc(4); l.writeUInt32BE(b.length); return Buffer.concat([l, b]); }
+  var edBlob = Buffer.concat([sshStr('ssh-ed25519'), sshStr(Buffer.alloc(32))]);
+  var edKey = 'ssh-ed25519 ' + edBlob.toString('base64') + ' me@host';
+  var sk1 = D.sshParseKey(edKey);
+  assert.ok(sk1.ok && sk1.type === 'ssh-ed25519' && sk1.bits === 256 && sk1.comment === 'me@host' && !sk1.mismatch);
+  var rsaMod = Buffer.concat([Buffer.from([0x80]), Buffer.alloc(255)]);
+  var rsaBlob = Buffer.concat([sshStr('ssh-rsa'), sshStr(Buffer.from([1, 0, 1])), sshStr(rsaMod)]);
+  var sk2 = D.sshParseKey('ssh-rsa ' + rsaBlob.toString('base64'));
+  assert.ok(sk2.ok && sk2.bits === 2048);
+  assert.strictEqual(D.sshParseKey('not a key').ok, false);
+  // SVG placeholder
+  var ph1 = D.svgPlaceholder({ w: 100, h: 50, bg: '#ff0000', fg: '#000000' });
+  assert.ok(ph1.ok && ph1.svg.indexOf('width="100"') >= 0 && ph1.svg.indexOf('100 × 50') >= 0 && ph1.dataUrl.indexOf('data:image/svg+xml') === 0);
+  assert.ok(D.svgPlaceholder({ w: 10, h: 10, bg: '#fff', fg: '#000', text: '<b>' }).svg.indexOf('&lt;b&gt;') >= 0);
+  assert.strictEqual(D.svgPlaceholder({ w: 0, h: 10 }).ok, false);
+  console.log('wave-6 sync additions ok');
+})();
+
+(async function () {
+  // SSH fingerprint against Node crypto as the independent reference
+  var cryptoN = require('crypto'), zlib = require('zlib');
+  function sshStr2(b) { var l = Buffer.alloc(4); l.writeUInt32BE(b.length); return Buffer.concat([l, b]); }
+  var blob = Buffer.concat([sshStr2(Buffer.from('ssh-ed25519')), sshStr2(cryptoN.randomBytes(32))]);
+  var parsed = D.sshParseKey('ssh-ed25519 ' + blob.toString('base64'));
+  var fp = await D.sshFingerprint(parsed.blob);
+  var ref = 'SHA256:' + cryptoN.createHash('sha256').update(blob).digest('base64').replace(/=+$/, '');
+  assert.ok(fp.ok && fp.fp === ref, 'fingerprint matches node crypto');
+  // gzip round-trip + cross-check with zlib
+  var g1 = await D.gzipTextEncode('hello world, hello world, مرحبا');
+  assert.ok(g1.ok && g1.raw > 0 && g1.utf8 > 0);
+  var g2 = await D.gzipTextDecode(g1.b64);
+  assert.ok(g2.ok && g2.out === 'hello world, hello world, مرحبا');
+  var zref = zlib.gzipSync('cross check');
+  var g3 = await D.gzipTextDecode(zref.toString('base64'));
+  assert.ok(g3.ok && g3.out === 'cross check', 'decodes node zlib gzip');
+  var g4 = await D.gzipTextEncode('zlib check');
+  assert.strictEqual(zlib.gunzipSync(Buffer.from(g4.b64, 'base64')).toString(), 'zlib check');
+  assert.strictEqual((await D.gzipTextDecode('!!!not base64!!!')).ok, false);
+  console.log('wave-6 async additions ok');
+})().catch(function (e) { console.error(e); process.exit(1); });

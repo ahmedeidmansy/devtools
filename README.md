@@ -115,6 +115,14 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Morse code translator (ITU letters, digits, punctuation)
 - Keyboard event inspector (key, code, keyCode, modifiers, codepoint)
 - Colour palette from an image (dominant colours with shares, on-device canvas)
+- Colour shade scale generator (one colour to an 11-stop 50-950 scale; CSS variables or Tailwind snippet)
+- Cubic-bezier easing editor with presets and live preview
+- IEEE-754 float explorer (32/64-bit: sign, exponent, mantissa, hex, stored value)
+- Bitwise calculator (AND/OR/XOR/NOT/shifts/rotates at 8/16/32/64-bit width)
+- Hash identifier (guesses the algorithm from length, alphabet and prefix)
+- SSH key fingerprint (OpenSSH public key type, bits, comment, SHA-256 fingerprint)
+- Gzip text compressor (text to gzip base64 and back, browser compression engine)
+- SVG placeholder image generator (size, colours, label; SVG markup and data URL)
 
 - Context handoff audit: compare exact phrases from original text with any AI summary or handoff. Distinguishes full-line hits, inline mentions, missing phrases and pins with no source evidence. Includes line references and optional JSON metadata export without the text. Browser-only; cannot judge paraphrases, negation, or intent.
 
