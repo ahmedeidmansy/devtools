@@ -3667,6 +3667,11 @@
     { search: 'sparkline svg small chart ordered sequence data' },
     { search: 'relative time text Intl yesterday tomorrow ago locale' },
     { search: 'PCM uncompressed audio size sample rate bit depth channel duration' },
+    { search: 'srt caption subtitle shift offset milliseconds retime' },
+    { search: 'object-fit contain cover box center scaling pixels' },
+    { search: 'indented outline to html nested unordered list unordered menu' },
+    { search: 'http date imf-fixdate iso utc header convert string' },
+    { search: 'css supports condition browser syntax feature compatibility' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7942,6 +7947,21 @@
       w35Week: "Week",
       w35Month: "Month",
       w35Pcm: "Seconds, sample rate (Hz), bit depth, channels",
+      w36Shift: "Shift SRT cue timing",
+      w36ShiftD: "Move all plain SRT cue times forward or backward by whole milliseconds without converting format.",
+      w36Fit: "Object-fit geometry",
+      w36FitD: "Calculate scaled dimensions and centered offsets for contain or cover. Does not modify an image.",
+      w36Outline: "Indented outline to HTML list",
+      w36OutlineD: "Turn text indented by two spaces per level into a nested, escaped HTML unordered list.",
+      w36Date: "HTTP date header converter",
+      w36DateD: "Convert between ISO UTC with seconds and canonical HTTP date text, such as a Date or Last-Modified header value.",
+      w36Css: "CSS support condition",
+      w36CssD: "Test one CSS @supports condition in this browser using CSS.supports(). It does not test other browsers.",
+      w36Offset: "Signed offset in milliseconds",
+      w36Dimensions: "Source width height, box width height",
+      w36OutlineIn: "Two-space-indented outline",
+      w36Stamp: "ISO UTC or HTTP date",
+      w36Condition: "CSS support condition",
       genBtn: 'Generate',
     },
     ar: {
@@ -8625,6 +8645,21 @@
       w35Week: "أسبوع",
       w35Month: "شهر",
       w35Pcm: "الثواني، معدل العينة (Hz)، عمق البت، القنوات",
+      w36Shift: "إزاحة توقيت SRT",
+      w36ShiftD: "قدّم أو أخّر أوقات مقاطع SRT النصية بالميلي ثانية دون تغيير الصيغة.",
+      w36Fit: "أبعاد Object-fit",
+      w36FitD: "احسب الأبعاد بعد التحجيم وإزاحات التوسيط في وضع contain أو cover. لا تُعدّل الصورة.",
+      w36Outline: "مخطط بمسافات بادئة إلى قائمة HTML",
+      w36OutlineD: "حوّل نصًا بمسافتين بادئتين لكل مستوى إلى قائمة HTML غير مرتبة ومتداخلة مع تهريب المحارف.",
+      w36Date: "محوّل ترويسة تاريخ HTTP",
+      w36DateD: "حوّل بين ISO بتوقيت UTC والثواني ونص تاريخ HTTP القياسي، مثل قيمة Date أو Last-Modified.",
+      w36Css: "شرط دعم CSS",
+      w36CssD: "اختبر شرط CSS @supports في هذا المتصفح باستخدام CSS.supports(). لا يختبر متصفحات أخرى.",
+      w36Offset: "الإزاحة بالميلي ثانية مع الإشارة",
+      w36Dimensions: "عرض المصدر وارتفاعه، عرض الإطار وارتفاعه",
+      w36OutlineIn: "مخطط بمسافتين لكل مستوى",
+      w36Stamp: "تاريخ ISO UTC أو HTTP",
+      w36Condition: "شرط دعم CSS",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13751,6 +13786,12 @@
     w21Add('w35Relative', [[S.w27Locale,'en-GB'],[S.w27Values,'-2 -1 0 1 2']], [['day',S.w35Day],['hour',S.w35Hour],['week',S.w35Week],['month',S.w35Month]], function(s,m){return relativeLocaleTime(s[1],s[0],m);});
     w21Add('w35Audio', [[S.w35Pcm,'60 48000 24 2']], null, function(s){return JSON.stringify(durationAudioSize(s[0]),null,2);});
 
+    w21Add('w36Shift', [[S.w32Cues,'1\n00:00:01,000 --> 00:00:03,000\nCaption'],[S.w36Offset,'250']], null, function(s){return srtShift(s[0],s[1]);});
+    w21Add('w36Fit', [[S.w36Dimensions,'1920 1080 400 400']], [['contain','contain'],['cover','cover']], function(s,m){return JSON.stringify(calcImageFit(s[0],m),null,2);});
+    w21Add('w36Outline', [[S.w36OutlineIn,'Overview\n  Goals\n  Milestones\nReferences']], null, function(s){return indentOutline(s[0]);});
+    w21Add('w36Date', [[S.w36Stamp,'2028-02-29T12:30:00Z']], null, function(s){return httpDateHeader(s[0]);});
+    w21Add('w36Css', [[S.w36Condition,'(display: grid) and (gap: 1rem)']], null, function(s){if(s[0].length>2000||!s[0].trim())throw Error(S.w23Limit);return JSON.stringify({supported:CSS.supports(s[0].trim())},null,2);});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -16173,6 +16214,42 @@
     var bytes=BigInt(frames)*BigInt(n[2]/8)*BigInt(n[3]);return {frames:frames,bytes:String(bytes),mib:Number(bytes)/1048576};
   }
 
+  /* ---- Device preview and static artifact helpers ---- */
+  function srtShift(input, offsetText){
+    if(input.length>200000||!/^[-+]?\d{1,9}$/.test(offsetText.trim()))throw Error('Enter a signed offset in whole milliseconds');
+    var vtt=convertCaption(input,'vtt').slice(8), shift=+offsetText;
+    function shifted(stamp){
+      var x=stamp.split(/[:.]/).map(Number),ms=((x[0]*60+x[1])*60+x[2])*1000+x[3]+shift;
+      if(ms<0||ms>=36000000000)throw Error('Shift would put a cue outside 00:00:00–9999:59:59');
+      return String(Math.floor(ms/3600000)).padStart(2,'0')+':'+String(Math.floor(ms/60000)%60).padStart(2,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+','+String(ms%1000).padStart(3,'0');
+    }
+    return vtt.trimEnd().split('\n\n').map(function(cue,i){var lines=cue.split('\n'), times=lines.shift().split(' --> ');return (i+1)+'\n'+times.map(shifted).join(' --> ')+'\n'+lines.join('\n');}).join('\n\n')+'\n';
+  }
+  function calcImageFit(text,mode){
+    var a=text.trim().split(/\s+/).map(Number);
+    if(a.length!==4||!a.every(function(n){return Number.isInteger(n)&&n>0&&n<=50000;}))throw Error('Enter source width, source height, box width and box height');
+    var scale=(mode==='cover'?Math.max:Math.min)(a[2]/a[0],a[3]/a[1]),w=a[0]*scale,h=a[1]*scale;
+    return {scale:scale,scaledWidth:w,scaledHeight:h,x:(a[2]-w)/2,y:(a[3]-h)/2};
+  }
+  function indentOutline(text){
+    if(text.length>50000)throw Error('Input is too long');
+    var roots=[], stack=[roots], prev;
+    text.split(/\r?\n/).filter(function(line){return line.trim();}).forEach(function(line){
+      var p=/^( *)(\S.*)$/.exec(line);if(!p||p[1].length%2||p[1].length>24)throw Error('Indent with two spaces per level, up to 12 levels');
+      var depth=p[1].length/2;
+      if(depth>=stack.length){if(depth!==stack.length||!prev)throw Error('Skipping a level is not allowed');stack.push(prev.children);}else{stack.length=depth+1;}
+      prev={label:p[2].trim(),children:[]};stack[depth].push(prev);
+    });
+    function render(items,depth){var p='  '.repeat(depth);return p+'<ul>\n'+items.map(function(i){return p+'  <li>'+htmlEncode(i.label)+(i.children.length?'\n'+render(i.children,depth+2)+'\n'+p+'  ':'')+'</li>';}).join('\n')+'\n'+p+'</ul>';}
+    if(!roots.length)throw Error('Enter at least one outline item');return render(roots,0);
+  }
+  function httpDateHeader(text){
+    var m=/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)Z$/.exec(text.trim());
+    if(m){var d=new Date(m[1]+'Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,19)!==m[1])throw Error('Invalid ISO UTC date');return d.toUTCString();}
+    var v=new Date(text.trim());if(!Number.isFinite(v.getTime())||v.toUTCString()!==text.trim())throw Error('Enter an ISO UTC timestamp or canonical HTTP date');
+    return v.toISOString().replace('.000Z','Z');
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -16249,5 +16326,6 @@
            parsePathPair: parsePathPair, pageAnchorAudit: pageAnchorAudit, packageScriptInventory: packageScriptInventory, localePluralForms: localePluralForms, simpleHeadings: simpleHeadings,
            linearFit: linearFit, numericHistogram: numericHistogram, markdownLinks: markdownLinks, cssMediaRange: cssMediaRange,
            csvLookup: csvLookup, headingStructure: headingStructure, sparklineSvg: sparklineSvg, relativeLocaleTime: relativeLocaleTime, durationAudioSize: durationAudioSize,
+           srtShift: srtShift, calcImageFit: calcImageFit, indentOutline: indentOutline, httpDateHeader: httpDateHeader,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
