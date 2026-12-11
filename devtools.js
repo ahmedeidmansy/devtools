@@ -3631,6 +3631,9 @@
     { search: 'directory tree from paths nested text markdown folder شجرة مسارات' },
     { search: 'unicode grapheme cluster segment words sentences emoji مقاطع' },
     { search: 'openapi markdown operation response documentation no network توثيق واجهة' },
+    { search: 'json schema typescript subset optional fields types integer enum' },
+    { search: 'json patch preview apply add remove replace test pointer' },
+    { search: 'intl number format locale currency percent decimal' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7781,6 +7784,22 @@
       w26Word: "Words and separators",
       w26Sentence: "Sentences",
       w26ApiSpec: "OpenAPI JSON",
+      w27Ts: "JSON Schema to TypeScript type",
+      w27TsD: "Generate an approximate type for simple objects, arrays and primitive literals. Unsupported keywords are rejected. TypeScript types do not enforce every JSON constraint.",
+      w27Patch: "JSON Patch preview",
+      w27PatchD: "Preview add, remove, replace and test operations on a local JSON document. Move, copy and deletion of the entire document are not supported.",
+      w27Intl: "Locale number format preview",
+      w27IntlD: "See how the browser formats decimals, currency and percentages. Formatting does not convert currencies.",
+      w27Schema: "JSON Schema",
+      w27Doc: "Original JSON document",
+      w27Ops: "JSON Patch operations",
+      w27Values: "Numbers separated by spaces",
+      w27Locale: "Locale, such as en-GB",
+      w27Currency: "Currency code, such as GBP",
+      w27Decimal: "Decimal",
+      w27Money: "Currency",
+      w27Percent: "Percent",
+      w27ToToc: "Open result in Markdown contents",
       genBtn: 'Generate',
     },
     ar: {
@@ -8339,6 +8358,22 @@
       w26Word: "الكلمات والفواصل",
       w26Sentence: "الجمل",
       w26ApiSpec: "OpenAPI JSON",
+      w27Ts: "من JSON Schema إلى نوع TypeScript",
+      w27TsD: "ولّد نوعًا تقريبيًا للكائنات والمصفوفات والقيم الأولية البسيطة. تُرفض الكلمات غير المدعومة. أنواع TypeScript لا تفرض كل قيود JSON.",
+      w27Patch: "معاينة تعديلات JSON Patch",
+      w27PatchD: "عاين عمليات add وremove وreplace وtest على مستند JSON محلي. لا يدعم النقل أو النسخ أو حذف المستند كله.",
+      w27Intl: "معاينة تنسيق الأرقام حسب اللغة",
+      w27IntlD: "شاهد طريقة تنسيق المتصفح للأرقام العشرية والعملات والنسب المئوية. لا يحدث تحويل للعملات.",
+      w27Schema: "JSON Schema",
+      w27Doc: "مستند JSON الأصلي",
+      w27Ops: "عمليات JSON Patch",
+      w27Values: "أرقام تفصلها مسافات",
+      w27Locale: "رمز اللغة، مثل en-GB",
+      w27Currency: "رمز العملة، مثل GBP",
+      w27Decimal: "عشري",
+      w27Money: "عملة",
+      w27Percent: "نسبة مئوية",
+      w27ToToc: "افتح الناتج في جدول محتويات Markdown",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13177,17 +13212,20 @@
     w20Card('w20AsciiArt', 'ascii');
 
     /* ---- Developer text utility cards ---- */
+    var w21ReceiveToc;
     function w21Add(key, inputs, modes, run) {
       var out = w12out(), notes = el('p', { class: 'muted', 'aria-live': 'polite' });
       var boxes = inputs.map(function (entry) { return el('textarea', { class: 'dt', dir: 'ltr', spellcheck: 'false', 'aria-label': entry[0], placeholder: entry[0], style: 'min-height:84px' }); });
       var select = modes ? el('select', { class: 'dt', 'aria-label': S.w19Mode }, modes.map(function (entry) { return el('option', { value: entry[0], text: entry[1] }); })) : null;
-      function clear() { out.textContent = ''; out.classList.remove('err'); notes.textContent = ''; }
+      var nextButton = key==='w26Api' ? el('button',{type:'button',hidden:'',text:S.w27ToToc,onclick:function(){w21ReceiveToc(out.textContent);}}) : null;
+      function clear() { out.textContent = ''; out.classList.remove('err'); notes.textContent = ''; if(nextButton)nextButton.hidden=true; }
       function convert() {
         clear();
         try {
           var result = run(boxes.map(function (box) { return box.value; }), select ? select.value : '');
           out.textContent = typeof result === 'string' ? result : result.body;
           if (typeof result === 'object' && result.missing.length) notes.textContent = S.w21Missing + result.missing.join(', ');
+          if(nextButton)nextButton.hidden=false;
         } catch (e) { out.classList.add('err'); out.textContent = S.w19Error + e.message; }
       }
       wrap.appendChild(el('h2', { text: S[key] }));
@@ -13198,7 +13236,13 @@
       });
       if (select) select.addEventListener('change', clear);
       var button = el('button', { type: 'button', text: S.w21Run, onclick: convert });
-      wrap.appendChild(el('div', { class: 'dtrow' }, select ? [select, button] : [button]));
+      if(key==='w21Toc')w21ReceiveToc=function(text){
+        var box=boxes[0]; if(box.value.trim()&&box.value!==inputs[0][1]&&box.value!==text&&!window.confirm(S.w24Replace))return;
+        box.value=text;convert();
+        var section=box.closest('.dtsec'); if(section&&section.style.display==='none'){var search=wrap.querySelector('input[type=search]');if(search){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}}
+        box.scrollIntoView({block:'center'});box.focus({preventScroll:true});
+      };
+      wrap.appendChild(el('div', { class: 'dtrow' }, (select ? [select, button] : [button]).concat(nextButton?[nextButton]:[])));
       wrap.appendChild(notes); wrap.appendChild(out);
     }
     w21Add('w21Prompt', [[S.w21Tpl, 'Summarize {{ topic }} for {{ audience }}.'], [S.w21Vars, '{"topic":"CSS grid","audience":"new developers"}']], null, function (s) { return fillPromptTemplate(s[0], JSON.parse(s[1] || '{}')); });
@@ -13367,6 +13411,10 @@
     w21Add('w26Tree', [[S.w26Paths,'src/main.ts\nsrc/utils/format.ts\nREADME.md']], null, function(s){return pathsToTree(s[0]);});
     w21Add('w26Grapheme', [[S.w26Source,'A 👩‍💻 é']], [['grapheme',S.w26Cluster],['word',S.w26Word],['sentence',S.w26Sentence]], function(s,m){return JSON.stringify(segmentUnicode(s[0],m),null,2);});
     w21Add('w26Api', [[S.w26ApiSpec,'{"info":{"title":"Example API"},"paths":{"/items":{"get":{"summary":"List items","responses":{"200":{"description":"Success"}}}}}}']], null, function(s){if(s[0].length>350000)throw Error(S.w23Limit);return jsonApiDocs(JSON.parse(s[0]));});
+
+    w21Add('w27Ts', [[S.w27Schema,'{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"points":{"type":"integer"}}}']], null, function(s){if(s[0].length>100000)throw Error(S.w23Limit);return schemaTsSubset(JSON.parse(s[0]));});
+    w21Add('w27Patch', [[S.w27Doc,'{"tasks":["first"]}'],[S.w27Ops,'[{"op":"add","path":"/tasks/-","value":"second"}]']], null, function(s){if(s[0].length+s[1].length>150000)throw Error(S.w23Limit);return JSON.stringify(previewJsonEdits(JSON.parse(s[0]),JSON.parse(s[1])),null,2);});
+    w21Add('w27Intl', [[S.w27Values,'1234.56 0.1234'],[S.w27Locale,'en-GB'],[S.w27Currency,'GBP']], [['decimal',S.w27Decimal],['currency',S.w27Money],['percent',S.w27Percent]], function(s,mode){return intlNumberPreview(s[0],s[1],mode,s[2].trim());});
 
     var disposeScratch = wb.addScratch(wrap, el, S);
 
@@ -15410,6 +15458,71 @@
     if(!count)throw Error('No inline operations found');return out.join('\n');
   }
 
+  /* ---- Safe local transformation previews ---- */
+  function schemaTsSubset(s) {
+    var supported=['type','properties','required','items','enum','const','title','description','$schema','default','examples','additionalProperties'];
+    function simple(v){return v===null||['string','number','boolean'].indexOf(typeof v)>=0;}
+    function emit(n,d){
+      if(d>25||!n||typeof n!=='object'||Array.isArray(n))throw Error('Expected a schema object, up to 25 levels');
+      var unsupported=Object.keys(n).filter(function(k){return supported.indexOf(k)<0;}); if(unsupported.length)throw Error('Unsupported keys: '+unsupported.join(', '));
+      if('const' in n){if(!simple(n.const))throw Error('Only primitive const values are supported');return JSON.stringify(n.const);}
+      if('enum' in n){if(!Array.isArray(n.enum)||!n.enum.length||!n.enum.every(simple))throw Error('Only nonempty primitive enums are supported');return n.enum.map(function(x){return JSON.stringify(x);}).join(' | ');}
+      if(n.type==='object'){
+        if(n.additionalProperties!==undefined&&n.additionalProperties!==false)throw Error('Only false is accepted for explicit additionalProperties');
+        var p=n.properties||{},r=n.required||[];
+        if(!p||typeof p!=='object'||Array.isArray(p)||!Array.isArray(r)||!r.every(function(x){return typeof x==='string'&&Object.prototype.hasOwnProperty.call(p,x);}))throw Error('Invalid properties or required list');
+        var fields=Object.keys(p).map(function(k){return '  '.repeat(d+1)+JSON.stringify(k)+(r.includes(k)?'':'?')+': '+emit(p[k],d+1)+';';});
+        return fields.length?'{\n'+fields.join('\n')+'\n'+'  '.repeat(d)+'}':(n.additionalProperties===false?'Record<string, never>':'Record<string, unknown>');
+      }
+      if(n.type==='array'){if(!n.items)throw Error('Array items schema is required');return 'Array<'+emit(n.items,d+1)+'>';}
+      if(n.type==='integer')return 'number';
+      if(['string','number','boolean','null'].includes(n.type))return n.type;
+      throw Error('Unsupported or missing schema type');
+    }
+    return 'export type Result = '+emit(s,0)+';';
+  }
+  function previewJsonEdits(input, patches) {
+    if(!Array.isArray(patches)||patches.length>500)throw Error('Expected an array of up to 500 operations');
+    var root=JSON.parse(JSON.stringify(input));
+    function own(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
+    function set(o,k,v){Object.defineProperty(o,k,{value:v,writable:true,enumerable:true,configurable:true});}
+    function equal(a,b) {
+      if(a===b)return true;
+      if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+      var keys=Object.keys(a); return keys.length===Object.keys(b).length&&keys.every(function(k){return own(b,k)&&equal(a[k],b[k]);});
+    }
+    patches.forEach(function(p,i){
+      try {
+        if(!p||!['add','remove','replace','test'].includes(p.op)||typeof p.path!=='string'||p.path.length>2000)throw Error('Unsupported operation or path');
+        if(p.op!=='remove'&&!own(p,'value'))throw Error('Missing value');
+        var value=p.op==='remove'?null:JSON.parse(JSON.stringify(p.value));
+        if(p.op==='test'){if(!equal(jsonPointerSelect(root,p.path),value))throw Error('Test did not match');return;}
+        if(p.path===''){if(p.op==='remove')throw Error('Removing the entire document is not supported');root=value;return;}
+        if(!p.path.startsWith('/')||/~(?![01])/.test(p.path))throw Error('Invalid JSON Pointer');
+        var split=p.path.lastIndexOf('/'), o=jsonPointerSelect(root,p.path.slice(0,split)), k=p.path.slice(split+1).replace(/~1/g,'/').replace(/~0/g,'~');
+        if(!o||typeof o!=='object')throw Error('Parent is not a container');
+        if(Array.isArray(o)){
+          if(k==='-'&&p.op==='add'){o.push(value);return;}
+          if(!/^(?:0|[1-9]\d*)$/.test(k)||+k>o.length||(+k===o.length&&p.op!=='add'))throw Error('Invalid array index');
+          if(p.op==='add')o.splice(+k,0,value);else if(p.op==='remove')o.splice(+k,1);else o[+k]=value;
+        } else {
+          if(p.op!=='add'&&!own(o,k))throw Error('Key does not exist');
+          if(p.op==='remove')delete o[k];else set(o,k,value);
+        }
+      } catch(e){throw Error('Operation '+(i+1)+': '+e.message);}
+    });
+    return root;
+  }
+  function intlNumberPreview(values, locale, mode, currency) {
+    if(values.length>10000||locale.length>50)throw Error('Input is too long');
+    var tokens=values.trim().split(/[\s;]+/);
+    if(tokens.length>100||!tokens.every(tableNumber))throw Error('Enter up to 100 decimal numbers separated by whitespace');
+    var options={style:mode};
+    if(mode==='currency'){if(!/^[A-Za-z]{3}$/.test(currency))throw Error('Enter a three-letter currency code'); options.currency=currency.toUpperCase();}
+    var fmt=new Intl.NumberFormat(locale.trim()||undefined,options);
+    return tokens.map(function(t){return t+'\t'+fmt.format(Number(t));}).join('\n');
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15477,5 +15590,6 @@
            coordinateDms: coordinateDms, coordinateDecimal: coordinateDecimal, geoJsonStructure: geoJsonStructure, basicTruthTable: basicTruthTable, formatLocalXml: formatLocalXml,
            localConfig: localConfig, translationKeyDiff: translationKeyDiff,
            jsonPointerSelect: jsonPointerSelect, pathsToTree: pathsToTree, segmentUnicode: segmentUnicode, jsonApiDocs: jsonApiDocs,
+           schemaTsSubset: schemaTsSubset, previewJsonEdits: previewJsonEdits, intlNumberPreview: intlNumberPreview,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

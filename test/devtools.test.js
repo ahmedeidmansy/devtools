@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 254, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 257, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 254);
+assert.strictEqual(D.TOOLS_META.length, 257);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 254);
+assert.strictEqual(D.TOOLS_META.length, 257);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2666,4 +2666,15 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   const api=D.jsonApiDocs({info:{title:'Example <test>'},paths:{'/things':{get:{summary:'Get',responses:{200:{description:'OK'}}}}}});
   assert.strictEqual(api,'# Example \\<test\\>\n\n## GET /things\n\nGet\n- **200**: OK');
   assert.throws(()=>D.jsonApiDocs({paths:{'/things':{$ref:'https://example.org/'}}}));
+}
+
+// Local schema, patch and locale previews
+{
+  assert.strictEqual(D.schemaTsSubset({type:'object',required:['x'],properties:{x:{enum:['a','b']},v:{type:'array',items:{type:'integer'}}}}),'export type Result = {\n  "x": "a" | "b";\n  "v"?: Array<number>;\n};');
+  assert.throws(()=>D.schemaTsSubset({type:'string',pattern:'.'}),/Unsupported/);
+  const doc={items:[1,3],obj:{a:1,b:2}}, result=D.previewJsonEdits(doc,[{op:'test',path:'/obj',value:{b:2,a:1}},{op:'add',path:'/items/1',value:2},{op:'replace',path:'/items/2',value:4},{op:'remove',path:'/obj/b'},{op:'add',path:'/obj/__proto__',value:7}]);
+  assert.deepStrictEqual(result.items,[1,2,4]); assert.deepStrictEqual(doc.items,[1,3]); assert.strictEqual(result.obj.__proto__,7); assert.strictEqual(Object.getPrototypeOf(result.obj),Object.prototype);
+  assert.throws(()=>D.previewJsonEdits(doc,[{op:'test',path:'/items/0',value:9}]),/Operation 1/);
+  assert.strictEqual(D.intlNumberPreview('0.25','en-GB','percent',''),'0.25\t25%');
+  assert.strictEqual(D.intlNumberPreview('5','en-GB','currency','GBP'),'5\t£5.00');
 }
