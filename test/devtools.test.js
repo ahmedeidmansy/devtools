@@ -2069,6 +2069,10 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.uuidFormat(u, 'urn').out, 'urn:uuid:550e8400-e29b-41d4-a716-446655440000');
   assert.strictEqual(D.uuidFormat(u, 'bogus').ok, false);
   assert.strictEqual(D.uuidFormat('not-a-uuid', 'upper').ok, false);
+  // idempotent chains: formats accept their own output
+  assert.strictEqual(D.uuidFormat(D.uuidFormat(u, 'braces').out, 'urn').out, 'urn:uuid:550e8400-e29b-41d4-a716-446655440000');
+  assert.strictEqual(D.uuidFormat(D.uuidFormat(u, 'compact').out, 'braces').out, '{550E8400-E29B-41D4-A716-446655440000}');
+  assert.strictEqual(D.uuidFormat('urn:uuid:' + u, 'upper').out, u.toUpperCase());
   assert.ok(D.idInfo(D.UUID_NIL).ok && D.idInfo(D.UUID_NIL).version === '0');
   console.log('uuid formats ok');
 })();

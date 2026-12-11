@@ -4593,7 +4593,15 @@
   var UUID_MAX = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
   function uuidFormat(u, style) {
     u = String(u).trim().toLowerCase();
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(u)) return { ok: false, err: 'not a UUID' };
+    var m = u.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+    if (!m) {
+      var flat = u.replace(/[^0-9a-f]/g, '');
+      if (/^[0-9a-f]{32}$/.test(flat)) {
+        m = [flat.slice(0, 8) + '-' + flat.slice(8, 12) + '-' + flat.slice(12, 16) + '-' + flat.slice(16, 20) + '-' + flat.slice(20)];
+      }
+    }
+    if (!m) return { ok: false, err: 'not a UUID' };
+    u = m[0];
     if (style === 'upper') return { ok: true, out: u.toUpperCase() };
     if (style === 'braces') return { ok: true, out: '{' + u.toUpperCase() + '}' };
     if (style === 'compact') return { ok: true, out: u.replace(/-/g, '') };
