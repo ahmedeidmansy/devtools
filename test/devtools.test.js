@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 182, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 197, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 182);
+assert.strictEqual(D.TOOLS_META.length, 197);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 182);
+assert.strictEqual(D.TOOLS_META.length, 197);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2407,4 +2407,63 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
     assert.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
   });
   console.log('wave-15 additions ok');
+}
+
+// ---- wave-16 additions ----
+{
+  require('../vendor/diff3/diff3.js');
+  const A = assert;
+  let g = D.globTestAll('*.js\n!keep.js', 'keep.js');
+  A.ok(g.matched && !g.ignored);
+  A.ok(D.globTestAll('*.log', 'app.log').ignored);
+  A.ok(D.globMatch('*.js', 'src/a.js'));
+  A.ok(!D.globMatch('/src/*.js', 'src/deep/a.js'));
+  A.ok(D.globMatch('src/**/*.js', 'src/deep/a.js'));
+  A.ok(D.globMatch('file?.txt', 'file1.txt'));
+  A.ok(D.globMatch('logs/', 'logs/x.txt'));
+  let t = D.todoExtract('// TODO: fix this\nx=1 // FIXME later\n# HACK\nnothing');
+  A.strictEqual(t.count, 3); A.strictEqual(t.items[1].tag, 'FIXME');
+  let l = D.locCount('// c\n\nlet x=1;\n/* multi\nline */\nlet y=2; // tail', 'js');
+  A.deepStrictEqual([l.total, l.blank, l.comment, l.code], [6, 1, 3, 2]);
+  l = D.locCount('# c\n\nprint(1)', 'py'); A.deepStrictEqual([l.blank, l.comment, l.code], [1, 1, 1]);
+  let cl = D.changelogGen('a1b2c3d feat(api): add export\nf2f2f2f fix: crash on empty\nchore: bump deps\nrandom subject line', 'v2.0', '2026-12-11');
+  A.ok(cl.ok && cl.out.includes('### Features') && cl.out.includes('**api:**') && cl.out.includes('(a1b2c3d)'));
+  A.strictEqual(cl.counted, 3); A.strictEqual(cl.skipped, 1);
+  A.strictEqual(D.ccLint('feat: add export').valid, true);
+  A.ok(D.ccLint('Fix: bad.').issues.length >= 2);
+  A.strictEqual(D.ccLint('feat!: drop v1\n\nBREAKING CHANGE: v1 removed').valid, true);
+  let j = D.htmlToJsx('<div class="a" style="color: red; margin-top: 4px" tabindex="1"><br><img src="x.png" alt="y"></div>');
+  A.ok(j.out.includes('className="a"') && j.out.includes('style={{color: "red", marginTop: "4px"}}') && j.out.includes('tabIndex="1"') && j.out.includes('<br />') && j.out.includes('<img src="x.png"'));
+  j = D.htmlToJsx('<!-- note --><p>x</p>');
+  A.ok(j.out.includes('{/* note */}'));
+  const pa = D.patchApply('line1\nline2\nline3\nline4', '@@ -1,4 +1,4 @@\n line1\n-line2\n+LINE2\n line3\n line4');
+  A.ok(pa.ok && pa.out === 'line1\nLINE2\nline3\nline4');
+  A.strictEqual(D.patchApply('x\ny', '@@ -1,2 +1,2 @@\n zzz\n-y\n+Y').ok, false);
+  let m3 = D.merge3Texts('a\nb\nc', 'a\nb\nc', 'a\nB\nc');
+  A.ok(m3.ok && !m3.conflict && m3.out === 'a\nB\nc');
+  m3 = D.merge3Texts('a\nL\nc', 'a\nb\nc', 'a\nR\nc');
+  A.ok(m3.conflict && m3.out.includes('<<<<<<< LEFT'));
+  let ddl = D.jsonToDDL([{ id: 1, name: 'a', active: true, ts: '2026-12-11T10:00:00Z' }, { id: 2, name: 'b', extra: 1.5 }], 'users');
+  A.ok(ddl.ok && ddl.out.includes('CREATE TABLE users') && ddl.out.includes('id INTEGER NOT NULL') && ddl.out.includes('ts TIMESTAMP') && ddl.out.includes('extra REAL'));
+  let ins = D.rowsToInsert([{ id: 1, name: "O'Brien" }], 'users');
+  A.strictEqual(ins.out, "INSERT INTO users (id, name) VALUES (1, 'O''Brien');");
+  let fl = D.jsonFlatten({ a: { b: 1, c: [{ d: 2 }] } });
+  A.deepStrictEqual(fl, { 'a.b': 1, 'a.c[0].d': 2 });
+  A.deepStrictEqual(D.jsonUnflatten(fl), { a: { b: 1, c: [{ d: 2 }] } });
+  A.deepStrictEqual(D.jsonDeepMerge({ a: 1, n: { x: 1 } }, { n: { y: 2 }, b: 3 }), { a: 1, n: { x: 1, y: 2 }, b: 3 });
+  A.deepStrictEqual(D.jsonDeepMerge({ a: [1] }, { a: [2] }, true), { a: [1, 2] });
+  A.deepStrictEqual(D.jsonDeepMerge({ a: [1] }, { a: [2] }), { a: [2] });
+  let jp = D.jsonPaths({ a: { b: 1 }, c: ['x'] });
+  A.ok(jp.rows.some(r => r.path === 'a.b' && r.type === 'number') && jp.rows.some(r => r.path === 'c[0]'));
+  let sg = D.jsSchemaGen([{ id: 1, name: 'a' }, { id: 2 }]);
+  A.deepStrictEqual(sg.items.required, ['id']);
+  A.strictEqual(sg.items.properties.name.type, 'string');
+  let jc = D.jsoncStrip("// hi\n{a: 1, /* mid */ b: 'x',}");
+  A.ok(jc.ok && jc.value.a === 1 && jc.value.b === 'x');
+  A.strictEqual(D.jsoncStrip('{a: }').ok, false);
+  ['glb','tdx','loc','clog','ccb','h2j','pa','m3','jddl','c2s','jfl','jm','jpt','jsg','jc'].forEach(function (k) {
+    A.ok(typeof D.STR.en[k] === 'string' && D.STR.en[k].length > 3, 'en.' + k);
+    A.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
+  });
+  console.log('wave-16 additions ok');
 }

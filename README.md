@@ -156,6 +156,21 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Snowflake ID decoder (Discord and Twitter/X epochs)
 - Access log analyzer (Apache/nginx common/combined: top IPs, paths, statuses, methods)
 - JSONL / NDJSON workbench (validate with line positions, pretty-print)
+- Glob pattern tester (gitignore semantics: *, **, ?, classes, /, !negation)
+- TODO / FIXME extractor
+- Code line counter (code/comments/blank per language)
+- Changelog generator from conventional-commit git logs
+- Conventional commit builder and linter
+- HTML to JSX converter
+- Unified diff apply (patch(1)-style context matching)
+- Three-way text merge (vendored diff3, MIT)
+- JSON to SQL CREATE TABLE (type inference, NOT NULL from full coverage)
+- JSON to SQL INSERT statements (string escaping, NULL, booleans)
+- JSON flatten / unflatten (dot paths, array indices)
+- JSON deep merge (recursive; arrays replace or concatenate)
+- JSON paths lister (every path with type and preview, up to 500)
+- JSON Schema generator from a sample document (draft 2020-12)
+- JSONC / JSON5 to strict JSON (comments, single quotes, unquoted keys, trailing commas)
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

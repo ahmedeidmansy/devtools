@@ -3559,6 +3559,21 @@
     { search: 'snowflake id discord twitter decode timestamp معرف' },
     { search: 'access log analyzer apache nginx combined common ip path status سجل وصول تحليل' },
     { search: 'jsonl ndjson validate pretty lines سطور تحقق تنسيق' },
+    { search: 'glob pattern gitignore tester match negate أنماط اختبار' },
+    { search: 'todo fixme hack extractor source comments مهام ملاحظات' },
+    { search: 'code line counter loc comments blank language إحصاء أسطر شيفرة' },
+    { search: 'changelog generator conventional commits git log markdown سجل تغييرات' },
+    { search: 'conventional commit builder linter message التزام فحص' },
+    { search: 'html to jsx converter classname style تحويل' },
+    { search: 'apply unified diff patch apply تطبيق فرق باتش' },
+    { search: 'three way merge diff3 conflict markers base دمج ثلاثي تعارض' },
+    { search: 'json to sql create table ddl schema infer قاعدة بيانات جدول' },
+    { search: 'json to sql insert statements rows escape إدراج قاعدة بيانات' },
+    { search: 'json flatten unflatten dot paths nested تسطيح' },
+    { search: 'json deep merge objects recursive concat دمج عميق' },
+    { search: 'json paths lister keys types explorer مسارات مفاتيح' },
+    { search: 'json schema generator infer draft مخطط توليد' },
+    { search: 'jsonc json5 strip comments trailing commas strict تحويل جيسون' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7462,6 +7477,21 @@
       snowf: 'Snowflake ID decoder', snowfD: 'Decodes Discord and Twitter/X snowflake IDs into their UTC creation time, worker, process and increment.', snowfEpoch: 'Platform', snowfBtn: 'Decode', snowfErr: 'Not a snowflake: ', snowfCreated: 'Created (UTC):',
       alog: 'Access log analyzer', alogD: 'Paste Apache/nginx access log lines (common or combined format). Counts requests by IP, path, status and method, all on your device.', alogBtn: 'Analyze', alogTotal: '{n} requests parsed · {b} unreadable lines', alogIps: 'Top IPs', alogPaths: 'Top paths', alogStatus: 'Status codes', alogMethods: 'Methods',
       jlw: 'JSONL / NDJSON workbench', jlwD: 'One JSON value per line: validate every line with exact error positions, or pretty-print each valid line.', jlwBtn: 'Validate', jlwPretty: 'Pretty-print', jlwRes: '{v} valid lines · {e} errors', jlwLine: 'line', jlwNone: '(no valid lines)',
+      glb: 'Glob pattern tester', glbD: 'Test gitignore-style patterns against a path: * within a segment, ** across segments, ?, character classes, leading / to anchor, trailing / for directories, ! to negate. Last matching pattern wins.', glbPath: 'Path to test', glbBtn: 'Test', glbNeed: 'Enter a path to test.', glbIgnored: 'IGNORED by', glbNegated: 'RE-INCLUDED by', glbNoMatch: 'No pattern matches.',
+      tdx: 'TODO / FIXME extractor', tdxD: 'Finds TODO, FIXME, HACK, XXX and BUG markers in source text, with line numbers.', tdxBtn: 'Extract', tdxFound: '{n} markers found', tdxNone: 'No markers found.',
+      loc: 'Code line counter', locD: 'Counts total, blank, comment and code lines. Line and block comments per language: JS/TS/Go/Rust/Java/C-family, Python/Ruby/shell/YAML, SQL/Lua, HTML/XML.', locLang: 'Language', locBtn: 'Count', locRes: '{t} lines · {c} code · {m} comments · {b} blank',
+      clog: 'Changelog generator', clogD: 'Paste git log lines of conventional commits (hash optional: "a1b2c3d feat(api): add export"). Groups them under Features, Bug fixes and the rest, as Markdown.', clogVer: 'Version label', clogBtn: 'Generate', clogSkip: '({n} non-conventional lines skipped)', clogErr: 'Could not generate: ',
+      ccb: 'Conventional commit builder and linter', ccbD: 'Build a conventional-commit header, or check one: known type, lowercase, length, blank second line, and a BREAKING CHANGE footer when marked breaking.', ccbScope: 'Scope (optional)', ccbBrk: 'Breaking change', ccbDescPh: 'Description', ccbBuild: 'Build header', ccbLint: 'Message to check', ccbLintBtn: 'Lint', ccbValid: 'Valid conventional commit.', ccbNeed: 'Enter a description.',
+      h2j: 'HTML to JSX converter', h2jD: 'class to className, for to htmlFor, camelCased attributes and style objects, self-closed void tags, comments as JS comments. Regex-based, so check the output for unusual markup.', h2jBtn: 'Convert', h2jErr: 'Could not convert: ',
+      pa: 'Apply a unified diff', paD: 'Apply a unified diff (the @@ -a,b +c,d @@ format produced by diff or git diff) to the original text. Context lines must match, like patch(1).', paOrig: 'Original text', paDiff: 'Unified diff', paBtn: 'Apply', paErr: 'Patch failed: ',
+      m3: 'Three-way text merge', m3D: 'Merge two versions against their common base, like git merge-file. Changes one side made alone are kept; conflicting edits get conflict markers. Uses the vendored diff3 library (MIT).', m3Left: 'Left version', m3Base: 'Common base', m3Right: 'Right version', m3Btn: 'Merge', m3Conflict: 'CONFLICTS found, marked in the result:', m3Err: 'Merge failed: ',
+      jddl: 'JSON to SQL CREATE TABLE', jddlD: 'Infer a CREATE TABLE from a JSON object or an array of objects: column types from the values (INTEGER, REAL, BOOLEAN, TEXT, DATE, TIMESTAMP, JSON), NOT NULL when a key is present and non-null in every row.', jddlTable: 'Table name', jddlBtn: 'Generate DDL', jddlErr: 'Could not generate: ',
+      c2s: 'JSON to SQL INSERT statements', c2sD: "Turn a JSON array of objects into INSERT statements with proper string escaping (O'Brien -> O''Brien), NULL for null, TRUE/FALSE for booleans.", c2sTable: 'Table name', c2sBtn: 'Generate INSERTs', c2sErr: 'Could not generate: ',
+      jfl: 'JSON flatten and unflatten', jflD: 'Flatten nested JSON into dot-path keys (arrays as [0]), or expand a flat object back into nested JSON.', jflFlat: 'Flatten', jflUnflat: 'Unflatten', jflErr: 'Failed: ',
+      jm: 'JSON deep merge', jmD: 'Merge two JSON documents recursively: matching objects merge key by key, everything else is replaced by the second document. Arrays replace by default or concatenate if ticked.', jmA: 'First JSON (base)', jmB: 'Second JSON (wins conflicts)', jmArr: 'Concatenate arrays instead of replacing', jmBtn: 'Merge', jmErr: 'Failed: ',
+      jpt: 'JSON paths lister', jptD: 'Lists every path in a JSON document with its type and a short preview. Up to 500 paths.', jptBtn: 'List paths', jptTrunc: '... truncated at 500 paths',
+      jsg: 'JSON Schema generator', jsgD: 'Infer a JSON Schema (draft 2020-12) from a sample document. Arrays of objects are merged: a key is required only when every item has it. Review the result; inference from samples is a starting point.', jsgBtn: 'Generate schema', jsgErr: 'Failed: ',
+      jc: 'JSONC / JSON5 to strict JSON', jcD: 'Turns loose JSONC or JSON5 into valid strict JSON: strips line and block comments, converts single-quoted strings, quotes unquoted identifier keys, drops trailing commas.', jcBtn: 'Convert', jcErr: 'Could not convert: ',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -7772,6 +7802,21 @@
       snowf: 'مفكّك معرّفات Snowflake', snowfD: 'يفكك معرّفات snowflake من Discord وTwitter/X إلى وقت الإنشاء UTC والعامل والعملية والترقيم.', snowfEpoch: 'المنصة', snowfBtn: 'فكّك', snowfErr: 'ليس snowflake: ', snowfCreated: 'أُنشئ (UTC):',
       alog: 'محلّل سجلات الوصول', alogD: 'الصق أسطر سجل وصول Apache/nginx (بالصيغة العادية أو المدمجة). يعدّ الطلبات حسب IP والمسار والحالة والأسلوب، كل ذلك على جهازك.', alogBtn: 'حلّل', alogTotal: '{n} طلبًا مفككًا · {b} أسطر غير مقروءة', alogIps: 'أكثر عناوين IP', alogPaths: 'أكثر المسارات', alogStatus: 'رموز الحالة', alogMethods: 'الأساليب',
       jlw: 'ورشة JSONL / NDJSON', jlwD: 'قيمة JSON واحدة في كل سطر: تحقق من كل سطر بمواضع الأخطاء الدقيقة، أو نسّق كل سطر صالح.', jlwBtn: 'تحقق', jlwPretty: 'نسّق', jlwRes: '{v} أسطر صالحة · {e} أخطاء', jlwLine: 'سطر', jlwNone: '(لا أسطر صالحة)',
+      glb: 'مختبر أنماط Glob', glbD: 'اختبر أنماطًا بأسلوب gitignore على مسار: * داخل مقطع، و** عبر المقاطع، و? وصفوف الأحرف، و/ في البداية للتثبيت، و/ في النهاية للمجلدات، و! للنفي. آخر نمط مطابق يفوز.', glbPath: 'المسار المختبَر', glbBtn: 'اختبر', glbNeed: 'أدخل مسارًا للاختبار.', glbIgnored: 'مُتجاهَل بسبب', glbNegated: 'أُعيد تضمينه بسبب', glbNoMatch: 'لا نمط مطابق.',
+      tdx: 'مستخرج TODO / FIXME', tdxD: 'يجد علامات TODO وFIXME وHACK وXXX وBUG في نص الشيفرة مع أرقام الأسطر.', tdxBtn: 'استخرج', tdxFound: 'وُجدت {n} علامات', tdxNone: 'لا علامات.',
+      loc: 'عداد أسطر الشيفرة', locD: 'يعدّ الأسطر الكلية والفارغة والتعليقات والشيفرة. تعليقات الأسطر والكتل حسب اللغة: JS/TS/Go/Rust/Java/عائلة C، وPython/Ruby/شل/YAML، وSQL/Lua، وHTML/XML.', locLang: 'اللغة', locBtn: 'اعدّ', locRes: '{t} أسطر · {c} شيفرة · {m} تعليقات · {b} فارغة',
+      clog: 'مولّد سجل التغييرات', clogD: 'الصق أسطر git log لالتزامات conventional (الهاش اختياري: "a1b2c3d feat(api): add export"). يجمّعها تحت الميزات وإصلاحات الأخطاء وغيرها، بصيغة Markdown.', clogVer: 'اسم الإصدار', clogBtn: 'ولّد', clogSkip: '(تخطّى {n} أسطر غير مطابقة)', clogErr: 'تعذّر التوليد: ',
+      ccb: 'منشئ ومدقّق Conventional Commits', ccbD: 'ابنِ ترويسة التزام conventional، أو افحص واحدة: نوع معروف، أحرف صغيرة، طول، سطر ثانٍ فارغ، وتذييل BREAKING CHANGE عند التغيير الجذري.', ccbScope: 'النطاق (اختياري)', ccbBrk: 'تغيير جذري', ccbDescPh: 'الوصف', ccbBuild: 'ابنِ الترويسة', ccbLint: 'الرسالة المفحوصة', ccbLintBtn: 'افحص', ccbValid: 'التزام conventional صالح.', ccbNeed: 'أدخل وصفًا.',
+      h2j: 'محوّل HTML إلى JSX', h2jD: 'class إلى className وfor إلى htmlFor وسمات camelCased وكائنات style، ووسوم فارغة ذاتية الإغلاق، وتعليقات كتعليقات JS. مبني على regex، فراجِع الناتج مع الترميز غير المعتاد.', h2jBtn: 'حوّل', h2jErr: 'تعذّر التحويل: ',
+      pa: 'تطبيق فرق موحّد', paD: 'طبّق فرقًا موحّدًا (بصيغة @@ -a,b +c,d @@ التي ينتجها diff أو git diff) على النص الأصلي. أسطر السياق يجب أن تطابق، مثل أمر patch.', paOrig: 'النص الأصلي', paDiff: 'الفرق الموحّد', paBtn: 'طبّق', paErr: 'فشل التطبيق: ',
+      m3: 'دمج نصوص ثلاثي', m3D: 'ادمج نسختين مقابل أصلهما المشترك، مثل git merge-file. التغييرات التي فعلها طرف واحد تُحفظ؛ والتعديلات المتعارضة تحصل على علامات تعارض. يستخدم مكتبة diff3 المضمّنة (MIT).', m3Left: 'النسخة اليسرى', m3Base: 'الأصل المشترك', m3Right: 'النسخة اليمنى', m3Btn: 'ادمج', m3Conflict: 'تعارضات موجودة، موسومة في النتيجة:', m3Err: 'فشل الدمج: ',
+      jddl: 'JSON إلى CREATE TABLE', jddlD: 'استنتج جملة CREATE TABLE من كائن JSON أو مصفوفة كائنات: أنواع الأعمدة من القيم (INTEGER وREAL وBOOLEAN وTEXT وDATE وTIMESTAMP وJSON)، وNOT NULL عندما يكون المفتاح موجودًا غير فارغ في كل صف.', jddlTable: 'اسم الجدول', jddlBtn: 'ولّد DDL', jddlErr: 'تعذّر التوليد: ',
+      c2s: 'JSON إلى جمل SQL INSERT', c2sD: "حوّل مصفوفة كائنات JSON إلى جمل INSERT بتهريب سليم للسلاسل (O'Brien تصبح O''Brien)، وNULL للفارغ، وTRUE/FALSE للقيم المنطقية.", c2sTable: 'اسم الجدول', c2sBtn: 'ولّد جمل INSERT', c2sErr: 'تعذّر التوليد: ',
+      jfl: 'تسطيح JSON وعكسه', jflD: 'سطّح JSON متداخلًا إلى مفاتيح بمسارات نقطية (المصفوفات كـ [0])، أو وسّع كائنًا مسطحًا إلى JSON متداخل.', jflFlat: 'سطّح', jflUnflat: 'اعكس', jflErr: 'فشل: ',
+      jm: 'دمج JSON عميق', jmD: 'ادمج وثيقتي JSON تدريجيًا: الكائنات المتطابقة تندمج مفتاحًا مفتاحًا، وغيرها تُستبدل بالوثيقة الثانية. المصفوفات تُستبدل افتراضيًا أو تُدمج بالإلحاق عند تفعيل الخيار.', jmA: 'JSON الأول (الأساس)', jmB: 'JSON الثاني (يفوز بالتعارضات)', jmArr: 'ألحق المصفوفات بدل الاستبدال', jmBtn: 'ادمج', jmErr: 'فشل: ',
+      jpt: 'مستعرض مسارات JSON', jptD: 'يعرض كل مسار في وثيقة JSON مع نوعه ومعاينة قصيرة. حتى ٥٠٠ مسار.', jptBtn: 'اعرض المسارات', jptTrunc: '... قُصّ عند ٥٠٠ مسار',
+      jsg: 'مولّد JSON Schema', jsgD: 'استنتج مخطط JSON (draft 2020-12) من مستند نموذجي. مصفوفات الكائنات تُدمج: المفتاح مطلوب فقط إن وُجد في كل عنصر. راجِع الناتج؛ الاستنتاج من العينات نقطة بداية.', jsgBtn: 'ولّد المخطط', jsgErr: 'فشل: ',
+      jc: 'JSONC / JSON5 إلى JSON صارم', jcD: 'يحوّل JSONC أو JSON5 المرن إلى JSON صارم صالح: يزيل تعليقات الأسطر والكتل، ويحوّل السلاسل أحادية الاقتباس، ويقتبس المفاتيح غير المقتبسة، ويزيل الفواصل الزائدة.', jcBtn: 'حوّل', jcErr: 'تعذّر التحويل: ',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
@@ -11890,6 +11935,131 @@
     ]));
     wrap.appendChild(jlwOut);
 
+    /* ---- wave-16 cards ---- */
+    var glbPat = w12ta(S.glb), glbPath = el('input', { class: 'dt', type: 'text', placeholder: 'src/app/file.js', 'aria-label': S.glbPath, dir: 'ltr' });
+    var glbOut = w12out();
+    glbPat.placeholder = '*.log\nnode_modules/\n!keep.log';
+    wrap.appendChild(el('h2', { text: S.glb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.glbD }));
+    wrap.appendChild(glbPat);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [glbPath, el('button', { onclick: function () { var r = globTestAll(glbPat.value, glbPath.value.trim()); glbOut.classList.remove('err'); glbOut.textContent = !glbPath.value.trim() ? S.glbNeed : (r.matched ? (r.ignored ? S.glbIgnored : S.glbNegated) + ' ' + r.matched.pattern : S.glbNoMatch); }, text: S.glbBtn })]));
+    wrap.appendChild(glbOut);
+
+    var tdIn = w12ta(S.tdx), tdOut = w12out();
+    wrap.appendChild(el('h2', { text: S.tdx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.tdxD }));
+    wrap.appendChild(tdIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = todoExtract(tdIn.value); tdOut.classList.remove('err'); tdOut.textContent = r.count ? S.tdxFound.replace('{n}', r.count) + '\n' + r.items.map(function (x) { return x.line + '  ' + x.tag + '  ' + x.text; }).join('\n') : S.tdxNone; }, text: S.tdxBtn })]));
+    wrap.appendChild(tdOut);
+
+    var locIn = w12ta(S.loc), locOut = w12out();
+    var locLang = el('select', { class: 'dt', 'aria-label': S.locLang }, Object.keys(LOC_LANGS).map(function (k) { return el('option', { value: k, text: k }); }));
+    wrap.appendChild(el('h2', { text: S.loc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.locD }));
+    wrap.appendChild(locIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [locLang, el('button', { onclick: function () { var r = locCount(locIn.value, locLang.value); locOut.classList.remove('err'); locOut.textContent = S.locRes.replace('{t}', r.total).replace('{c}', r.code).replace('{m}', r.comment).replace('{b}', r.blank); }, text: S.locBtn })]));
+    wrap.appendChild(locOut);
+
+    var clogIn = w12ta(S.clog), clogOut = w12out();
+    var clogVer = el('input', { class: 'dt', type: 'text', placeholder: 'v2.1.0', 'aria-label': S.clogVer, dir: 'ltr', style: 'max-width:8em' });
+    clogIn.placeholder = 'a1b2c3d feat(api): add export\nf4e5f6a fix: crash on empty input';
+    wrap.appendChild(el('h2', { text: S.clog }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.clogD }));
+    wrap.appendChild(clogIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [clogVer, el('button', { onclick: function () { var r = changelogGen(clogIn.value, clogVer.value.trim(), new Date().toISOString().slice(0, 10)); clogOut.classList.toggle('err', !r.ok); clogOut.textContent = r.ok ? r.out + '\n' + S.clogSkip.replace('{n}', r.skipped) : S.clogErr + r.err; }, text: S.clogBtn })]));
+    wrap.appendChild(clogOut);
+
+    var ccbT = el('select', { class: 'dt', 'aria-label': S.ccb }, CC_TYPES.map(function (t2) { return el('option', { value: t2, text: t2 }); }));
+    var ccbSc = el('input', { class: 'dt', type: 'text', placeholder: S.ccbScope, 'aria-label': S.ccbScope, dir: 'ltr', style: 'max-width:9em' });
+    var ccbBrk = w12chk(S.ccbBrk, false);
+    var ccbDesc = el('input', { class: 'dt', type: 'text', placeholder: S.ccbDescPh, 'aria-label': S.ccbDescPh });
+    var ccbLint = el('input', { class: 'dt', type: 'text', placeholder: 'feat(api): add export', 'aria-label': S.ccbLint, dir: 'ltr' });
+    var ccbOut = w12out();
+    wrap.appendChild(el('h2', { text: S.ccb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ccbD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ccbT, ccbSc, ccbBrk.node]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ccbDesc, el('button', { onclick: function () { var t3 = ccbT.value, sc = ccbSc.value.trim(), d = ccbDesc.value.trim(); if (!d) { ccbOut.classList.add('err'); ccbOut.textContent = S.ccbNeed; return; } ccbOut.classList.remove('err'); ccbOut.textContent = t3 + (sc ? '(' + sc + ')' : '') + (ccbBrk.cb.checked ? '!' : '') + ': ' + d + (ccbBrk.cb.checked ? '\n\nBREAKING CHANGE: ' : ''); }, text: S.ccbBuild })]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ccbLint, el('button', { onclick: function () { var r = ccLint(ccbLint.value); ccbOut.classList.remove('err'); ccbOut.textContent = r.valid ? S.ccbValid : r.issues.join('\n'); }, text: S.ccbLintBtn })]));
+    wrap.appendChild(ccbOut);
+
+    var h2jIn = w12ta(S.h2j), h2jOut = w12out();
+    wrap.appendChild(el('h2', { text: S.h2j }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.h2jD }));
+    wrap.appendChild(h2jIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { show(h2jOut, htmlToJsx(h2jIn.value), S.h2jErr); }, text: S.h2jBtn })]));
+    wrap.appendChild(h2jOut);
+
+    var paOrig = w12ta(S.paOrig), paDiff = w12ta(S.paDiff), paOut = w12out();
+    paDiff.placeholder = '@@ -1,3 +1,3 @@\n line1\n-line2\n+LINE2\n line3';
+    wrap.appendChild(el('h2', { text: S.pa }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.paD }));
+    wrap.appendChild(paOrig); wrap.appendChild(paDiff);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = patchApply(paOrig.value, paDiff.value); show(paOut, r, S.paErr); }, text: S.paBtn })]));
+    wrap.appendChild(paOut);
+
+    var m3L = w12ta(S.m3Left), m3B = w12ta(S.m3Base), m3R = w12ta(S.m3Right), m3Out = w12out();
+    wrap.appendChild(el('h2', { text: S.m3 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.m3D }));
+    wrap.appendChild(m3L); wrap.appendChild(m3B); wrap.appendChild(m3R);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = merge3Texts(m3L.value, m3B.value, m3R.value, { a: 'LEFT', o: 'BASE', b: 'RIGHT' }); if (!r.ok) { show(m3Out, r, S.m3Err); return; } m3Out.classList.remove('err'); m3Out.textContent = (r.conflict ? S.m3Conflict + '\n\n' : '') + r.out; }, text: S.m3Btn })]));
+    wrap.appendChild(m3Out);
+
+    var jddlIn = w12ta(S.jddl), jddlOut = w12out();
+    var jddlT = el('input', { class: 'dt', type: 'text', value: 'my_table', 'aria-label': S.jddlTable, dir: 'ltr', style: 'max-width:11em' });
+    wrap.appendChild(el('h2', { text: S.jddl }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jddlD }));
+    wrap.appendChild(jddlIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [jddlT, el('button', { onclick: function () { var p; try { p = JSON.parse(jddlIn.value); } catch (e) { jddlOut.classList.add('err'); jddlOut.textContent = S.errJSON + e.message; return; } show(jddlOut, jsonToDDL(p, jddlT.value.trim() || 'my_table'), S.jddlErr); }, text: S.jddlBtn })]));
+    wrap.appendChild(jddlOut);
+
+    var c2sIn = w12ta(S.c2s), c2sOut = w12out();
+    var c2sT = el('input', { class: 'dt', type: 'text', value: 'my_table', 'aria-label': S.c2sTable, dir: 'ltr', style: 'max-width:11em' });
+    wrap.appendChild(el('h2', { text: S.c2s }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.c2sD }));
+    wrap.appendChild(c2sIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [c2sT, el('button', { onclick: function () { var p; try { p = JSON.parse(c2sIn.value); } catch (e) { c2sOut.classList.add('err'); c2sOut.textContent = S.c2sErr + S.errJSON + e.message; return; } if (!Array.isArray(p)) { c2sOut.classList.add('err'); c2sOut.textContent = S.c2sErr + 'expected a JSON array'; return; } show(c2sOut, rowsToInsert(p, c2sT.value.trim() || 'my_table'), S.c2sErr); }, text: S.c2sBtn })]));
+    wrap.appendChild(c2sOut);
+
+    var jflIn = w12ta(S.jfl), jflOut = w12out();
+    wrap.appendChild(el('h2', { text: S.jfl }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jflD }));
+    wrap.appendChild(jflIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { try { var v = JSON.parse(jflIn.value); show(jflOut, { ok: true, out: JSON.stringify(jsonFlatten(v), null, 2) }, S.jflErr); } catch (e) { jflOut.classList.add('err'); jflOut.textContent = S.jflErr + e.message; } }, text: S.jflFlat }),
+      el('button', { onclick: function () { try { var v = JSON.parse(jflIn.value); show(jflOut, { ok: true, out: JSON.stringify(jsonUnflatten(v), null, 2) }, S.jflErr); } catch (e) { jflOut.classList.add('err'); jflOut.textContent = S.jflErr + e.message; } }, text: S.jflUnflat })
+    ]));
+    wrap.appendChild(jflOut);
+
+    var jmA = w12ta(S.jmA), jmB = w12ta(S.jmB), jmOut = w12out();
+    var jmArr = w12chk(S.jmArr, false);
+    wrap.appendChild(el('h2', { text: S.jm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jmD }));
+    wrap.appendChild(jmA); wrap.appendChild(jmB);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [jmArr.node, el('button', { onclick: function () { try { var a = JSON.parse(jmA.value), b = JSON.parse(jmB.value); show(jmOut, { ok: true, out: JSON.stringify(jsonDeepMerge(a, b, jmArr.cb.checked), null, 2) }, S.jmErr); } catch (e) { jmOut.classList.add('err'); jmOut.textContent = S.jmErr + e.message; } }, text: S.jmBtn })]));
+    wrap.appendChild(jmOut);
+
+    var jptIn = w12ta(S.jpt), jptOut = w12out();
+    wrap.appendChild(el('h2', { text: S.jpt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jptD }));
+    wrap.appendChild(jptIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { try { var v = JSON.parse(jptIn.value); var r = jsonPaths(v, 500); jptOut.classList.remove('err'); jptOut.textContent = r.rows.map(function (x) { return x.path + '  :  ' + x.type + '  ' + x.preview; }).join('\n') + (r.truncated ? '\n' + S.jptTrunc : ''); } catch (e) { jptOut.classList.add('err'); jptOut.textContent = S.errJSON + e.message; } }, text: S.jptBtn })]));
+    wrap.appendChild(jptOut);
+
+    var jsgIn = w12ta(S.jsg), jsgOut = w12out();
+    wrap.appendChild(el('h2', { text: S.jsg }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jsgD }));
+    wrap.appendChild(jsgIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { try { var v = JSON.parse(jsgIn.value); var sch = jsSchemaGen(v); sch['$schema'] = 'https://json-schema.org/draft/2020-12/schema'; show(jsgOut, { ok: true, out: JSON.stringify(sch, null, 2) }, S.jsgErr); } catch (e) { jsgOut.classList.add('err'); jsgOut.textContent = S.errJSON + e.message; } }, text: S.jsgBtn })]));
+    wrap.appendChild(jsgOut);
+
+    var jcIn = w12ta(S.jc), jcOut = w12out();
+    jcIn.placeholder = "// comment\n{ unquoted: 'single', trailing: 1, }";
+    wrap.appendChild(el('h2', { text: S.jc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jcD }));
+    wrap.appendChild(jcIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { show(jcOut, jsoncStrip(jcIn.value), S.jcErr); }, text: S.jcBtn })]));
+    wrap.appendChild(jcOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -12871,6 +13041,374 @@
     return { ok: true, valid: ok, errors: errs, pretty: pretty.join('\n\n') };
   }
 
+  /* ---- wave-16: glob tester (gitignore-style) ---- */
+  function globToRegExp(pat) {
+    var anchored = pat.indexOf('/') >= 0 && pat.indexOf('/') < pat.length - 1 && pat[0] === '/';
+    var p = pat, i = 0, re = '';
+    if (p[0] === '/') p = p.slice(1);
+    while (i < p.length) {
+      var c = p[i];
+      if (c === '*') {
+        if (p[i + 1] === '*') { re += '.*'; i += 2; if (p[i] === '/') i++; continue; }
+        re += '[^/]*'; i++; continue;
+      }
+      if (c === '?') { re += '[^/]'; i++; continue; }
+      if (c === '[') { var j = p.indexOf(']', i); if (j > i) { var cls = p.slice(i, j + 1); re += cls.replace(/^\[!/, '[^'); i = j + 1; continue; } re += '\\['; i++; continue; }
+      re += c.replace(/[.+^${}()|\\]/g, '\\$&'); i++;
+    }
+    var dirOnly = pat[pat.length - 1] === '/';
+    if (dirOnly) re = re.slice(0, -1) + '(/|$)';
+    var prefix = (!anchored && pat.indexOf('/') < 0) ? '(^|/)' : '^';
+    return new RegExp(prefix + re + (dirOnly ? '' : '$'));
+  }
+  function globMatch(pat, path) { try { return globToRegExp(pat).test(path); } catch (e) { return false; } }
+  function globTestAll(patternsText, path) {
+    var lines = patternsText.split(/\r?\n/), matched = null;
+    lines.forEach(function (raw) {
+      var l = raw.trim();
+      if (!l || l[0] === '#') return;
+      var neg = l[0] === '!'; if (neg) l = l.slice(1);
+      if (globMatch(l, path)) matched = { pattern: raw.trim(), ignored: !neg };
+    });
+    return { ok: true, matched: matched, ignored: matched ? matched.ignored : false };
+  }
+  /* ---- wave-16: TODO extractor ---- */
+  function todoExtract(text, tags) {
+    var tagRe = new RegExp('\\b(' + (tags || ['TODO', 'FIXME', 'HACK', 'XXX', 'BUG']).join('|') + '\\b):?[ \\t]*(.*)$');
+    var out = [], lines = String(text).split(/\r?\n/);
+    lines.forEach(function (l, i) { var m = tagRe.exec(l); if (m) out.push({ line: i + 1, tag: m[1], text: m[2].trim().slice(0, 200) }); });
+    return { ok: true, items: out, count: out.length };
+  }
+  /* ---- wave-16: code line counter ---- */
+  var LOC_LANGS = {
+    js: { line: ['//'], block: [['/*', '*/']] }, ts: { line: ['//'], block: [['/*', '*/']] }, jsx: { line: ['//'], block: [['/*', '*/']] }, tsx: { line: ['//'], block: [['/*', '*/']] },
+    java: { line: ['//'], block: [['/*', '*/']] }, c: { line: ['//'], block: [['/*', '*/']] }, cpp: { line: ['//'], block: [['/*', '*/']] }, cs: { line: ['//'], block: [['/*', '*/']] }, go: { line: ['//'], block: [['/*', '*/']] }, rs: { line: ['//'], block: [['/*', '*/']] }, kt: { line: ['//'], block: [['/*', '*/']] }, swift: { line: ['//'], block: [['/*', '*/']] }, php: { line: ['//', '#'], block: [['/*', '*/']] }, scala: { line: ['//'], block: [['/*', '*/']] }, css: { line: [], block: [['/*', '*/']] },
+    py: { line: ['#'], block: [] }, rb: { line: ['#'], block: [] }, sh: { line: ['#'], block: [] }, yaml: { line: ['#'], block: [] }, toml: { line: ['#'], block: [] },
+    sql: { line: ['--'], block: [['/*', '*/']] }, lua: { line: ['--'], block: [] },
+    html: { line: [], block: [['<!--', '-->']] }, xml: { line: [], block: [['<!--', '-->']] }
+  };
+  function locCount(text, langKey) {
+    var lang = LOC_LANGS[langKey] || LOC_LANGS.js;
+    var lines = String(text).split(/\r?\n/), total = 0, blank = 0, comment = 0, code = 0, inBlock = false;
+    lines.forEach(function (l) {
+      var t = l.trim();
+      total++;
+      if (!inBlock && t === '') { blank++; return; }
+      var isComment = false;
+      if (inBlock) isComment = true;
+      else {
+        for (var i = 0; i < lang.line.length; i++) if (t.indexOf(lang.line[i]) === 0) { isComment = true; break; }
+        if (!isComment) for (var b = 0; b < lang.block.length; b++) if (t.indexOf(lang.block[b][0]) === 0) { isComment = true; break; }
+      }
+      if (isComment) comment++; else code++;
+      /* track block state */
+      var s = l;
+      for (;;) {
+        if (!inBlock) {
+          var openAt = -1, which = -1;
+          for (var b2 = 0; b2 < lang.block.length; b2++) { var ix = s.indexOf(lang.block[b2][0]); if (ix >= 0 && (openAt < 0 || ix < openAt)) { openAt = ix; which = b2; } }
+          if (openAt < 0) break;
+          inBlock = true; s = s.slice(openAt + lang.block[which][0].length);
+        } else {
+          var closeAt = -1, whichC = -1;
+          for (var b3 = 0; b3 < lang.block.length; b3++) { var ix2 = s.indexOf(lang.block[b3][1]); if (ix2 >= 0 && (closeAt < 0 || ix2 < closeAt)) { closeAt = ix2; whichC = b3; } }
+          if (closeAt < 0) break;
+          inBlock = false; s = s.slice(closeAt + lang.block[whichC][1].length);
+        }
+      }
+    });
+    return { ok: true, total: total, blank: blank, comment: comment, code: code };
+  }
+  /* ---- wave-16: changelog from conventional commits ---- */
+  var CC_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'build', 'ci', 'chore', 'revert'];
+  function ccParseLine(l) {
+    var m = /^([0-9a-f]{7,40})[\s\t]+(.+)$/.exec(l.trim());
+    var hash = m ? m[1] : '';
+    var subj = m ? m[2] : l.trim();
+    var c = /^([a-z]+)(\(([^)]*)\))?(!)?:\s+(.+)$/i.exec(subj);
+    if (!c) return { hash: hash, type: 'other', scope: '', breaking: false, desc: subj, ok: false };
+    return { hash: hash, type: c[1].toLowerCase(), scope: c[3] || '', breaking: !!c[4], desc: c[5], ok: CC_TYPES.indexOf(c[1].toLowerCase()) >= 0 };
+  }
+  function changelogGen(logText, version, date) {
+    var lines = String(logText).split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (!lines.length) return { ok: false, err: 'No commit lines' };
+    var groups = {}, order = [];
+    lines.forEach(function (l) {
+      var c = ccParseLine(l);
+      if (!c.ok) return;
+      if (!groups[c.type]) { groups[c.type] = []; order.push(c.type); }
+      groups[c.type].push(c);
+    });
+    if (!order.length) return { ok: false, err: 'No conventional commits found (type: description)' };
+    var titles = { feat: 'Features', fix: 'Bug fixes', perf: 'Performance', refactor: 'Refactoring', docs: 'Documentation', style: 'Styles', test: 'Tests', build: 'Build', ci: 'CI', chore: 'Chores', revert: 'Reverts' };
+    var out = '## ' + (version || 'Unreleased') + (date ? ' (' + date + ')' : '') + '\n';
+    ['feat', 'fix', 'perf'].concat(order.filter(function (t) { return ['feat', 'fix', 'perf'].indexOf(t) < 0; })).forEach(function (t) {
+      if (!groups[t]) return;
+      out += '\n### ' + (titles[t] || t) + '\n\n';
+      groups[t].forEach(function (c) { out += '- ' + (c.breaking ? '**BREAKING** ' : '') + (c.scope ? '**' + c.scope + ':** ' : '') + c.desc + (c.hash ? ' (' + c.hash + ')' : '') + '\n'; });
+    });
+    return { ok: true, out: out, counted: order.reduce(function (n, t) { return n + groups[t].length; }, 0), skipped: lines.length - order.reduce(function (n, t) { return n + groups[t].length; }, 0) };
+  }
+  function ccLint(msg) {
+    var issues = [], lines = String(msg).split(/\r?\n/), head = lines[0] || '';
+    var c = /^([a-zA-Z]+)(\(([^)]*)\))?(!)?:\s+(.+)$/.exec(head);
+    if (!c) { issues.push('header must look like type(scope): description'); }
+    else {
+      if (c[1] !== c[1].toLowerCase()) issues.push('type must be lowercase');
+      if (CC_TYPES.indexOf(c[1].toLowerCase()) < 0) issues.push('unknown type "' + c[1] + '" (known: ' + CC_TYPES.join(', ') + ')');
+      if (c[5].length > 72) issues.push('description over 72 characters');
+      if (/^[A-Z]/.test(c[5])) issues.push('description usually starts lowercase');
+      if (/\.$/.test(c[5])) issues.push('description should not end with a period');
+    }
+    if (head.length > 100) issues.push('header over 100 characters');
+    if (lines.length > 1 && lines[1] !== '') issues.push('second line must be blank before the body');
+    if (/!:/.test(head) && !/BREAKING CHANGE:|BREAKING-CHANGE:/.test(msg)) issues.push('"!" marks a breaking change: add a BREAKING CHANGE: footer');
+    return { ok: true, issues: issues, valid: issues.length === 0 };
+  }
+  /* ---- wave-16: HTML -> JSX ---- */
+  var H2J_ATTRS = { 'class': 'className', 'for': 'htmlFor', 'tabindex': 'tabIndex', 'readonly': 'readOnly', 'maxlength': 'maxLength', 'cellpadding': 'cellPadding', 'cellspacing': 'cellSpacing', 'colspan': 'colSpan', 'rowspan': 'rowSpan', 'usemap': 'useMap', 'frameborder': 'frameBorder', 'contenteditable': 'contentEditable', 'crossorigin': 'crossOrigin', 'datetime': 'dateTime', 'enctype': 'encType', 'formaction': 'formAction', 'autocomplete': 'autoComplete', 'autofocus': 'autoFocus', 'autoplay': 'autoPlay', 'srcset': 'srcSet', 'novalidate': 'noValidate', 'allowfullscreen': 'allowFullScreen' };
+  var H2J_VOID = ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'];
+  function h2jStyle(css) {
+    var out = {};
+    css.split(';').forEach(function (rule) {
+      var i = rule.indexOf(':');
+      if (i < 0) return;
+      var k = rule.slice(0, i).trim(), v = rule.slice(i + 1).trim();
+      if (!k) return;
+      k = k.replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
+      out[k] = v;
+    });
+    return out;
+  }
+  function htmlToJsx(html) {
+    var s = String(html);
+    s = s.replace(/<!--[\s\S]*?-->/g, function (m) { return '{/*' + m.slice(4, -3).replace(/\{\}/g, '').replace(/\*\//g, '* /') + '*/}'; });
+    s = s.replace(/<([a-zA-Z][a-zA-Z0-9]*)((?:[^"'>]|"[^"]*"|'[^']*')*)>/g, function (m, tag, attrs) {
+      var out = '<' + tag, selfClose = false;
+      var a = attrs.replace(/\s+([a-zA-Z-]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g, function (am, name, val) {
+        var ln = name.toLowerCase();
+        if (H2J_ATTRS[ln]) name = H2J_ATTRS[ln];
+        if (val === undefined) return ' ' + name + '={true}';
+        var v = val.replace(/^["']|["']$/g, '');
+        if (ln === 'style') { var o = h2jStyle(v); return ' style={{' + Object.keys(o).map(function (k) { return k + ': ' + JSON.stringify(o[k]); }).join(', ') + '}}'; }
+        return ' ' + name + '="' + v.replace(/"/g, '&quot;') + '"';
+      });
+      out += a;
+      if (H2J_VOID.indexOf(tag.toLowerCase()) >= 0 && !/\/$/.test(attrs.trim())) selfClose = true;
+      return out + (selfClose ? ' /' : '') + '>';
+    });
+    return { ok: true, out: s };
+  }
+  /* ---- wave-16: unified diff apply ---- */
+  function patchApply(text, diffText) {
+    var lines = String(text).split('\n');
+    var dLines = String(diffText).split(/\r?\n/);
+    var i = 0, hunks = [];
+    while (i < dLines.length && !/^@@ /.test(dLines[i])) i++;
+    if (i >= dLines.length) return { ok: false, err: 'No @@ hunks found' };
+    for (; i < dLines.length; i++) {
+      var m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(dLines[i]);
+      if (!m) continue;
+      var h = { oldStart: +m[1], lines: [] };
+      i++;
+      while (i < dLines.length && !/^@@ /.test(dLines[i])) {
+        var c = dLines[i][0];
+        if (c === ' ' || c === '+' || c === '-') h.lines.push([c, dLines[i].slice(1)]);
+        else if (c === '\\') { /* "No newline at end of file" */ }
+        else break;
+        i++;
+      }
+      i--;
+      hunks.push(h);
+    }
+    var out = lines.slice(), offset = 0;
+    for (var hN = 0; hN < hunks.length; hN++) {
+      var h2 = hunks[hN], pos = h2.oldStart - 1 + offset;
+      for (var j = 0; j < h2.lines.length; j++) {
+        var op = h2.lines[j][0], txt = h2.lines[j][1];
+        if (op === ' ') { if (out[pos] !== txt) return { ok: false, err: 'Hunk ' + (hN + 1) + ' context mismatch at line ' + (pos + 1) + ': expected "' + txt.slice(0, 50) + '"' }; pos++; }
+        else if (op === '-') { if (out[pos] !== txt) return { ok: false, err: 'Hunk ' + (hN + 1) + ' removal mismatch at line ' + (pos + 1) }; out.splice(pos, 1); offset--; }
+        else { out.splice(pos, 0, txt); pos++; offset++; }
+      }
+    }
+    return { ok: true, out: out.join('\n'), hunks: hunks.length };
+  }
+  /* ---- wave-16: 3-way merge via vendored diff3 ---- */
+  function merge3Texts(left, base, right, labels) {
+    var D3 = (typeof globalThis !== 'undefined' && globalThis.Diff3) ? globalThis.Diff3 : null;
+    if (!D3) return { ok: false, err: 'diff3 engine not loaded' };
+    var r = D3.mergeDiff3(String(left).split('\n'), String(base).split('\n'), String(right).split('\n'), { label: { a: (labels && labels.a) || 'LEFT', o: (labels && labels.o) || 'BASE', b: (labels && labels.b) || 'RIGHT' } });
+    return { ok: true, conflict: r.conflict, out: r.result.join('\n') };
+  }
+  /* ---- wave-16: JSON -> SQL DDL ---- */
+  function jsSqlType(v) {
+    if (v === null) return 'TEXT';
+    if (typeof v === 'number') return Number.isInteger(v) ? 'INTEGER' : 'REAL';
+    if (typeof v === 'boolean') return 'BOOLEAN';
+    if (typeof v === 'string') { if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return 'TIMESTAMP'; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return 'DATE'; return 'TEXT'; }
+    return 'JSON';
+  }
+  function jsonMergeSamples(arr) {
+    var cols = {};
+    arr.forEach(function (o) {
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return;
+      Object.keys(o).forEach(function (k) {
+        var t = jsSqlType(o[k]);
+        if (!cols[k]) cols[k] = { type: t, nullable: o[k] === null };
+        else { if (o[k] === null) cols[k].nullable = true; else if (cols[k].type !== t && !(cols[k].type === 'REAL' && t === 'INTEGER') && !(cols[k].type === 'INTEGER' && t === 'REAL')) cols[k].type = (cols[k].type === 'TEXT' || t === 'TEXT') ? 'TEXT' : (t === 'INTEGER' || cols[k].type === 'INTEGER' ? 'REAL' : 'TEXT'); }
+      });
+      Object.keys(cols).forEach(function (k) { if (!(k in o)) cols[k].nullable = true; });
+    });
+    return cols;
+  }
+  function jsonToDDL(v, table) {
+    var arr = Array.isArray(v) ? v : [v];
+    var cols = jsonMergeSamples(arr);
+    var names = Object.keys(cols);
+    if (!names.length) return { ok: false, err: 'Expected a JSON object or an array of objects' };
+    var t = /^[A-Za-z_][A-Za-z0-9_]*$/.test(table) ? table : '"' + table.replace(/"/g, '""') + '"';
+    var sql = 'CREATE TABLE ' + t + ' (\n' + names.map(function (k) {
+      var n = /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : '"' + k.replace(/"/g, '""') + '"';
+      return '  ' + n + ' ' + cols[k].type + (cols[k].nullable ? '' : ' NOT NULL');
+    }).join(',\n') + '\n);';
+    return { ok: true, out: sql, cols: names.length };
+  }
+  /* ---- wave-16: rows -> SQL INSERT ---- */
+  function sqlEscapeStr(s) { return "'" + String(s).replace(/'/g, "''") + "'"; }
+  function rowsToInsert(rows, table) {
+    if (!rows.length || !rows[0] || typeof rows[0] !== 'object') return { ok: false, err: 'Expected an array of objects' };
+    var cols = Object.keys(rows[0]);
+    var t = /^[A-Za-z_][A-Za-z0-9_]*$/.test(table) ? table : '"' + table.replace(/"/g, '""') + '"';
+    var colSql = cols.map(function (k) { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : '"' + k.replace(/"/g, '""') + '"'; }).join(', ');
+    var out = rows.map(function (r) {
+      return 'INSERT INTO ' + t + ' (' + colSql + ') VALUES (' + cols.map(function (k) {
+        var v = r[k];
+        if (v === null || v === undefined) return 'NULL';
+        if (typeof v === 'number') return String(v);
+        if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+        if (typeof v === 'object') return sqlEscapeStr(JSON.stringify(v));
+        return sqlEscapeStr(v);
+      }).join(', ') + ');';
+    }).join('\n');
+    return { ok: true, out: out, rows: rows.length };
+  }
+  /* ---- wave-16: JSON flatten / unflatten ---- */
+  function jsonFlatten(v, prefix, out) {
+    out = out || {};
+    prefix = prefix || '';
+    if (v !== null && typeof v === 'object') {
+      var keys = Array.isArray(v) ? v.map(function (_, i) { return i; }) : Object.keys(v);
+      if (!keys.length) out[prefix] = Array.isArray(v) ? [] : {};
+      keys.forEach(function (k) {
+        var p = prefix ? prefix + (Array.isArray(v) ? '[' + k + ']' : '.' + k) : String(k);
+        jsonFlatten(v[k], p, out);
+      });
+    } else out[prefix] = v;
+    return out;
+  }
+  function jsonUnflatten(flat) {
+    var root = {};
+    Object.keys(flat).forEach(function (p) {
+      var parts = [];
+      p.replace(/([^.\[\]]+)|\[(\d+)\]/g, function (_, key, ix) { parts.push(key !== undefined ? key : +ix); return ''; });
+      var cur = root;
+      for (var i = 0; i < parts.length; i++) {
+        var k = parts[i], last = i === parts.length - 1;
+        if (last) cur[k] = flat[p];
+        else {
+          var wantArr = typeof parts[i + 1] === 'number';
+          if (cur[k] === undefined) cur[k] = wantArr ? [] : {};
+          cur = cur[k];
+        }
+      }
+    });
+    return root;
+  }
+  /* ---- wave-16: JSON deep merge ---- */
+  function jsonDeepMerge(a, b, concatArrays) {
+    if (Array.isArray(a) && Array.isArray(b)) return concatArrays ? a.concat(b) : b;
+    if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+      var out = {};
+      Object.keys(a).forEach(function (k) { out[k] = a[k]; });
+      Object.keys(b).forEach(function (k) { out[k] = (k in out) ? jsonDeepMerge(out[k], b[k], concatArrays) : b[k]; });
+      return out;
+    }
+    return b === undefined ? a : b;
+  }
+  /* ---- wave-16: JSON paths lister ---- */
+  function jsonPaths(v, limit) {
+    var out = [], over = false;
+    function walk(node, path) {
+      if (over) return;
+      if (out.length >= (limit || 500)) { over = true; return; }
+      var t = node === null ? 'null' : (Array.isArray(node) ? 'array' : typeof node);
+      var preview = (t === 'object' || t === 'array') ? (t === 'array' ? '[' + node.length + ' items]' : '{' + Object.keys(node).length + ' keys}') : String(node).slice(0, 60);
+      out.push({ path: path || '(root)', type: t, preview: preview });
+      if (node && typeof node === 'object') {
+        var keys = Array.isArray(node) ? node.map(function (_, i) { return i; }) : Object.keys(node);
+        keys.forEach(function (k) { walk(node[k], (path ? path : '') + (typeof k === 'number' ? '[' + k + ']' : (path ? '.' + k : k))); });
+      }
+    }
+    walk(v, '');
+    return { ok: true, rows: out, truncated: over };
+  }
+  /* ---- wave-16: JSON Schema generator ---- */
+  function jsSchemaGen(v) {
+    if (v === null) return {};
+    if (Array.isArray(v)) {
+      if (!v.length) return { type: 'array', items: {} };
+      var item = v.reduce(function (acc, x) { return acc === undefined ? jsSchemaGen(x) : jsSchemaMerge(acc, jsSchemaGen(x)); }, undefined);
+      return { type: 'array', items: item };
+    }
+    if (typeof v === 'object') {
+      var props = {}, req = [];
+      Object.keys(v).forEach(function (k) { props[k] = jsSchemaGen(v[k]); req.push(k); });
+      return { type: 'object', properties: props, required: req };
+    }
+    if (typeof v === 'number') return { type: Number.isInteger(v) ? 'integer' : 'number' };
+    return { type: typeof v };
+  }
+  function jsSchemaMerge(a, b) {
+    if (a.type !== b.type) return {};
+    if (a.type === 'object') {
+      var props = {}, keys = {};
+      Object.keys(a.properties).concat(Object.keys(b.properties)).forEach(function (k) { keys[k] = true; });
+      Object.keys(keys).forEach(function (k) {
+        if (a.properties[k] && b.properties[k]) props[k] = jsSchemaMerge(a.properties[k], b.properties[k]);
+        else props[k] = a.properties[k] || b.properties[k];
+      });
+      var req = (a.required || []).filter(function (k) { return (b.required || []).indexOf(k) >= 0; });
+      return { type: 'object', properties: props, required: req };
+    }
+    if (a.type === 'array') return { type: 'array', items: jsSchemaMerge(a.items, b.items) };
+    if ((a.type === 'integer' && b.type === 'number') || (a.type === 'number' && b.type === 'integer')) return { type: 'number' };
+    return a;
+  }
+  /* ---- wave-16: JSONC/JSON5 -> strict JSON ---- */
+  function jsoncStrip(text) {
+    var s = String(text), out = '', i = 0, inStr = false, strCh = '';
+    while (i < s.length) {
+      var c = s[i];
+      if (inStr) {
+        if (c === '\\') { out += c + (s[i + 1] || ''); i += 2; continue; }
+        if (c === strCh) inStr = false;
+        out += c; i++; continue;
+      }
+      if (c === '"' || c === "'") { inStr = true; strCh = c; out += c; i++; continue; }
+      if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; continue; }
+      if (c === '/' && s[i + 1] === '*') { i += 2; while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++; i += 2; continue; }
+      out += c; i++;
+    }
+    /* single-quoted strings -> double */
+    out = out.replace(/'((?:[^'\\]|\\.)*)'/g, function (_, body) { return '"' + body.replace(/\\'/g, "'").replace(/"/g, '\\"') + '"'; });
+    /* unquoted identifier keys */
+    out = out.replace(/([{,]\s*)([A-Za-z_$][A-Za-z0-9_$]*)(\s*:)/g, '$1"$2"$3');
+    /* trailing commas */
+    out = out.replace(/,(\s*[}\]])/g, '$1');
+    try { var v = JSON.parse(out); return { ok: true, out: JSON.stringify(v, null, 2), value: v }; }
+    catch (e) { return { ok: false, err: String(e.message || e) }; }
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -12927,5 +13465,6 @@
            UNITS: UNITS, unitDims: unitDims, unitList: unitList, unitConvert: unitConvert, fmtDuration: fmtDuration, transferTime: transferTime, pctCalc: pctCalc, isPrime: isPrime, factorize: factorize, gcdBig: gcdBig, lcmBig: lcmBig, toRoman: toRoman, fromRoman: fromRoman, numberToWords: numberToWords, isoDurParse: isoDurParse, isoDurFormat: isoDurFormat, weekInfo: weekInfo, dfmtFormat: dfmtFormat, ascii85Encode: ascii85Encode, ascii85Decode: ascii85Decode, crc32Bytes: crc32Bytes, adler32Bytes: adler32Bytes, checksumText: checksumText,
            md5Hex: md5Hex, sha3Hex: sha3Hex, xxh32: xxh32, xxh64: xxh64, jwtSignHs256: jwtSignHs256, pkceGenerate: pkceGenerate, sriHash: sriHash, whsigCheck: whsigCheck, timingSafeEq: timingSafeEq, pemUnwrap: pemUnwrap, pemWrap64: pemWrap64, sechCheck: sechCheck, CSP_DIRECTIVES: CSP_DIRECTIVES, cspBuild: cspBuild,
            uaParse: uaParse, PORTS: PORTS, portFilter: portFilter, spfBuild: spfBuild, spfCheck: spfCheck, dmarcBuild: dmarcBuild, corsBuild: corsBuild, CC_DIRS: CC_DIRS, ccBuild: ccBuild, ccParse: ccParse, basicAuthHeader: basicAuthHeader, cookieParse: cookieParse, cookieBuild: cookieBuild, sitemapBuild: sitemapBuild, sitemapParse: sitemapParse, objIdParse: objIdParse, SNOW_EPOCHS: SNOW_EPOCHS, snowDecode: snowDecode, alogAnalyze: alogAnalyze, jsonlValidate: jsonlValidate,
+           globToRegExp: globToRegExp, globMatch: globMatch, globTestAll: globTestAll, todoExtract: todoExtract, LOC_LANGS: LOC_LANGS, locCount: locCount, CC_TYPES: CC_TYPES, ccParseLine: ccParseLine, changelogGen: changelogGen, ccLint: ccLint, htmlToJsx: htmlToJsx, h2jStyle: h2jStyle, patchApply: patchApply, merge3Texts: merge3Texts, jsonToDDL: jsonToDDL, rowsToInsert: rowsToInsert, jsonFlatten: jsonFlatten, jsonUnflatten: jsonUnflatten, jsonDeepMerge: jsonDeepMerge, jsonPaths: jsonPaths, jsSchemaGen: jsSchemaGen, jsSchemaMerge: jsSchemaMerge, jsoncStrip: jsoncStrip,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
