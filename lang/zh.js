@@ -1153,7 +1153,7 @@
  "htJson": "JSON 输入",
  "htErr": "表格：",
  "saml": "SAML 响应解码器",
- "samlD": "将 SAMLResponse 参数或原始 base64（普通或压缩）解码为可读的 XML，并显示签发者、NameID 和有效期窗口。断言不会离开您的设备。",
+ "samlD": "将 SAMLResponse 参数或原始 base64（普通或压缩）解码为可读的 XML，并显示签发者、NameID 和有效期窗口。断言不会离开您的设备。解码仅显示内容，不验证签名或真实性。",
  "samlErr": "SAML：",
  "asr": "纵横比计算器",
  "asrD": "由宽度和高度得出最简比例、小数、aspect-ratio CSS 以及 padding-top 百分比技巧。",

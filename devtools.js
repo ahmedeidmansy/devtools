@@ -6231,9 +6231,34 @@
     }
     return out.join('\n');
   }
+  function samlInflateBounded(bytes, max) {
+    var cs = new DecompressionStream('deflate-raw');
+    var reader = cs.readable.getReader(), writer = cs.writable.getWriter();
+    writer.write(bytes).then(function () { return writer.close(); }).catch(function () {});
+    var chunks = [], total = 0;
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) return { ok: true };
+        total += r.value.length;
+        if (total > max) {
+          reader.cancel().catch(function () {});
+          return { ok: false, err: 'decompressed XML over ' + Math.round(max / 1048576) + ' MB' };
+        }
+        chunks.push(r.value);
+        return pump();
+      }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+    }
+    return pump().then(function (r) {
+      if (!r.ok) return r;
+      var u = new Uint8Array(total), off = 0;
+      chunks.forEach(function (c) { u.set(c, off); off += c.length; });
+      return { ok: true, bytes: u };
+    });
+  }
   function samlDecode(input) {
     var s = String(input || '').trim();
     if (!s) return Promise.resolve({ ok: false, err: 'empty input' });
+    if (s.length > 400000) return Promise.resolve({ ok: false, err: 'input over 400 KB' });
     var m = s.match(/SAMLResponse=([^&\s]+)/);
     if (m) s = m[1];
     try { s = decodeURIComponent(s); } catch (e) { /* not encoded */ }
@@ -6252,8 +6277,9 @@
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { text = null; }
     if (text !== null && /^\s*</.test(text)) return Promise.resolve(finish(text));
     if (typeof DecompressionStream === 'undefined') return Promise.resolve({ ok: false, err: 'noapi' });
-    return chnStream('deflate-raw', 'd', bytes).then(function (b) {
-      var xml = new TextDecoder().decode(b);
+    return samlInflateBounded(bytes, 4 * 1048576).then(function (r) {
+      if (!r.ok) return { ok: false, err: 'neither plain nor deflated base64 XML (' + r.err + ')' };
+      var xml = new TextDecoder().decode(r.bytes);
       return finish(xml);
     }, function (e) { return { ok: false, err: 'neither plain nor deflated base64 XML (' + String((e && e.message) || e) + ')' }; });
   }
@@ -6540,7 +6566,7 @@
       cpCustom: 'Custom value (optional)',
       ht: 'HTML table from CSV or JSON', htD: 'Turns CSV text or a JSON array of objects into an HTML table with thead and tbody. Cells are escaped; add a class name for your stylesheet.',
       htCls: 'Class name (optional)', htJson: 'JSON input', htErr: 'Table: ',
-      saml: 'SAML response decoder', samlD: 'Decodes a SAMLResponse parameter or raw base64 (plain or deflated) into readable XML and shows issuer, NameID and validity window. Assertions stay on your device.',
+      saml: 'SAML response decoder', samlD: 'Decodes a SAMLResponse parameter or raw base64 (plain or deflated) into readable XML and shows issuer, NameID and validity window. Assertions stay on your device. Decoding shows contents only; it does not verify the signature or authenticity.',
       samlErr: 'SAML: ',
       asr: 'Aspect ratio calculator', asrD: 'Width and height to a simplified ratio, decimal, aspect-ratio CSS and the padding-top percentage trick.',
       asrW: 'Width', asrH: 'Height', asrErr: 'Ratio: ',
@@ -6831,7 +6857,7 @@
       cpCustom: 'قيمة مخصّصة (اختياري)',
       ht: 'جدول HTML من CSV أو JSON', htD: 'يحوّل نص CSV أو مصفوفة JSON من الكائنات إلى جدول HTML مع thead وtbody. الخلايا مهرّبة؛ أضف اسم فئة لملف الأنماط.',
       htCls: 'اسم الفئة (اختياري)', htJson: 'إدخال JSON', htErr: 'جدول: ',
-      saml: 'مفكّك استجابة SAML', samlD: 'يفكّك معامل SAMLResponse أو base64 خامًا (عاديًّا أو مضغوطًا) إلى XML مقروء ويعرض المُصدر وNameID ونافذة الصلاحية. التأكيدات تبقى على جهازك.',
+      saml: 'مفكّك استجابة SAML', samlD: 'يفكّك معامل SAMLResponse أو base64 خامًا (عاديًّا أو مضغوطًا) إلى XML مقروء ويعرض المُصدر وNameID ونافذة الصلاحية. التأكيدات تبقى على جهازك. الفكّ يعرض المحتوى فقط؛ لا يتحقّق من التوقيع أو الأصالة.',
       samlErr: 'SAML: ',
       asr: 'حاسبة نسبة العرض إلى الارتفاع', asrD: 'العرض والارتفاع إلى نسبة مبسّطة وعدد عشري وخاصية aspect-ratio في CSS وخدعة نسبة padding-top.',
       asrW: 'العرض', asrH: 'الارتفاع', asrErr: 'النسبة: ',

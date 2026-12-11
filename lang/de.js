@@ -1154,7 +1154,7 @@
  "htJson": "JSON-Eingabe",
  "htErr": "Tabelle: ",
  "saml": "SAML-Antwort-Decoder",
- "samlD": "Dekodiert einen SAMLResponse-Parameter oder rohes base64 (einfach oder komprimiert) zu lesbarem XML und zeigt Issuer, NameID und Gültigkeitsfenster. Assertions bleiben auf Ihrem Gerät.",
+ "samlD": "Dekodiert einen SAMLResponse-Parameter oder rohes base64 (einfach oder komprimiert) zu lesbarem XML und zeigt Issuer, NameID und Gültigkeitsfenster. Assertions bleiben auf Ihrem Gerät. Das Dekodieren zeigt nur den Inhalt; Signatur und Echtheit werden nicht geprüft.",
  "samlErr": "SAML: ",
  "asr": "Seitenverhältnis-Rechner",
  "asrD": "Breite und Höhe zu gekürztem Verhältnis, Dezimalwert, aspect-ratio-CSS und dem Padding-top-Prozenttrick.",

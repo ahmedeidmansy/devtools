@@ -1153,7 +1153,7 @@
  "htJson": "JSON 입력",
  "htErr": "테이블: ",
  "saml": "SAML 응답 디코더",
- "samlD": "SAMLResponse 매개변수 또는 원시 base64(일반 또는 압축)를 읽기 쉬운 XML로 디코딩하고 발급자, NameID, 유효 기간을 보여줍니다. 어설션은 기기를 떠나지 않습니다.",
+ "samlD": "SAMLResponse 매개변수 또는 원시 base64(일반 또는 압축)를 읽기 쉬운 XML로 디코딩하고 발급자, NameID, 유효 기간을 보여줍니다. 어설션은 기기를 떠나지 않습니다. 디코딩은 내용만 보여줄 뿐 서명이나 진위를 검증하지 않습니다.",
  "samlErr": "SAML: ",
  "asr": "종횡비 계산기",
  "asrD": "너비와 높이를 간소화된 비율, 소수, aspect-ratio CSS, padding-top 백분율 트릭으로 변환합니다.",

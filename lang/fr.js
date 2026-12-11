@@ -1154,7 +1154,7 @@
  "htJson": "Entrée JSON",
  "htErr": "Tableau : ",
  "saml": "Décodeur de réponse SAML",
- "samlD": "Décode un paramètre SAMLResponse ou du base64 brut (simple ou compressé) en XML lisible et affiche l'émetteur, le NameID et la fenêtre de validité. Les assertions restent sur votre appareil.",
+ "samlD": "Décode un paramètre SAMLResponse ou du base64 brut (simple ou compressé) en XML lisible et affiche l'émetteur, le NameID et la fenêtre de validité. Les assertions restent sur votre appareil. Le décodage montre le contenu seulement ; il ne vérifie ni la signature ni l'authenticité.",
  "samlErr": "SAML : ",
  "asr": "Calculateur de rapport d'aspect",
  "asrD": "Largeur et hauteur vers un rapport simplifié, un décimal, le CSS aspect-ratio et l'astuce du pourcentage padding-top.",
