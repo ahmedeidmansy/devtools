@@ -3617,6 +3617,10 @@
     { search: 'csv pivot group matrix rows columns count sum mean' },
     { search: 'csv tsv delimiter converter comma tab semicolon pipe separator' },
     { search: 'descriptive statistics quartile median mean sample population std dev' },
+    { search: 'coordinates decimal dms degrees minutes seconds latitude longitude إحداثيات' },
+    { search: 'geojson structure validator coordinates polygon features' },
+    { search: 'boolean logic truth table generator and or xor' },
+    { search: 'xml formatter indent mixed content namespace' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7714,6 +7718,25 @@
       w23Limit: "Input is too large.",
       w23Numbers: "Enter only decimal numbers, optionally using scientific notation.",
       w23Spreadsheet: "Review unfamiliar data before opening the export in a spreadsheet. Values may be interpreted as formulas.",
+      w24Dms: "Coordinates: decimal and DMS",
+      w24DmsD: "Convert latitude or longitude between decimal degrees and degrees, minutes, seconds with hemisphere.",
+      w24GeoJson: "GeoJSON structure check",
+      w24GeoJsonD: "Check common GeoJSON objects, coordinate ranges and closed polygon rings. Does not check topology, winding or all optional properties.",
+      w24Truth: "Boolean truth table",
+      w24TruthD: "Generate a CSV truth table for up to eight variables. Operators: !, &&, ^ (XOR), ||, parentheses. No code is run.",
+      w24Xml: "XML formatter",
+      w24XmlD: "Indent element-only XML and preserve mixed content. Indentation can change whitespace. DTDs and entity declarations are excluded.",
+      w24Coord: "Coordinate",
+      w24ToLat: "Decimal latitude to DMS",
+      w24ToLon: "Decimal longitude to DMS",
+      w24FromLat: "DMS latitude to decimal",
+      w24FromLon: "DMS longitude to decimal",
+      w24GeoSource: "GeoJSON source",
+      w24Expression: "Boolean expression",
+      w24XmlSource: "XML source",
+      w24Profile: "Open result in profiler",
+      w24Pivot: "Open result in pivot",
+      w24Replace: "Replace the current table with this result?",
       genBtn: 'Generate',
     },
     ar: {
@@ -8219,6 +8242,25 @@
       w23Limit: "المدخلات كبيرة جدًا.",
       w23Numbers: "أدخل أرقامًا عشرية فقط. يمكن استخدام الصيغة العلمية.",
       w23Spreadsheet: "راجع البيانات غير المألوفة قبل فتح الملف في جدول بيانات. قد تُفسّر القيم على أنها صيغ.",
+      w24Dms: "الإحداثيات العشرية والدرجات والدقائق والثواني",
+      w24DmsD: "حوّل خط العرض أو الطول بين الدرجات العشرية والدرجات والدقائق والثواني مع تحديد نصف الكرة.",
+      w24GeoJson: "فحص بنية GeoJSON",
+      w24GeoJsonD: "افحص الكائنات الشائعة ونطاق الإحداثيات وإغلاق حلقات المضلعات. لا يفحص الطوبولوجيا أو اتجاه الحلقات أو جميع الخصائص الاختيارية.",
+      w24Truth: "جدول الحقيقة المنطقية",
+      w24TruthD: "أنشئ جدول حقيقة بصيغة CSV لما يصل إلى ثمانية متغيرات. العمليات: ! و&& و^ (XOR) و|| والأقواس. لا يُنفّذ أي كود.",
+      w24Xml: "منسّق XML",
+      w24XmlD: "أضف مسافات بادئة للعناصر مع إبقاء المحتوى المختلط. قد تتغيّر المسافات البادئة والفراغات. لا تُقبل تعريفات DTD أو الكيانات.",
+      w24Coord: "الإحداثي",
+      w24ToLat: "خط عرض عشري إلى درجات ودقائق وثوانٍ",
+      w24ToLon: "خط طول عشري إلى درجات ودقائق وثوانٍ",
+      w24FromLat: "خط عرض بالدرجات والدقائق والثواني إلى عشري",
+      w24FromLon: "خط طول بالدرجات والدقائق والثواني إلى عشري",
+      w24GeoSource: "مصدر GeoJSON",
+      w24Expression: "التعبير المنطقي",
+      w24XmlSource: "مصدر XML",
+      w24Profile: "افتح الناتج في محلّل البيانات",
+      w24Pivot: "افتح الناتج في الجدول المحوري",
+      w24Replace: "هل تريد استبدال الجدول الحالي بهذا الناتج؟",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13153,6 +13195,7 @@
     });
 
     /* ---- Tabular utility cards ---- */
+    var w23Targets = Object.create(null);
     function w23Card(name, mode) {
       var raw = el('textarea', { class:'dt', dir:'ltr', spellcheck:'false', 'aria-label':S[name], style:'min-height:125px' }), output=w12out();
       output.dir='ltr';
@@ -13173,13 +13216,21 @@
         controls.value.disabled=true; controls.agg.addEventListener('change',function(){controls.value.disabled=controls.agg.value==='count';});
       }
       var save=el('a',{text:S.w20Save,hidden:''}), objectUrl='';
-      function clear(){output.textContent='';output.classList.remove('err');save.hidden=true;save.removeAttribute('href');if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}}
+      var handoffs=mode==='delim'?[['profile',S.w24Profile],['pivot',S.w24Pivot]].map(function(pair){return {target:pair[0],button:el('button',{type:'button',hidden:'',text:pair[1]})};}):[];
+      if(mode==='profile'||mode==='pivot')w23Targets[mode]=function(value,delimiter){
+        if(raw.value.trim()&&raw.value!==sample&&raw.value!==value&&!window.confirm(S.w24Replace))return;
+        raw.value=value;controls.input.value=delimiter;clear();
+        var sect=raw.closest('.dtsec');if(sect&&sect.style.display==='none'){var search=wrap.querySelector('input[type=search]');if(search){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}}
+        raw.scrollIntoView({block:'center'});raw.focus({preventScroll:true});
+        if(mode==='profile')run.click();
+      };
+      function clear(){output.textContent='';output.classList.remove('err');save.hidden=true;save.removeAttribute('href');if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}handoffs.forEach(function(x){x.button.hidden=true;x.button.onclick=null;});}
       raw.addEventListener('input',clear);
       wrap.appendChild(el('h2',{text:S[name]}));
       wrap.appendChild(el('p',{class:'muted',text:S[name+'D']}));
       if (mode === 'pivot' || mode === 'delim') wrap.appendChild(el('p',{class:'muted',text:S.w23Spreadsheet}));
       wrap.appendChild(raw);
-      opts.push(el('button',{text:S.w21Run,onclick:function(){
+      var run=el('button',{text:S.w21Run,onclick:function(){
         clear();
         try {
           var result, ext='json', mime='application/json';
@@ -13201,15 +13252,31 @@
           output.textContent=result;
           objectUrl=URL.createObjectURL(new Blob([result],{type:mime+';charset=utf-8'}));
           save.href=objectUrl; save.download='table-'+mode+'.'+ext; save.hidden=false;
+          handoffs.forEach(function(x){x.button.hidden=false;x.button.onclick=function(){w23Targets[x.target](result,controls.output.value);};});
         } catch(e) {output.classList.add('err');output.textContent=S.w19Error+e.message;}
-      }}));
-      opts.push(save);
+      }});
+      opts.push(run,save); handoffs.forEach(function(x){opts.push(x.button);});
       wrap.appendChild(el('div',{class:'dtrow'},opts));wrap.appendChild(output);w19Disposers.push(clear);
     }
     w23Card('w23Profile','profile');
     w23Card('w23Pivot','pivot');
     w23Card('w23Convert','delim');
     w23Card('w23Stats','stats');
+
+    w21Add('w24Dms', [[S.w24Coord, '51.5']], [['toLat',S.w24ToLat],['toLon',S.w24ToLon],['fromLat',S.w24FromLat],['fromLon',S.w24FromLon]], function (s,mode) {
+      var axis=mode.endsWith('Lat')?'lat':'lon';
+      if(mode.startsWith('from'))return String(coordinateDecimal(s[0],axis));
+      if(!tableNumber(s[0]))throw Error(S.w23Numbers);
+      var d=coordinateDms(Number(s[0]),axis);return d.d+'° '+d.m+'′ '+d.s+'″ '+d.hemisphere;
+    });
+    w21Add('w24GeoJson', [[S.w24GeoSource, '{"type":"Point","coordinates":[-0.1,51.5]}']], null, function (s) {
+      if(s[0].length>500000)throw Error(S.w23Limit);
+      return JSON.stringify(geoJsonStructure(JSON.parse(s[0])),null,2);
+    });
+    w21Add('w24Truth', [[S.w24Expression, 'A && (!B || C)']], null, function (s) { return basicTruthTable(s[0]); });
+    w21Add('w24Xml', [[S.w24XmlSource, '<items><item id="1">Example</item><item id="2"/></items>']], null, function (s) {
+      return formatLocalXml(s[0], function (value) { return new DOMParser().parseFromString(value,'application/xml'); });
+    });
 
     var disposeScratch = wb.addScratch(wrap, el, S);
 
@@ -15052,6 +15119,100 @@
     return {count:values.length,sum:sum,mean:mean,min:sorted[0],q1:quantile(.25),median:quantile(.5),q3:quantile(.75),max:sorted[last],populationStdDev:Math.sqrt(Math.max(0,m2/values.length)),sampleStdDev:last?Math.sqrt(Math.max(0,m2/last)):null};
   }
 
+  /* ---- Coordinates and logic ---- */
+  function coordinateDms(decimal, axis) {
+    var bound = axis === 'lat' ? 90 : 180;
+    if (!Number.isFinite(decimal) || Math.abs(decimal) > bound) throw Error('Coordinate is outside the selected axis');
+    var sign = decimal < 0 || Object.is(decimal, -0), ticks = Math.round(Math.abs(decimal) * 3600000);
+    return {d:Math.floor(ticks/3600000),m:Math.floor((ticks%3600000)/60000),s:(ticks%60000)/1000,hemisphere:axis==='lat'?(sign?'S':'N'):(sign?'W':'E')};
+  }
+  function coordinateDecimal(text, axis) {
+    var m = /^\s*(\d{1,3})[\s°]+(\d{1,2})[\s'′]+(\d{1,2}(?:\.\d+)?)[\s"″]*([NSEW])\s*$/i.exec(text);
+    if (!m) throw Error('Use degrees, minutes, seconds and a hemisphere, for example 51 30 0 N');
+    var d=+m[1],min=+m[2],s=+m[3],h=m[4].toUpperCase();
+    if (min >= 60 || s >= 60 || (axis==='lat'?!/[NS]/.test(h):!/[EW]/.test(h))) throw Error('Minutes and seconds must be below 60; hemisphere must match the axis');
+    var value=(d+min/60+s/3600)*(/[SW]/.test(h)?-1:1);
+    coordinateDms(value, axis); return value;
+  }
+  function geoJsonStructure(root) {
+    var count={features:0,geometries:0,positions:0};
+    function fail(at, reason){throw Error(at+': '+reason);}
+    function list(a,n,at,cb){if(!Array.isArray(a)||a.length<n)fail(at,'expected array with at least '+n+' entries');a.forEach(function(x,i){cb(x,at+'['+i+']');});}
+    function pos(a,at){if(!Array.isArray(a)||a.length<2||a.length>3||!a.every(Number.isFinite))fail(at,'expected 2 or 3 finite numbers'); if(Math.abs(a[0])>180||Math.abs(a[1])>90)fail(at,'longitude or latitude out of range');count.positions++;}
+    function line(a,at){list(a,2,at,pos);}
+    function ring(a,at){list(a,4,at,pos);var last=a[a.length-1];if(a[0].length!==last.length||!a[0].every(function(v,i){return v===last[i];}))fail(at,'polygon ring must close');}
+    function polygon(a,at){list(a,1,at,ring);}
+    function node(o,at,depth,expected){
+      if(depth>30||!o||Array.isArray(o)||typeof o!=='object'||typeof o.type!=='string')fail(at,'expected a supported object within 30 nested levels');
+      var type=o.type, coordinates=o.coordinates, cp=at+'.coordinates';
+      if(expected==='feature'&&type!=='Feature'||expected==='geometry'&&(type==='Feature'||type==='FeatureCollection'))fail(at,'unexpected object type');
+      if(type==='FeatureCollection'){list(o.features,0,at+'.features',function(f,p){node(f,p,depth+1,'feature');});return;}
+      if(type==='Feature'){
+        if(!Object.prototype.hasOwnProperty.call(o,'properties') || (o.properties!==null&&(typeof o.properties!=='object'||Array.isArray(o.properties)))) fail(at+'.properties','expected object or null');
+        count.features++;if(o.geometry!==null)node(o.geometry,at+'.geometry',depth+1,'geometry');return;
+      }
+      count.geometries++;
+      if(type==='Point') pos(coordinates,cp);
+      else if(type==='MultiPoint') list(coordinates,1,cp,pos);
+      else if(type==='LineString') line(coordinates,cp);
+      else if(type==='MultiLineString') list(coordinates,1,cp,line);
+      else if(type==='Polygon') polygon(coordinates,cp);
+      else if(type==='MultiPolygon') list(coordinates,1,cp,polygon);
+      else if(type==='GeometryCollection') list(o.geometries,0,at+'.geometries',function(g,p){node(g,p,depth+1,'geometry');});
+      else fail(at,'unknown GeoJSON type');
+    }
+    node(root,'$',0,'');return count;
+  }
+  function basicTruthTable(input) {
+    var s=String(input).trim();if(!s||s.length>240)throw Error('Enter an expression of up to 240 characters');
+    var parts=s.match(/\s+|[A-Za-z][\w]*|&&|\|\||[!^()01]|./g).filter(function(t){return !/^\s+$/.test(t);}), i=0, vars=new Set();
+    function term(level){
+      var t=parts[i++];if(level>40)throw Error('Expression is too deeply nested');
+      if(t==='!')return ['!',term(level+1)];
+      if(t==='('){var inside=chain(0,level+1);if(parts[i++]!==')')throw Error('Missing closing parenthesis');return inside;}
+      if(t==='0'||t==='1')return ['constant',t==='1'];
+      if(t&&/^[A-Za-z][\w]*$/.test(t)){vars.add(t);return ['variable',t];}
+      throw Error('Expected variable, 0, 1, ! or parenthesis');
+    }
+    var ops=['||','^','&&'];
+    function chain(precedence,level){if(precedence===ops.length)return term(level);var a=chain(precedence+1,level);while(parts[i]===ops[precedence]){i++;a=[ops[precedence],a,chain(precedence+1,level)];}return a;}
+    var tree=chain(0,0);if(i!==parts.length||vars.size>8)throw Error('Unexpected token, or more than 8 variables');
+    function run(n,env){if(n[0]==='constant')return n[1];if(n[0]==='variable')return env[n[1]];if(n[0]==='!')return !run(n[1],env);if(n[0]==='||')return run(n[1],env)||run(n[2],env);if(n[0]==='&&')return run(n[1],env)&&run(n[2],env);return run(n[1],env)!==run(n[2],env);}
+    var names=Array.from(vars), rows=[names.concat(s)];
+    for(var j=0;j<2**names.length;j++){var env=Object.create(null),r=names.map(function(k,b){env[k]=!!(j&(1<<(names.length-1-b)));return +env[k];});rows.push(r.concat(+run(tree,env)));}
+    return tableWrite(rows,',');
+  }
+
+  function formatLocalXml(source, parse) {
+    if(typeof source!=='string'||source.length>200000)throw Error('XML input must be text up to 200000 characters');
+    if(/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(source))throw Error('DOCTYPE and ENTITY declarations are not accepted');
+    var doc=parse(source);
+    if(!doc.documentElement || doc.documentElement.localName === 'parsererror' || Array.from(doc.getElementsByTagName('*')).some(function(n){return n.localName === 'parsererror' && /(?:parsererror|xhtml)/i.test(n.namespaceURI||'');}))throw Error('XML is not well formed, or uses a reserved parser error element');
+    var out=[], depth=0, stack=[];
+    var tokens=source.match(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<\/(?:[^>]+)>|<(?:"[^"]*"|'[^']*'|[^"'<>])+>|[^<]+/g)||[];
+    if(tokens.join('')!==source)throw Error('Unsupported XML markup');
+    var cursor=0;
+    function visit(n, inherited, d){
+      if(d>100)throw Error('XML exceeds 100 levels');
+      var ws=n.getAttributeNS('http://www.w3.org/XML/1998/namespace','space');
+      var keep=ws==='preserve'||inherited||Array.from(n.childNodes).some(function(k){return k.nodeType===4||k.nodeType===3&&/\S/.test(k.nodeValue);});
+      stack.push(keep);Array.from(n.children).forEach(function(c){visit(c,keep,d+1);});
+    }
+    visit(doc.documentElement,false,0);
+    var parent=[];
+    function put(piece){if(out.length)out.push('\n');out.push('  '.repeat(depth)+piece);}
+    tokens.forEach(function(t){
+      var preserve=parent.length&&parent[parent.length-1];
+      var end=t.indexOf('</')===0, start=t[0]==='<'&&!end&&!/^<[!?]/.test(t), leaf=start&&/\/\s*>$/.test(t);
+      if(end){depth--;var keep=parent.pop();if(keep||parent[parent.length-1])out.push(t);else put(t);}
+      else if(start){var own=stack[cursor++];if(preserve)out.push(t);else put(t);if(!leaf){depth++;parent.push(own);}}
+      else if(preserve)out.push(t);
+      else if(t[0]==='<')put(t);
+      else if(/\S/.test(t))out.push(t);
+    });
+    return out.join('');
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15116,5 +15277,6 @@
            fillPromptTemplate: fillPromptTemplate, chatTextFormat: chatTextFormat, markdownOutline: markdownOutline, gitRemoteParts: gitRemoteParts, responsiveSrcset: responsiveSrcset,
            localVcard: localVcard, localIcs: localIcs, localUtm: localUtm, isbnCheck: isbnCheck, geoDistance: geoDistance,
            tableRead: tableRead, tableWrite: tableWrite, tableProfile: tableProfile, tablePivot: tablePivot, describeNumbers: describeNumbers,
+           coordinateDms: coordinateDms, coordinateDecimal: coordinateDecimal, geoJsonStructure: geoJsonStructure, basicTruthTable: basicTruthTable, formatLocalXml: formatLocalXml,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

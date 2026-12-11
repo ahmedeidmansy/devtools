@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 240, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 244, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 240);
+assert.strictEqual(D.TOOLS_META.length, 244);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 240);
+assert.strictEqual(D.TOOLS_META.length, 244);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2619,4 +2619,20 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(summary.mean,2.5); assert.strictEqual(summary.q1,1.75); assert.strictEqual(summary.q3,3.25);
   assert.strictEqual(summary.populationStdDev,Math.sqrt(1.25)); assert.strictEqual(summary.sampleStdDev,Math.sqrt(5/3));
   assert.strictEqual(D.describeNumbers([7]).sampleStdDev,null);
+}
+
+// Coordinate, GeoJSON and expression tools
+{
+  assert.deepStrictEqual(D.coordinateDms(-51.5,'lat'),{d:51,m:30,s:0,hemisphere:'S'});
+  assert.deepStrictEqual(D.coordinateDms(179.99999999,'lon'),{d:180,m:0,s:0,hemisphere:'E'});
+  assert.strictEqual(D.coordinateDecimal('51° 30′ 0″ N','lat'),51.5);
+  assert.throws(()=>D.coordinateDecimal('90 0 1 S','lat'));
+  assert.throws(()=>D.coordinateDecimal('51 30 0 E','lat'));
+  assert.deepStrictEqual(D.geoJsonStructure({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[10,20]}}]}),{features:1,geometries:1,positions:1});
+  assert.throws(()=>D.geoJsonStructure({type:'Polygon',coordinates:[[[0,0],[0,1],[1,1],[1,0]]]}),/must close/);
+  assert.throws(()=>D.geoJsonStructure({type:'Point',coordinates:[200,20]}));
+  assert.strictEqual(D.basicTruthTable('A && !B'),'A,B,A && !B\r\n0,0,0\r\n0,1,0\r\n1,0,1\r\n1,1,0');
+  assert.strictEqual(D.basicTruthTable('1 || 0 && 0').split('\r\n')[1],'1');
+  assert.throws(()=>D.basicTruthTable('A + 1'));
+  assert.throws(()=>D.formatLocalXml('<!DOCTYPE x><x/>',()=>{throw Error('must not parse');}),/declarations/);
 }
