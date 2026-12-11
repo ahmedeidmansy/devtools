@@ -131,6 +131,12 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - HTML table from CSV or JSON (escaped cells, optional class)
 - SAML response decoder (base64, plain or deflated, to pretty XML with issuer and validity)
 - Aspect ratio calculator (simplified ratio, CSS aspect-ratio, padding-top trick)
+- License text generator (MIT, ISC, BSD 2-Clause, Unlicense with holder and year)
+- px / rem converter at any root font size
+- Border-radius blob generator (8-value syntax, live preview)
+- Email address syntax validator with the exact failure reason
+- HTML to Markdown converter (headings, links, lists, code, quotes)
+- JSON to query string and back (flat objects, arrays as repeated keys)
 
 - Context handoff audit: compare exact phrases from original text with any AI summary or handoff. Distinguishes full-line hits, inline mentions, missing phrases and pins with no source evidence. Includes line references and optional JSON metadata export without the text. Browser-only; cannot judge paraphrases, negation, or intent.
 

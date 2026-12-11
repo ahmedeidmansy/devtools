@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 118, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 124, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 118);
+assert.strictEqual(D.TOOLS_META.length, 124);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 118);
+assert.strictEqual(D.TOOLS_META.length, 124);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1760,3 +1760,49 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual((await D.samlDecode('aGVsbG8gd29ybGQ')).ok, false);
   console.log('wave-7 async additions ok');
 })().catch(function (e) { console.error(e); process.exit(1); });
+
+// ---- wave-8 additions ----
+(function () {
+  // licenses
+  var l1 = D.licenseText('mit', 'Ahmed', '2026');
+  assert.ok(l1.ok && l1.out.indexOf('Copyright (c) 2026 Ahmed') >= 0 && l1.out.indexOf('MIT License') === 0);
+  assert.strictEqual(D.licenseText('gpl', 'A', '2026').ok, false);
+  assert.strictEqual(D.licenseText('mit', 'A', 'year').ok, false);
+  assert.strictEqual(D.licenseText('mit', '', '2026').ok, false);
+  assert.ok(D.licenseText('unlicense', '', '2026').ok);
+  assert.ok(D.licenseText('bsd2', 'A', '2024-2026').out.indexOf('2024-2026') >= 0);
+  // px/rem
+  assert.strictEqual(D.pxRem(24, 16, 'toRem').out, '1.5rem');
+  assert.strictEqual(D.pxRem(1.5, 16, 'toPx').out, '24px');
+  assert.strictEqual(D.pxRem(10, 10, 'toRem').out, '1rem');
+  assert.strictEqual(D.pxRem(24, 0, 'toRem').ok, false);
+  // blob
+  assert.strictEqual(D.blobRadius(30, 70, 70, 30, 30, 30, 70, 70).css, 'border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;');
+  assert.strictEqual(D.blobRadius(0, 0, 0, 0, 0, 0, 0, 101).ok, false);
+  // email validator
+  assert.ok(D.emailValidate('name+tag@example.co.uk').ok);
+  assert.ok(D.emailValidate('"quoted local"@example.com').ok);
+  assert.strictEqual(D.emailValidate('plain').ok, false);
+  assert.strictEqual(D.emailValidate('a@@b.com').ok, false);
+  assert.strictEqual(D.emailValidate('.a@b.com').ok, false);
+  assert.strictEqual(D.emailValidate('a..b@c.com').ok, false);
+  assert.strictEqual(D.emailValidate('a@localhost').ok, false);
+  assert.strictEqual(D.emailValidate('a@-bad.com').ok, false);
+  // HTML to Markdown
+  var h1 = D.htmlToMd('<h1>Title</h1><p>Some <strong>bold</strong> and <a href="https://x.dev">link</a></p><ul><li>one</li><li>two</li></ul>');
+  assert.ok(h1.ok && h1.out.indexOf('# Title') === 0);
+  assert.ok(h1.out.indexOf('**bold**') >= 0 && h1.out.indexOf('[link](https://x.dev)') >= 0);
+  assert.ok(h1.out.indexOf('- one') >= 0 && h1.out.indexOf('- two') >= 0);
+  var h2 = D.htmlToMd('<pre><code>if (a &lt; b) {}</code></pre><p>x &amp; y</p>');
+  assert.ok(h2.out.indexOf('```\nif (a < b) {}\n```') >= 0 && h2.out.indexOf('x & y') >= 0);
+  assert.ok(D.htmlToMd('<script>alert(1)</script><p>ok</p>').out.indexOf('alert') < 0);
+  assert.strictEqual(D.htmlToMd('no tags').ok, false);
+  // query string
+  var q1 = D.jsonToQuery('{"q":"dev tools","page":2,"tag":["a","b"]}');
+  assert.ok(q1.ok && q1.out === 'q=dev%20tools&page=2&tag=a&tag=b');
+  assert.strictEqual(D.jsonToQuery('{"a":{"b":1}}').ok, false);
+  var q2 = D.queryToJson('?q=dev+tools&tag=a&tag=b');
+  assert.deepStrictEqual(JSON.parse(q2.out), { q: 'dev tools', tag: ['a', 'b'] });
+  assert.strictEqual(D.queryToJson('').ok, false);
+  console.log('wave-8 sync additions ok');
+})();

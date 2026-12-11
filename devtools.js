@@ -3495,6 +3495,12 @@
     { search: 'html table csv json generator markup جدول تحويل' },
     { search: 'saml response decoder base64 xml sso assertion فك استجابة تسجيل' },
     { search: 'aspect ratio calculator width height css padding نسبة عرض ارتفاع' },
+    { search: 'license mit isc bsd unlicense copyright text رخصة حقوق نص' },
+    { search: 'px rem em converter root font size css units تحويل وحدات بكسل' },
+    { search: 'border radius blob organic shape generator css شكل عضوي زوايا' },
+    { search: 'email address validator syntax check بريد إلكتروني تحقق صياغة' },
+    { search: 'html to markdown convert markup تحويل ماركداون' },
+    { search: 'json query string url parameters converter استعلام رابط تحويل' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -6298,6 +6304,144 @@
       css: 'aspect-ratio: ' + rw + ' / ' + rh + ';', padding: (Math.round(h / w * 10000) / 100) + '%' };
   }
 
+  /* ---- Wave 8: license texts, px/rem converter, border-radius blob,
+     email syntax validator, HTML to Markdown, JSON to query string ---- */
+
+  /* License texts with [year] [fullname] placeholders (MIT/ISC/BSD/Unlicense) */
+  var LICENSES = {
+    mit: 'MIT License\n\nCopyright (c) [year] [fullname]\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the "Software"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n',
+    isc: 'ISC License\n\nCopyright (c) [year] [fullname]\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n',
+    bsd2: 'BSD 2-Clause License\n\nCopyright (c) [year] [fullname]\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice,\n   this list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE\nARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE\nLIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR\nCONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF\nSUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\nINTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN\nCONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)\nARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\nPOSSIBILITY OF SUCH DAMAGE.\n',
+    unlicense: 'This is free and unencumbered software released into the public domain.\n\nAnyone is free to copy, modify, publish, use, compile, sell, or\ndistribute this software, either in source code form or as a compiled\nbinary, for any purpose, commercial or non-commercial, and by any\nmeans.\n\nIn jurisdictions that recognize copyright laws, the author or authors\nof this software dedicate any and all copyright interest in the\nsoftware to the public domain. We make this dedication for the benefit\nof the public at large and to the detriment of our heirs and\nsuccessors. We intend this dedication to be an overt act of\nrelinquishment in perpetuity of all present and future rights to this\nsoftware under copyright law.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR\nOTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\nOTHER DEALINGS IN THE SOFTWARE.\n\nFor more information, please refer to <https://unlicense.org>\n'
+  };
+  function licenseText(kind, name, year) {
+    var tpl = LICENSES[kind];
+    if (!tpl) return { ok: false, err: 'unknown license' };
+    name = String(name || '').trim();
+    year = String(year || '').trim() || String(new Date().getFullYear());
+    if (!/^\d{4}(?:-\d{4})?$/.test(year)) return { ok: false, err: 'year must be YYYY or YYYY-YYYY' };
+    if (!name && kind !== 'unlicense') return { ok: false, err: 'copyright holder name is required' };
+    return { ok: true, out: tpl.replace(/\[year\]/g, year).replace(/\[fullname\]/g, name || 'the authors') };
+  }
+
+  /* px / rem converter */
+  function pxRem(value, base, dir) {
+    var v = +value, b = (base === undefined || base === null || base === '') ? 16 : +base;
+    if (!isFinite(v) || !isFinite(b) || b <= 0) return { ok: false, err: 'value and base must be numbers, base above 0' };
+    if (dir === 'toPx') return { ok: true, out: String(Math.round(v * b * 100) / 100) + 'px' };
+    return { ok: true, out: String(Math.round(v / b * 10000) / 10000) + 'rem' };
+  }
+
+  /* Border-radius blob: 8-value syntax from four corner pairs */
+  function blobRadius(tl, tr, br, bl, tl2, tr2, br2, bl2) {
+    var v = [tl, tr, br, bl, tl2, tr2, br2, bl2].map(Number);
+    if (v.some(function (n) { return !isFinite(n) || n < 0 || n > 100; })) return { ok: false, err: 'all eight values must be 0-100' };
+    var first = v.slice(0, 4).join('% ') + '%', second = v.slice(4).join('% ') + '%';
+    var css = 'border-radius: ' + first + ' / ' + second + ';';
+    return { ok: true, css: css, value: first + ' / ' + second };
+  }
+
+  /* Email address syntax validator (pragmatic RFC 5322 subset, with reasons) */
+  function emailValidate(addr) {
+    var s = String(addr || '').trim();
+    if (!s) return { ok: false, err: 'empty input' };
+    var at = s.lastIndexOf('@');
+    if (at <= 0) return { ok: false, err: 'missing local part or @' };
+    var local = s.slice(0, at), domain = s.slice(at + 1);
+    if (s.indexOf('@') !== at) return { ok: false, err: 'more than one @ outside quotes' };
+    if (local.length > 64) return { ok: false, err: 'local part over 64 chars' };
+    if (domain.length > 253) return { ok: false, err: 'domain over 253 chars' };
+    if (local[0] === '.' || local[local.length - 1] === '.' || local.indexOf('..') >= 0)
+      return { ok: false, err: 'local part starts/ends with a dot or has consecutive dots' };
+    if (!/^[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~.]+$/.test(local) && !/^"(?:[^"\\\r\n]|\\.)*"$/.test(local))
+      return { ok: false, err: 'local part has invalid characters' };
+    if (!/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*$/.test(domain)) return { ok: false, err: 'domain must be labels joined by dots' };
+    if (domain.indexOf('.') < 0) return { ok: false, err: 'domain needs at least one dot (public addressing)' };
+    var labels = domain.split('.');
+    for (var i = 0; i < labels.length; i++) {
+      if (!labels[i].length || labels[i].length > 63) return { ok: false, err: 'domain label empty or over 63 chars' };
+      if (labels[i][0] === '-' || labels[i][labels[i].length - 1] === '-') return { ok: false, err: 'domain label starts or ends with a hyphen' };
+    }
+    return { ok: true, local: local, domain: domain };
+  }
+
+  /* HTML to Markdown (regex-based, bounded input, common tags) */
+  function htmlToMd(html) {
+    var s = String(html || '');
+    if (!s.trim()) return { ok: false, err: 'empty input' };
+    if (s.length > 500000) return { ok: false, err: 'input over 500 KB' };
+    if (s.indexOf('<') < 0) return { ok: false, err: 'no HTML tags found' };
+    var esc = function (t) {
+      return t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ');
+    };
+    s = s.replace(/<!--[\s\S]*?-->/g, '');
+    s = s.replace(/<(script|style|head)[^>]*>[\s\S]*?<\/\1>/gi, '');
+    s = s.replace(/<pre[^>]*><code[^>]*>([\s\S]*?)<\/code><\/pre>/gi, function (m, c) { return '\n\n```\n' + esc(c).replace(/^\n+|\n+$/g, '') + '\n```\n\n'; });
+    s = s.replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, function (m, c) { return '\n\n```\n' + esc(c).replace(/^\n+|\n+$/g, '') + '\n```\n\n'; });
+    s = s.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, function (m, c) { return '`' + esc(c) + '`'; });
+    s = s.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, function (m, n, c) { return '\n\n' + '######'.slice(0, +n) + ' ' + c.trim() + '\n\n'; });
+    s = s.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**');
+    s = s.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*');
+    s = s.replace(/<(del|s|strike)[^>]*>([\s\S]*?)<\/\1>/gi, '~~$2~~');
+    s = s.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, function (m, h, c) { return '[' + c + '](' + h + ')'; });
+    s = s.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, '![$2]($1)');
+    s = s.replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*\/?>/gi, '![$1]($2)');
+    s = s.replace(/<img[^>]*src="([^"]*)"[^>]*\/?>/gi, '![]($1)');
+    s = s.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, function (m, c) {
+      return '\n\n' + c.trim().split('\n').map(function (l) { return '> ' + l.trim(); }).join('\n') + '\n\n';
+    });
+    s = s.replace(/<hr[^>]*\/?>/gi, '\n\n---\n\n');
+    s = s.replace(/<br[^>]*\/?>/gi, '  \n');
+    s = s.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, function (m, c) { return '\n- ' + c.trim(); });
+    s = s.replace(/<\/?(ul|ol|p|div|section|article|header|footer|main|figure|figcaption|table|tr|tbody|thead)[^>]*>/gi, '\n\n');
+    s = s.replace(/<t[dh][^>]*>/gi, ' | ');
+    s = s.replace(/<[^>]+>/g, '');
+    s = esc(s);
+    s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '');
+    if (!s) return { ok: false, err: 'nothing left after conversion' };
+    return { ok: true, out: s };
+  }
+
+  /* JSON <-> URL query string (flat objects, arrays as repeated keys) */
+  function jsonToQuery(input) {
+    var v;
+    try { v = JSON.parse(String(input)); } catch (e) { return { ok: false, err: 'Invalid JSON: ' + e.message }; }
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return { ok: false, err: 'JSON must be a flat object' };
+    var parts = [], nested = false;
+    Object.keys(v).forEach(function (k) {
+      var val = v[k];
+      if (val === null || val === undefined) return;
+      if (Array.isArray(val)) {
+        val.forEach(function (item) {
+          if (typeof item === 'object' && item !== null) { nested = true; return; }
+          parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(item)));
+        });
+      } else if (typeof val === 'object') {
+        nested = true;
+      } else {
+        parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(val)));
+      }
+    });
+    if (nested) return { ok: false, err: 'nested objects are not supported (flatten first)' };
+    return { ok: true, out: parts.join('&') };
+  }
+  function queryToJson(input) {
+    var s = String(input || '').trim().replace(/^\?/, '');
+    if (!s) return { ok: false, err: 'empty input' };
+    var obj = {};
+    s.split('&').forEach(function (pair) {
+      if (!pair) return;
+      var eq = pair.indexOf('=');
+      var k = eq < 0 ? pair : pair.slice(0, eq);
+      var val = eq < 0 ? '' : pair.slice(eq + 1);
+      var dec = function (t) { try { return decodeURIComponent(t.replace(/\+/g, ' ')); } catch (e) { return t; } };
+      k = dec(k); val = dec(val);
+      if (k in obj) { if (!Array.isArray(obj[k])) obj[k] = [obj[k]]; obj[k].push(val); }
+      else obj[k] = val;
+    });
+    return { ok: true, out: JSON.stringify(obj, null, 2) };
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -6553,6 +6697,17 @@
       kbPh: 'focus here and press keys',
       pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
       palFile: 'Choose image', palNone: 'No visible pixels found.',
+      lic: 'License text generator', licD: 'MIT, ISC, BSD 2-Clause and Unlicense texts with your copyright holder and year filled in, ready to save as LICENSE.',
+      licName: 'Copyright holder', licYear: 'Year (YYYY or YYYY-YYYY)',
+      pxr: 'px and rem converter', pxrD: 'Converts between px and rem at any root font size (default 16px).',
+      pxrBase: 'Root size (px)', pxrPx: 'px value', pxrRem: 'rem value',
+      blob: 'Border-radius blob generator', blobD: 'Organic shapes with the 8-value border-radius syntax: four horizontal radii and four vertical ones, with a live preview.',
+      emv: 'Email address validator', emvD: 'Checks address syntax with the exact reason it fails: local part rules, domain labels, lengths. Format only, it cannot tell whether a mailbox exists.',
+      emvOk: 'Syntax looks valid',
+      htm: 'HTML to Markdown', htmD: 'Converts common HTML (headings, links, lists, code, quotes, tables of text) into Markdown on your device. Handles everyday markup, not full fidelity.',
+      htmErr: 'HTML to Markdown: ',
+      qs: 'JSON to query string', qsD: 'Flat JSON objects to URL query strings and back. Arrays become repeated keys; nested objects are rejected with a hint to flatten first.',
+      qsErr: 'Query string: ',
       mani: 'PWA manifest builder', maniD: 'Builds a manifest.json for an installable web app: names, start URL, display mode, colours and icon paths. Copy the file and the link tag.',
       maniName: 'App name', maniShort: 'Short name (optional)', maniStart: 'Start URL', maniDisp: 'Display', maniTheme: 'Theme colour', maniBg: 'Background colour', maniIcon: 'Icon path prefix (optional, /icons/icon)',
       st: 'security.txt generator', stD: 'Writes an RFC 9116 security.txt: where researchers report vulnerabilities. Contact and an expiry date are required; publish it at /.well-known/security.txt.',
@@ -6844,6 +6999,17 @@
       kbPh: 'ركّز هنا واضغط المفاتيح',
       pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
+      lic: 'مولّد نصوص الرخص', licD: 'نصوص MIT وISC وBSD ثنائية البند وUnlicense مع اسم صاحب الحق والسنة، جاهزة للحفظ كملف LICENSE.',
+      licName: 'صاحب حق النشر', licYear: 'السنة (YYYY أو YYYY-YYYY)',
+      pxr: 'محوّل px وrem', pxrD: 'يحوّل بين px وrem عند أي حجم خط جذري (الافتراضي 16px).',
+      pxrBase: 'حجم الجذر (px)', pxrPx: 'قيمة px', pxrRem: 'قيمة rem',
+      blob: 'مولّد أشكال border-radius العضوية', blobD: 'أشكال عضوية بصيغة border-radius ذات القيم الثماني: أربعة أنصاف أقطار أفقية وأربعة رأسية، مع معاينة حيّة.',
+      emv: 'مدقّق عناوين البريد', emvD: 'يفحص صياغة العنوان مع سبب الفشل بالضبط: قواعد الجزء المحلي وأسماء النطاق والأطوال. صياغة فقط؛ لا يمكنه معرفة وجود صندوق بريد فعليًّا.',
+      emvOk: 'الصياغة تبدو صالحة',
+      htm: 'HTML إلى Markdown', htmD: 'يحوّل HTML الشائع (العناوين والروابط والقوائم والشيفرة والاقتباسات) إلى Markdown على جهازك. يعالج الترميز اليومي، وليس بدقّة كاملة.',
+      htmErr: 'HTML إلى Markdown: ',
+      qs: 'JSON إلى سلسلة استعلام', qsD: 'كائنات JSON مسطّحة إلى سلاسل استعلام URL وبالعكس. المصفوفات تصير مفاتيح مكرّرة؛ الكائنات المتداخلة مرفوضة مع إشارة للتسطيح أولًا.',
+      qsErr: 'سلسلة الاستعلام: ',
       mani: 'منشئ ملف manifest لتطبيقات PWA', maniD: 'يبني ملف manifest.json لتطبيق ويب قابل للتثبيت: الأسماء ورابط البدء ووضع العرض والألوان ومسارات الأيقونات. انسخ الملف ووسم الرابط.',
       maniName: 'اسم التطبيق', maniShort: 'الاسم المختصر (اختياري)', maniStart: 'رابط البدء', maniDisp: 'العرض', maniTheme: 'لون السمة', maniBg: 'لون الخلفية', maniIcon: 'سابقة مسار الأيقونات (اختياري، /icons/icon)',
       st: 'مولّد security.txt', stD: 'يكتب ملف security.txt وفق RFC 9116: أين يبلّغ الباحثون عن الثغرات. جهة الاتصال وتاريخ الانتهاء مطلوبان؛ انشره على /.well-known/security.txt.',
@@ -10088,6 +10254,109 @@
     wrap.appendChild(asrOut);
     arShow();
 
+    /* ---- License generator UI ---- */
+    wrap.appendChild(el('h2', { text: S.lic }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.licD }));
+    var licSel = el('select', { class: 'dt' }, [['mit', 'MIT'], ['isc', 'ISC'], ['bsd2', 'BSD 2-Clause'], ['unlicense', 'Unlicense']].map(function (p) { return el('option', { value: p[0], text: p[1] }); }));
+    var licName = el('input', { class: 'dt', type: 'text', placeholder: S.licName, 'aria-label': S.licName });
+    var licYear = el('input', { class: 'dt', type: 'text', value: String(new Date().getFullYear()), 'aria-label': S.licYear, dir: 'ltr', style: 'width:9em' });
+    var licOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function licShow() {
+      var r = licenseText(licSel.value, licName.value, licYear.value);
+      licOut.classList.toggle('err', !r.ok);
+      licOut.textContent = r.ok ? r.out : r.err;
+    }
+    licSel.addEventListener('change', licShow);
+    [licName, licYear].forEach(function (n) { n.addEventListener('input', licShow); });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [licSel, licName, licYear]));
+    wrap.appendChild(licOut);
+
+    /* ---- px / rem converter UI ---- */
+    wrap.appendChild(el('h2', { text: S.pxr }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pxrD }));
+    var pxrBase = el('input', { class: 'dt', type: 'number', value: '16', min: '1', step: 'any', 'aria-label': S.pxrBase, dir: 'ltr', style: 'width:7em' });
+    var pxrPx = el('input', { class: 'dt', type: 'number', placeholder: S.pxrPx, 'aria-label': S.pxrPx, dir: 'ltr', style: 'width:8em' });
+    var pxrRem = el('input', { class: 'dt', type: 'number', placeholder: S.pxrRem, 'aria-label': S.pxrRem, dir: 'ltr', style: 'width:8em', step: 'any' });
+    var pxrOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    pxrPx.addEventListener('input', function () {
+      var r = pxRem(pxrPx.value, pxrBase.value, 'toRem');
+      pxrOut.classList.toggle('err', !r.ok);
+      pxrOut.textContent = r.ok ? pxrPx.value + 'px = ' + r.out : r.err;
+    });
+    pxrRem.addEventListener('input', function () {
+      var r = pxRem(pxrRem.value, pxrBase.value, 'toPx');
+      pxrOut.classList.toggle('err', !r.ok);
+      pxrOut.textContent = r.ok ? pxrRem.value + 'rem = ' + r.out : r.err;
+    });
+    pxrBase.addEventListener('input', function () { pxrOut.textContent = ''; });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [pxrBase, pxrPx, pxrRem]));
+    wrap.appendChild(pxrOut);
+
+    /* ---- Border-radius blob UI ---- */
+    wrap.appendChild(el('h2', { text: S.blob }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.blobD }));
+    var blobVals = [30, 70, 70, 30, 30, 30, 70, 70];
+    var blobPrev = el('div', { style: 'width:10em;height:8em;background:linear-gradient(135deg,#22c55e,#0ea5e9);margin:.4em auto' });
+    var blobOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var blobSliders = blobVals.map(function (v, i) {
+      return el('input', { type: 'range', min: '0', max: '100', value: String(v), 'aria-label': 'r' + (i + 1), style: 'width:9em' });
+    });
+    function blobShow() {
+      var r = blobRadius.apply(null, blobSliders.map(function (sl) { return sl.value; }));
+      blobOut.classList.toggle('err', !r.ok);
+      blobOut.textContent = r.ok ? r.css : r.err;
+      if (r.ok) blobPrev.style.borderRadius = r.value;
+    }
+    blobSliders.forEach(function (sl) { sl.addEventListener('input', blobShow); });
+    wrap.appendChild(el('div', { class: 'dtrow', style: 'flex-wrap:wrap' }, blobSliders));
+    wrap.appendChild(blobPrev);
+    wrap.appendChild(blobOut);
+    blobShow();
+
+    /* ---- Email validator UI ---- */
+    wrap.appendChild(el('h2', { text: S.emv }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.emvD }));
+    var emvIn = el('input', { class: 'dt', type: 'text', placeholder: 'name@example.com', 'aria-label': S.emv, dir: 'ltr', spellcheck: 'false' });
+    var emvOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    emvIn.addEventListener('input', function () {
+      if (!emvIn.value.trim()) { emvOut.classList.remove('err'); emvOut.textContent = ''; return; }
+      var r = emailValidate(emvIn.value);
+      emvOut.classList.toggle('err', !r.ok);
+      emvOut.textContent = r.ok ? S.emvOk + ': ' + r.local + ' @ ' + r.domain : r.err;
+    });
+    wrap.appendChild(emvIn);
+    wrap.appendChild(emvOut);
+
+    /* ---- HTML to Markdown UI ---- */
+    wrap.appendChild(el('h2', { text: S.htm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.htmD }));
+    var htmIn = el('textarea', { class: 'dt', placeholder: '<h1>Title</h1>\n<p>Some <strong>bold</strong> text</p>', 'aria-label': S.htm, dir: 'ltr', spellcheck: 'false', style: 'min-height:90px' });
+    var htmOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    htmIn.addEventListener('input', function () {
+      if (!htmIn.value.trim()) { htmOut.classList.remove('err'); htmOut.textContent = ''; return; }
+      var r = htmlToMd(htmIn.value);
+      htmOut.classList.toggle('err', !r.ok);
+      htmOut.textContent = r.ok ? r.out : S.htmErr + r.err;
+    });
+    wrap.appendChild(htmIn);
+    wrap.appendChild(htmOut);
+
+    /* ---- JSON <-> query string UI ---- */
+    wrap.appendChild(el('h2', { text: S.qs }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.qsD }));
+    var qsIn = el('textarea', { class: 'dt', placeholder: '{"q":"dev tools","page":2}', 'aria-label': S.qs, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    var qsOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function qsDir() {
+      var t = qsIn.value.trim();
+      if (!t) { qsOut.classList.remove('err'); qsOut.textContent = ''; return; }
+      var r = t[0] === '{' ? jsonToQuery(t) : queryToJson(t);
+      qsOut.classList.toggle('err', !r.ok);
+      qsOut.textContent = r.ok ? r.out : S.qsErr + r.err;
+    }
+    qsIn.addEventListener('input', qsDir);
+    wrap.appendChild(qsIn);
+    wrap.appendChild(qsOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -10200,7 +10469,7 @@
            idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,
            mdTableParse: mdTableParse, mdTableToJSON: mdTableToJSON, mdTableToCSV: mdTableToCSV, jsonToMdTable: jsonToMdTable,
            emailHeadersParse: emailHeadersParse, emailHeadersAnalyze: emailHeadersAnalyze,
-           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio,
+           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio, LICENSES: LICENSES, licenseText: licenseText, pxRem: pxRem, blobRadius: blobRadius, emailValidate: emailValidate, htmlToMd: htmlToMd, jsonToQuery: jsonToQuery, queryToJson: queryToJson,
            passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
            iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
            ogTags: ogTags, svgOptimize: svgOptimize,
