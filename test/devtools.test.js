@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 244, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 250, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 244);
+assert.strictEqual(D.TOOLS_META.length, 250);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 244);
+assert.strictEqual(D.TOOLS_META.length, 250);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2635,4 +2635,20 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.basicTruthTable('1 || 0 && 0').split('\r\n')[1],'1');
   assert.throws(()=>D.basicTruthTable('A + 1'));
   assert.throws(()=>D.formatLocalXml('<!DOCTYPE x><x/>',()=>{throw Error('must not parse');}),/declarations/);
+}
+
+// Configuration and sequence helpers
+{
+  assert.ok(D.localConfig('ignore','node python secrets').split('\n').includes('!.env.example'));
+  assert.strictEqual(D.localConfig('ignore','node python').match(/dist\//g).length,1);
+  assert.throws(()=>D.localConfig('ignore','constructor'));
+  assert.deepStrictEqual(JSON.parse(D.localConfig('tsconfig','{"include":["src"]}','node')).include,['src']);
+  assert.strictEqual(JSON.parse(D.localConfig('tsconfig','{}','react')).compilerOptions.jsx,'react-jsx');
+  assert.throws(()=>D.localConfig('tsconfig','{"constructor":1}','node'));
+  assert.strictEqual(D.localConfig('envdoc','export A=secret\nB="example"\nA=duplicate'),'A=\nB=');
+  assert.throws(()=>D.localConfig('envdoc','A="secret\nB=not_a_variable\n"'),/Multi-line/);
+  assert.deepStrictEqual(D.translationKeyDiff('{"a/b":{"~x":"y"},"u":true}','{"a/b":{"~x":1},"v":1}'),{missing:['/u'],extra:['/v'],typeMismatch:['/a~1b/~0x']});
+  assert.strictEqual(D.localConfig('number','9007199254740993 -2 3'),'9007199254740993\n9007199254740991\n9007199254740989');
+  assert.strictEqual(D.localConfig('date','2028-02-28 1 3'),'2028-02-28\n2028-02-29\n2028-03-01');
+  assert.throws(()=>D.localConfig('date','2027-02-29 1 3'));
 }

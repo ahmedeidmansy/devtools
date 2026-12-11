@@ -200,6 +200,8 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Descriptive statistics with interpolated quartiles and separate population and sample standard deviation.
 - Decimal/DMS coordinates, GeoJSON structure checks, expression truth tables, and local XML formatter (DTD/entity declarations excluded).
 - Send delimiter converter results directly to the data profiler or pivot table; the destination receives the new separator and data.
+- Gitignore and strict TypeScript starters, names-only environment variable reference, and JSON locale key diff.
+- Separate integer and ISO calendar date sequence generators.
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

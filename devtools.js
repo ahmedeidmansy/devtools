@@ -3621,6 +3621,12 @@
     { search: 'geojson structure validator coordinates polygon features' },
     { search: 'boolean logic truth table generator and or xor' },
     { search: 'xml formatter indent mixed content namespace' },
+    { search: 'gitignore starter generate node python mac windows editor' },
+    { search: 'typescript tsconfig strict noEmit node bundler react starter' },
+    { search: 'env documentation variable name blank example markdown reference' },
+    { search: 'translation locale i18n json key diff missing extra types' },
+    { search: 'integer number sequence start step count big integer' },
+    { search: 'date sequence calendar ISO UTC day step' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7737,6 +7743,24 @@
       w24Profile: "Open result in profiler",
       w24Pivot: "Open result in pivot",
       w24Replace: "Replace the current table with this result?",
+      w25Ignore: "Gitignore starter",
+      w25IgnoreD: "Combine local ignore profiles: node, python, mac, windows, editor and secrets. Review before adding to your repository.",
+      w25Ts: "TypeScript config starter",
+      w25TsD: "Generate strict no-emit tsconfig settings for Node.js, a bundler or React. Optional include and exclude are JSON arrays of paths.",
+      w25Env: "Environment variable reference",
+      w25EnvD: "Extract names from single-line .env assignments to make a blank example or Markdown table. Values are never copied.",
+      w25Locale: "Translation keys diff",
+      w25LocaleD: "Compare JSON language files for missing, extra or differently typed leaf keys. JSON Pointer paths disambiguate nested keys.",
+      w25Seq: "Integer sequence",
+      w25SeqD: "Generate up to 1000 integers from a start, step and count. Supports large integers and negative steps.",
+      w25Dates: "Date sequence",
+      w25DatesD: "Generate ISO calendar dates from a start date, day step and count. Uses UTC to avoid clock changes.",
+      w25Profiles: "Profile names",
+      w25Config: "Include and exclude settings",
+      w25Source: "Source locale JSON",
+      w25Target: "Comparison locale JSON",
+      w25Start: "Start, integer step, count",
+      w25DateInput: "Start date, day step, count",
       genBtn: 'Generate',
     },
     ar: {
@@ -8261,6 +8285,24 @@
       w24Profile: "افتح الناتج في محلّل البيانات",
       w24Pivot: "افتح الناتج في الجدول المحوري",
       w24Replace: "هل تريد استبدال الجدول الحالي بهذا الناتج؟",
+      w25Ignore: "قالب أولي لـ Gitignore",
+      w25IgnoreD: "ادمج مجموعات التجاهل المحلية: node وpython وmac وwindows وeditor وsecrets. راجعها قبل إضافتها للمستودع.",
+      w25Ts: "إعداد TypeScript أولي",
+      w25TsD: "ولّد tsconfig صارمًا دون إخراج للملفات لـ Node.js أو مُجمّع أو React. حقلا include وexclude اختياريان كمصفوفتي مسارات JSON.",
+      w25Env: "مرجع متغيرات البيئة",
+      w25EnvD: "استخرج الأسماء من تعيينات .env أحادية السطر لإنشاء مثال بقيم فارغة أو جدول Markdown. لا تُنسخ أي قيم.",
+      w25Locale: "مقارنة مفاتيح الترجمة",
+      w25LocaleD: "قارن ملفات JSON اللغوية لرصد المفاتيح النهائية المفقودة أو الزائدة أو المختلفة نوعًا. تميّز مسارات JSON Pointer بين المفاتيح المتداخلة.",
+      w25Seq: "تسلسل الأعداد الصحيحة",
+      w25SeqD: "أنشئ حتى 1000 عدد صحيح من البداية والخطوة والعدد. يدعم الأعداد الكبيرة والخطوات السالبة.",
+      w25Dates: "تسلسل التواريخ",
+      w25DatesD: "أنشئ تواريخ ISO من تاريخ بداية وخطوة بالأيام وعدد. يستخدم UTC لتجنب تغيّرات الساعة.",
+      w25Profiles: "أسماء المجموعات",
+      w25Config: "إعدادات include وexclude",
+      w25Source: "JSON للغة المصدر",
+      w25Target: "JSON للغة المقارنة",
+      w25Start: "البداية، الخطوة الصحيحة، العدد",
+      w25DateInput: "تاريخ البداية، خطوة الأيام، العدد",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13278,6 +13320,13 @@
       return formatLocalXml(s[0], function (value) { return new DOMParser().parseFromString(value,'application/xml'); });
     });
 
+    w21Add('w25Ignore', [[S.w25Profiles,'node mac editor secrets']], null, function(s){return localConfig('ignore',s[0]);});
+    w21Add('w25Ts', [[S.w25Config,'{"include":["src/**/*"]}']], [['node','Node.js'],['bundler','Bundler'],['react','React + Bundler']], function(s,m){return localConfig('tsconfig',s[0],m);});
+    w21Add('w25Env', [['.env','API_URL=https://example.org\nPORT=3000']], [['example','.env.example'],['markdown','Markdown']], function(s,m){return localConfig('envdoc',s[0],m);});
+    w21Add('w25Locale', [[S.w25Source,'{"ui":{"title":"Title","submit":"Submit"}}'],[S.w25Target,'{"ui":{"title":"Titre","cancel":"Annuler"}}']], null, function(s){return JSON.stringify(translationKeyDiff(s[0],s[1]),null,2);});
+    w21Add('w25Seq', [[S.w25Start,'10 5 4']], null, function(s){return localConfig('number',s[0]);});
+    w21Add('w25Dates', [[S.w25DateInput,'2028-02-27 1 5']], null, function(s){return localConfig('date',s[0]);});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -15213,6 +15262,67 @@
     return out.join('');
   }
 
+  /* ---- Configuration and sequence helpers ---- */
+  function localConfig(kind, text, mode) {
+    if (text.length > 150000) throw Error('Input exceeds 150000 characters');
+    var rows = text.split(/\r?\n/), obj, result;
+    if (kind === 'ignore') {
+      var sets={node:['node_modules/','dist/','coverage/','*.tsbuildinfo'],python:['__pycache__/','*.py[cod]','.venv/','.pytest_cache/','dist/','*.egg-info/'],mac:['.DS_Store','._*'],windows:['Thumbs.db','Desktop.ini'],editor:['*.swp','*.swo','*~'],secrets:['.env','.env.*','!.env.example']};
+      result = []; text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean).forEach(function(key){if(!Object.prototype.hasOwnProperty.call(sets,key))throw Error('Unknown profile: '+key); result.push.apply(result,sets[key]);});
+      if(!result.length)throw Error('Choose at least one profile');
+      return Array.from(new Set(result)).join('\n');
+    }
+    if (kind === 'tsconfig') {
+      obj = JSON.parse(text || '{}');
+      if(!obj || Array.isArray(obj) || typeof obj !== 'object')throw Error('Expected a JSON object with optional include and exclude arrays');
+      if(Object.keys(obj).some(function(k){return !['include','exclude'].includes(k)||!Array.isArray(obj[k])||!obj[k].every(function(x){return typeof x==='string';});}))throw Error('Only include and exclude string arrays are accepted');
+      var options={target:'ES2022',strict:true,noEmit:true,isolatedModules:true,skipLibCheck:true};
+      if(mode==='node'){options.module='NodeNext';options.moduleResolution='NodeNext';}
+      else{options.module='ESNext';options.moduleResolution='Bundler';}
+      if (mode==='react') options.jsx='react-jsx';
+      return JSON.stringify(Object.assign({compilerOptions:options},obj),null,2);
+    }
+    if (kind === 'envdoc') {
+      var keys = new Set();
+      rows.forEach(function(row,i){var t=row.trim();if(!t||t[0]==='#')return;var m=/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(t);if(!m)throw Error('Expected NAME=VALUE on line '+(i+1));var tail=t.slice(m[0].length).trim(); if (/^["']/.test(tail) && !/^(?:"(?:[^"\\]|\\.)*"|'[^']*')\s*(?:#.*)?$/.test(tail))throw Error('Multi-line or malformed quoted value on line '+(i+1)); if (/\\$/.test(tail))throw Error('Multi-line values are not supported'); keys.add(m[1]);});
+      if(!keys.size)throw Error('No assignments found');
+      return mode==='markdown'?['| Variable | Description |','| --- | --- |'].concat(Array.from(keys,function(k){return '| `'+k+'` | |';})).join('\n'):Array.from(keys,function(k){return k+'=';}).join('\n');
+    }
+    if (kind === 'number') {
+      var p=text.trim().split(/[\s,;]+/);
+      if(p.length!==3||!p.every(function(v){return /^[+-]?\d+$/.test(v)&&v.length<=100;}))throw Error('Enter start, step and count as integers');
+      var count=+p[2];if(!Number.isInteger(count)||count<1||count>1000)throw Error('Count must be 1–1000');
+      var start=BigInt(p[0]), step=BigInt(p[1]);
+      return Array.from({length:count},function(_,i){return String(start+BigInt(i)*step);}).join('\n');
+    }
+    if (kind === 'date') {
+      var parts=text.trim().split(/[\s,;]+/);
+      if(parts.length!==3||!/^\d{4}-\d\d-\d\d$/.test(parts[0])||!/^[-+]?\d{1,5}$/.test(parts[1])||!/^\d{1,4}$/.test(parts[2]))throw Error('Enter YYYY-MM-DD, step in days, and count');
+      var z=new Date(parts[0]+'T00:00:00Z'), n=+parts[2];
+      if(!Number.isFinite(z.getTime())||z.toISOString().slice(0,10)!==parts[0]||n<1||n>1000)throw Error('Invalid starting date or count outside 1–1000');
+      return Array.from({length:n},function(_,i){var d=new Date(z.getTime()+i*+parts[1]*86400000).toISOString();if(d[0]==='+'||d[0]==='-')throw Error('Result is outside years 0000–9999');return d.slice(0,10);}).join('\n');
+    }
+    throw Error('Unsupported tool');
+  }
+  function translationKeyDiff(a,b) {
+    function inspect(text){
+      if(text.length>150000)throw Error('Input exceeds 150000 characters');
+      var root=JSON.parse(text), leaves=new Map();
+      if(!root||typeof root!=='object'||Array.isArray(root))throw Error('Expected a JSON object');
+      function descend(node,p,depth){
+        if(depth>40)throw Error('Too deeply nested');
+        Object.keys(node).forEach(function(k){
+          var value=node[k], path=p+'/'+k.replace(/~/g,'~0').replace(/\//g,'~1');
+          if(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length)descend(value,path,depth+1);
+          else leaves.set(path,value===null?'null':Array.isArray(value)?'array':typeof value);
+        });
+      }
+      descend(root,'',0);return leaves;
+    }
+    var x=inspect(a), y=inspect(b);
+    return {missing:Array.from(x.keys()).filter(function(k){return !y.has(k);}).sort(),extra:Array.from(y.keys()).filter(function(k){return !x.has(k);}).sort(),typeMismatch:Array.from(x.keys()).filter(function(k){return y.has(k)&&x.get(k)!==y.get(k);}).sort()};
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15278,5 +15388,6 @@
            localVcard: localVcard, localIcs: localIcs, localUtm: localUtm, isbnCheck: isbnCheck, geoDistance: geoDistance,
            tableRead: tableRead, tableWrite: tableWrite, tableProfile: tableProfile, tablePivot: tablePivot, describeNumbers: describeNumbers,
            coordinateDms: coordinateDms, coordinateDecimal: coordinateDecimal, geoJsonStructure: geoJsonStructure, basicTruthTable: basicTruthTable, formatLocalXml: formatLocalXml,
+           localConfig: localConfig, translationKeyDiff: translationKeyDiff,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
