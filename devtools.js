@@ -3642,6 +3642,10 @@
     { search: 'alt attribute image accessibility missing checker HTML' },
     { search: 'ean-13 gtin checksum barcode product check digit' },
     { search: 'qr reader decoder image png jpeg webp offline' },
+    { search: 'javascript stack trace parse frames source line column v8 firefox' },
+    { search: 'css custom property variable reference audit declared var fallback' },
+    { search: 'application log severity counts warn debug error json level' },
+    { search: 'json records diff stable id additions deletions order changes dataset' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7838,6 +7842,22 @@
       w29Read: "Read QR code",
       w29Image: "Choose a supported image under 10 MB and 16 megapixels.",
       w29Empty: "QR contains no text.",
+      w30Stack: "JavaScript stack frame parser",
+      w30StackD: "Extract function names, files, lines and columns from common V8 and Firefox stack frames. Does not fetch source maps.",
+      w30Css: "CSS custom property audit",
+      w30CssD: "List declarations and var() references found in pasted CSS. Does not resolve the cascade, imports or escaped identifiers.",
+      w30Log: "Log levels counter",
+      w30LogD: "Count severity labels in plain log lines and JSON lines with a string level field. Unrecognized lines are counted separately.",
+      w30Diff: "Compare JSON records by ID",
+      w30DiffD: "Compare record arrays by a stable string or numeric ID, ignoring array order. Nested arrays inside records keep their order.",
+      w30StackIn: "Pasted stack trace",
+      w30CssIn: "CSS source",
+      w30LogIn: "Pasted log lines",
+      w30Before: "Before JSON array",
+      w30After: "After JSON array",
+      w30Key: "ID field name",
+      w30ReadQr: "Check generated PNG in QR reader",
+      w30ReplaceQr: "Replace the file currently selected in QR reader?",
       genBtn: 'Generate',
     },
     ar: {
@@ -8442,6 +8462,22 @@
       w29Read: "اقرأ رمز QR",
       w29Image: "اختر صورة مدعومة أقل من 10 ميغابايت و16 ميغابكسل.",
       w29Empty: "رمز QR لا يحتوي على نص.",
+      w30Stack: "محلّل إطارات تتبّع JavaScript",
+      w30StackD: "استخرج أسماء الدوال والملفات والأسطر والأعمدة من إطارات V8 وFirefox الشائعة. لا يحمّل خرائط المصدر.",
+      w30Css: "تدقيق متغيرات CSS",
+      w30CssD: "اعرض تعريفات الخصائص المخصصة ومراجع var() في CSS الملصق. لا يحل الكاسكيد أو الاستيرادات أو المعرّفات المهروبة.",
+      w30Log: "عدّ مستويات السجل",
+      w30LogD: "عدّ درجات الخطورة في السطور النصية أو سطور JSON بحقل level نصي. السطور غير المعروفة تُحسب منفصلة.",
+      w30Diff: "مقارنة سجلات JSON حسب المعرّف",
+      w30DiffD: "قارن مصفوفتين من السجلات حسب معرّف رقمي أو نصي ثابت وتجاهل ترتيب السجلات. يبقى ترتيب المصفوفات داخل السجل مهمًا.",
+      w30StackIn: "تتبّع المكدس",
+      w30CssIn: "مصدر CSS",
+      w30LogIn: "سطور السجل",
+      w30Before: "مصفوفة JSON قبل",
+      w30After: "مصفوفة JSON بعد",
+      w30Key: "اسم حقل المعرّف",
+      w30ReadQr: "افحص PNG الناتج في قارئ QR",
+      w30ReplaceQr: "هل تريد استبدال الملف المحدّد في قارئ QR؟",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -9282,8 +9318,13 @@
     var qrDl = el('button', { type: 'button', text: S.qrDl, style: 'display:none' });
     qrIn.id = 'lp-qr-input';
     var qrPng = window.LocalProjects.qrSingleButton(langCode); qrPng.hidden = true;
-    var qrSvgText = '';
-    function qrInvalidate() { qrDl.style.display = 'none'; qrPng.hidden = true; qrPng.qrCode = null; }
+    var qrSvgText = '', qrReceiveImage;
+    var qrVerify = el('button',{type:'button',hidden:'',text:S.w30ReadQr,onclick:async function(){
+      var q=qrPng.qrCode;if(!q)return;
+      try {var blob=await window.LocalProjects.qrSinglePng(q);if(q!==qrPng.qrCode||!qrVerify.isConnected)return;qrReceiveImage(new File([blob],'qr.png',{type:'image/png'}));}
+      catch(e){qrBox.classList.add('err');qrBox.textContent=S.w19Error+e.message;}
+    }});
+    function qrInvalidate() { qrDl.style.display = 'none'; qrPng.hidden = true; qrPng.qrCode = null; qrVerify.hidden=true; }
     qrIn.addEventListener('input', qrInvalidate); qrLevel.addEventListener('change', qrInvalidate);
     wrap.appendChild(el('h2', { text: S.qr }));
     wrap.appendChild(el('p', { class: 'muted', text: S.qrD }));
@@ -9296,8 +9337,8 @@
       qrBox.innerHTML = qrSvgText;
       var sv = qrBox.firstChild; sv.setAttribute('width', '240'); sv.setAttribute('height', '240'); sv.setAttribute('role', 'img'); sv.setAttribute('aria-label', 'QR');
       qrBox.appendChild(el('div', { class: 'muted', text: S.qrInfo.replace('{v}', q.version).replace(/\{n\}/g, q.size).replace('{m}', q.mask) }));
-      qrDl.style.display = ''; qrPng.qrCode = q; qrPng.hidden = false;
-    }, text: S.qrBtn }), qrDl, qrPng]));
+      qrDl.style.display = ''; qrPng.qrCode = q; qrPng.hidden = false; qrVerify.hidden=false;
+    }, text: S.qrBtn }), qrDl, qrPng, qrVerify]));
     qrDl.addEventListener('click', function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([qrSvgText], { type: 'image/svg+xml' })); a.download = 'qr.svg'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     });
@@ -13519,8 +13560,22 @@
         }catch(e){if(id===generation)failure(e.message);}
       }
       file.addEventListener('change',reset);w19Disposers.push(reset);
+      qrReceiveImage=function(image){
+        if(file.files.length&&!window.confirm(S.w30ReplaceQr))return;
+        var dt=new DataTransfer();dt.items.add(image);file.files=dt.files;
+        var section=file.closest('.dtsec');if(section&&section.style.display==='none'){
+          var search=wrap.querySelector('input[type=search]');if(search){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}
+          if(section.style.display==='none'&&location.hash){location.hash='';setTimeout(function(){file.scrollIntoView({block:'center'});file.focus({preventScroll:true});},100);}
+        }
+        file.scrollIntoView({block:'center'});file.focus({preventScroll:true});read();
+      };
       wrap.appendChild(el('h2',{text:S.w29Qr}));wrap.appendChild(el('p',{class:'muted',text:S.w29QrD}));wrap.appendChild(el('div',{class:'dtrow'},[file,button]));wrap.appendChild(text);
     })();
+
+    w21Add('w30Stack', [[S.w30StackIn,'TypeError: Example\n    at run (app.js:12:3)\nrender@view.js:31:7']], null, function(s){return JSON.stringify(stackFrames(s[0]),null,2);});
+    w21Add('w30Css', [[S.w30CssIn,':root { --accent: blue; }\n.card { color: var(--accent); border-color: var(--border, black); }']], null, function(s){return JSON.stringify(cssVariableAudit(s[0]),null,2);});
+    w21Add('w30Log', [[S.w30LogIn,'INFO Ready\n[WARN] Slow request\n{"level":"error","message":"Example"}']], null, function(s){return JSON.stringify(logLevelCount(s[0]),null,2);});
+    w21Add('w30Diff', [[S.w30Before,'[{"id":1,"title":"Draft"},{"id":2,"title":"Old"}]'],[S.w30After,'[{"id":1,"title":"Published"},{"id":3,"title":"New"}]'],[S.w30Key,'id']], null, function(s){if(s[0].length+s[1].length>150000)throw Error(S.w23Limit);return JSON.stringify(jsonRecordChanges(JSON.parse(s[0]),JSON.parse(s[1]),s[2].trim()),null,2);});
 
     var disposeScratch = wb.addScratch(wrap, el, S);
 
@@ -15700,6 +15755,51 @@
     if(!result)throw Error('No QR code found');return result.data;
   }
 
+  /* ---- Local debugging and comparison utilities ---- */
+  function stackFrames(text) {
+    if(text.length>100000)throw Error('Input is too long');var frames=[], skipped=0;
+    text.split(/\r?\n/).forEach(function(line){
+      line=line.trim();if(!line)return;
+      var v=/^at\s+(.+?)\s+\((.+):(\d+):(\d+)\)$/.exec(line)||/^(.+?)@(.+):(\d+):(\d+)$/.exec(line), bare;
+      if(!v&&(bare=/^at\s+(.+):(\d+):(\d+)$/.exec(line)))v=[bare[0],'',bare[1],bare[2],bare[3]];
+      if(v){frames.push({name:v[1],file:v[2],line:+v[3],column:+v[4]});}else skipped++;
+      if(frames.length>500)throw Error('Maximum 500 stack frames');
+    });return {frames:frames,unparsedLines:skipped};
+  }
+  function cssVariableAudit(text) {
+    if(text.length>100000)throw Error('Input is too long');
+    text=text.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,'');
+    var declared=new Set(), refs=new Set(), m;
+    var decl=/(?:^|[;{])\s*(--[A-Za-z0-9_-]+)\s*:/g, ref=/\bvar\(\s*(--[A-Za-z0-9_-]+)(?=\s*[,)]|\s+[,])/g;
+    while((m=decl.exec(text)))declared.add(m[1]);while((m=ref.exec(text)))refs.add(m[1]);
+    return {declared:Array.from(declared).sort(),referenced:Array.from(refs).sort(),notSeenInInput:Array.from(refs).filter(function(k){return !declared.has(k);}).sort(),neverReferencedInInput:Array.from(declared).filter(function(k){return !refs.has(k);}).sort()};
+  }
+  function logLevelCount(text) {
+    if(text.length>250000)throw Error('Input is too long');
+    var counts={trace:0,debug:0,info:0,warn:0,error:0,fatal:0,other:0};
+    text.split(/\r?\n/).forEach(function(l){
+      var line=l.trim();if(!line)return;
+      var level;
+      if(line.startsWith('{')){try{var record=JSON.parse(line);if(record&&typeof record.level==='string')level=record.level;}catch(_){} }
+      else{var m=/^(?:\[[^\]]{1,60}\]\s*|\d{4}-\d\d-\d\d[T ][\d:.+Z-]+\s+)?\[?(TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL)\]?(?=\s|:|$)/i.exec(line); if(m)level=m[1];}
+      level=String(level||'other').toLowerCase();if(level==='warning')level='warn';if(!Object.prototype.hasOwnProperty.call(counts,level))level='other';counts[level]++;
+    });return counts;
+  }
+  function jsonRecordChanges(a,b,key) {
+    if(!key||key.length>100)throw Error('Enter the field used as an ID');
+    function indexed(rows){
+      if(!Array.isArray(rows)||rows.length>1000)throw Error('Expected an array with up to 1000 records');var index=new Map();
+      rows.forEach(function(r){if(!r||Array.isArray(r)||typeof r!=='object'||!Object.prototype.hasOwnProperty.call(r,key)||!['number','string'].includes(typeof r[key]))throw Error('Every record needs a string or number ID');if(index.has(r[key]))throw Error('Duplicate ID');index.set(r[key],r);});return index;
+    }
+    function equivalent(x,y,d){
+      if(d>40)throw Error('Record nesting is too deep');if(x===y)return true;
+      if(!x||!y||typeof x!=='object'||typeof y!=='object'||Array.isArray(x)!==Array.isArray(y))return false;
+      var keys=Object.keys(x);return keys.length===Object.keys(y).length&&keys.every(function(k){return Object.prototype.hasOwnProperty.call(y,k)&&equivalent(x[k],y[k],d+1);});
+    }
+    var x=indexed(a),y=indexed(b),out={added:[],removed:[],changed:[],unchanged:[]};
+    x.forEach(function(r,id){if(!y.has(id))out.removed.push(id);else out[equivalent(r,y.get(id),0)?'unchanged':'changed'].push(id);});y.forEach(function(_,id){if(!x.has(id))out.added.push(id);});return out;
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15770,5 +15870,6 @@
            schemaTsSubset: schemaTsSubset, previewJsonEdits: previewJsonEdits, intlNumberPreview: intlNumberPreview,
            polynomialRoots: polynomialRoots, matrixMath: matrixMath, combinationsExact: combinationsExact, interpolateSamples: interpolateSamples,
            staticHreflang: staticHreflang, pageImageAltReport: pageImageAltReport, productCheckDigit: productCheckDigit, localQrImage: localQrImage,
+           stackFrames: stackFrames, cssVariableAudit: cssVariableAudit, logLevelCount: logLevelCount, jsonRecordChanges: jsonRecordChanges,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

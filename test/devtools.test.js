@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 265, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 269, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 265);
+assert.strictEqual(D.TOOLS_META.length, 269);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 265);
+assert.strictEqual(D.TOOLS_META.length, 269);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2702,4 +2702,14 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.deepStrictEqual(D.productCheckDigit('400638133393'),{digits:'4006381333931',checkDigit:1,valid:null});
   assert.strictEqual(D.productCheckDigit('4006381333930').valid,false);
   assert.throws(()=>D.localQrImage(new Uint8ClampedArray(4),1,1,()=>null),/No QR/);
+}
+
+// Local debugging and record comparison
+{
+  assert.deepStrictEqual(D.stackFrames('TypeError: sample\n at f (x.js:2:3)\nf@z.js:4:5'),{frames:[{name:'f',file:'x.js',line:2,column:3},{name:'f',file:'z.js',line:4,column:5}],unparsedLines:1});
+  const css=D.cssVariableAudit(':root { --a: 2; /* --x: ignored; */ } a {color:var(--a); outline:var(--missing,red); content:"var(--ignored)"}');
+  assert.deepStrictEqual(css.declared,['--a']); assert.deepStrictEqual(css.notSeenInInput,['--missing']);
+  assert.deepStrictEqual(D.logLevelCount('[WARN] slow\n2026-01-15T12:00Z INFO ok\n{"level":"error"}\nother'),{trace:0,debug:0,info:1,warn:1,error:1,fatal:0,other:1});
+  assert.deepStrictEqual(D.jsonRecordChanges([{id:1,a:2,b:3},{id:2}], [{id:3},{id:1,b:3,a:2}], 'id'),{added:[3],removed:[2],changed:[],unchanged:[1]});
+  assert.throws(()=>D.jsonRecordChanges([{id:1},{id:1}],[],'id'));
 }

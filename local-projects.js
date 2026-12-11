@@ -333,8 +333,9 @@
     return c;
   }
   function canvasBlob(c){return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('PNG not available')),'image/png'));}
+  function qrSinglePng(q){return canvasBlob(qrCanvas(q));}
   function qrSingleButton(lang){return button('lp-qr-png',qtr(lang)[0],async()=>{
-    const q=document.getElementById('lp-qr-png').qrCode;if(q)download('qr.png',await canvasBlob(qrCanvas(q)),'image/png');
+    const q=document.getElementById('lp-qr-png').qrCode;if(q)download('qr.png',await qrSinglePng(q),'image/png');
   });}
   function qrBatchUI(lang,level,encode,svg){
     const t=qtr(lang), form=E('details',{class:'lp-box'}), rows=area('lp-qr-batch',t[3],5), p=status('lp-qr-status');
@@ -513,5 +514,5 @@
     chooser.addEventListener('change',set);set();
     return [E('h2',{text:s[10]}),info(s[11]),label(s[12],chooser),note,link,out,row(button('lp-recipe-copy',s[16],async()=>{p.textContent=await copy(out)?tr(lang)[6]:tr(lang)[7];}),button('lp-recipe-save',s[17],()=>download(recipes[chooser.value].file,out.value,'application/octet-stream'))),p];
   }
-  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronReview,cronUI,diagramRender,diagramUI,diagramName,qrSingleButton,qrBatchUI,studioUI,gitRows,gitMerge,gitUI,recipesUI};
+  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronReview,cronUI,diagramRender,diagramUI,diagramName,qrSingleButton,qrSinglePng,qrBatchUI,studioUI,gitRows,gitMerge,gitUI,recipesUI};
 });
