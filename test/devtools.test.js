@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 131, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 133, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 131);
+assert.strictEqual(D.TOOLS_META.length, 133);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 131);
+assert.strictEqual(D.TOOLS_META.length, 133);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2094,4 +2094,38 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
     assert.ok(sw.indexOf('vendor/prettier/standalone.js') >= 0, 'prettier files precached for offline');
     console.log('vendored prettier ok');
   });
+})().catch(function (e) { console.error(e); process.exit(1); });
+
+// OpenPGP encrypt + detached verify (vendored OpenPGP.js 6.3.3)
+(async () => {
+  const fs = require('fs'), path = require('path');
+  (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'vendor', 'openpgp', 'openpgp.min.js'), 'utf8'));
+  /* global openpgp */
+  const pair = await openpgp.generateKey({ userIDs: [{ name: 'T', email: 't@example.com' }], curve: 'ed25519', passphrase: 'pw' });
+  const priv = await openpgp.decryptKey({ privateKey: await openpgp.readPrivateKey({ armoredKey: pair.privateKey }), passphrase: 'pw' });
+  const pair2 = await openpgp.generateKey({ userIDs: [{ name: 'U', email: 'u@example.com' }], curve: 'ed25519' });
+  const enc = await D.pgpEncrypt(openpgp, pair.publicKey, 'pgp roundtrip');
+  assert.ok(enc.ok, 'pgpEncrypt ok');
+  assert.ok(enc.out.indexOf('BEGIN PGP MESSAGE') >= 0, 'armored message');
+  const dec = await openpgp.decrypt({ message: await openpgp.readMessage({ armoredMessage: enc.out }), decryptionKeys: priv });
+  assert.strictEqual(dec.data, 'pgp roundtrip', 'decrypt roundtrip');
+  const bad = await D.pgpEncrypt(openpgp, 'not a key', 'x');
+  assert.ok(!bad.ok && bad.err.length > 0, 'bad key rejected');
+  const sig = await openpgp.sign({ message: await openpgp.createMessage({ text: 'signed data' }), signingKeys: priv, detached: true });
+  const v1 = await D.pgpVerify(openpgp, pair.publicKey, 'signed data', sig);
+  assert.ok(v1.ok && v1.valid, 'valid signature accepted');
+  assert.ok(/^[0-9A-F]{16}$/.test(v1.keyid), 'keyid reported');
+  const v2 = await D.pgpVerify(openpgp, pair.publicKey, 'signed data!', sig);
+  assert.ok(v2.ok && !v2.valid, 'tampered data rejected');
+  const v3 = await D.pgpVerify(openpgp, pair2.publicKey, 'signed data', sig);
+  assert.ok(v3.ok ? !v3.valid : true, 'wrong key not valid');
+  const v4 = await D.pgpVerify(openpgp, pair.publicKey, 'signed data', 'garbage');
+  assert.ok(!v4.ok || v4.valid === false, 'garbage signature not valid');
+  const sw2 = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert.ok(sw2.indexOf('vendor/openpgp/openpgp.min.js') >= 0, 'openpgp precached for offline');
+  const licOg = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'openpgp', 'LICENSE'), 'utf8');
+  assert.ok(/LESSER GENERAL PUBLIC LICENSE/.test(licOg), 'LGPL text shipped');
+  const gplTxt = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'openpgp', 'gpl-3.0.txt'), 'utf8');
+  assert.ok(/GNU GENERAL PUBLIC LICENSE/.test(gplTxt), 'GPL-3.0 text shipped');
+  console.log('openpgp vendored tools ok');
 })().catch(function (e) { console.error(e); process.exit(1); });

@@ -105,6 +105,8 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - SVG to JSX component converter (attribute mapping, style objects, scripts refused)
 - DNS record types reference (static content, no lookups)
 - JavaScript formatter (Prettier 3.4.2, MIT, vendored and lazy-loaded; offline use after first load depends on the browser's service worker cache)
+- OpenPGP encrypt: encrypt a message to a recipient's public key (OpenPGP.js 6.3.3, LGPL-3.0, vendored with license text and source in vendor/openpgp/; public keys only, no private keys requested or stored)
+- OpenPGP detached signature verify: check a detached signature against the exact data and the signer's public key; reports validity and key ID, not identity or trust
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

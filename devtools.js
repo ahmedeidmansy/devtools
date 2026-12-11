@@ -3508,6 +3508,8 @@
     { search: 'svg jsx react component convert stroke-width className تحويل مكوّن' },
     { search: 'dns record types reference a aaaa cname mx txt srv caa سجلات مرجع' },
     { search: 'javascript formatter prettier beautify minify lazy local vendored منسّق جافاسكريبت' },
+    { search: 'openpgp pgp encrypt public key message armor recipient gpg تشفير مفتاح عام' },
+    { search: 'openpgp pgp verify detached signature public key check gpg تحقق توقيع منفصل' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7299,6 +7301,11 @@
       palFile: 'Choose image', palNone: 'No visible pixels found.',
       jsf: 'JavaScript formatter (Prettier)', jsfD: 'Formats JavaScript with Prettier 3.4.2 (MIT), vendored on this site and loaded from its own files the first time you use it. No code leaves your device. Offline use after the first load depends on the service worker cache in your browser.',
       jsfGo: 'Format', jsfLoad: 'Loading the formatter…', jsfErr: 'Format failed: ',
+      pge: 'OpenPGP encrypt', pgeD: 'Encrypts a message to a recipient\'s public key with OpenPGP.js 6.3.3, vendored on this site and loaded from its own files the first time you use it. Everything happens on your device; the tool never asks for, uses or stores private keys. Offline use after the first load depends on the service worker cache in your browser.',
+      pgeKey: 'Recipient public key (ASCII-armored)', pgeMsg: 'Message to encrypt', pgeGo: 'Encrypt', pgeLoad: 'Loading OpenPGP.js…', pgeErr: 'OpenPGP: ',
+      pgeLic: 'Uses OpenPGP.js 6.3.3 under LGPL-3.0; license text and source ship in vendor/openpgp/ in this site\'s repository.',
+      pgv: 'OpenPGP detached signature verify', pgvD: 'Checks a detached signature against the exact signed data and the signer\'s public key, with the same local OpenPGP.js. A match only proves the signature fits this data and key; it is not an identity or trust judgment.',
+      pgvKey: 'Signer public key (ASCII-armored)', pgvData: 'Signed data (exact text)', pgvSig: 'Detached signature (ASCII-armored)', pgvGo: 'Verify', pgvLoad: 'Loading OpenPGP.js…', pgvOk: 'Signature valid', pgvBad: 'Signature INVALID', pgvErr: 'OpenPGP: ',
       xc: 'X.509 certificate inspector', xcD: 'Parses a PEM certificate on your device: subject, issuer, serial, validity window, public key, SANs, key usage and SHA-256 fingerprint. Display only: parsing shows contents, it does not verify the signature, the chain or revocation.',
       xcErr: 'Certificate: ',
       s2c: 'SVG to JSX component', s2cD: 'Rewrites SVG markup as a React component using strict tag, attribute and style allowlists: anything active, external or unknown is rejected with a named reason. Output is text for you to review.',
@@ -7615,6 +7622,11 @@
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
       jsf: 'منسّق JavaScript (Prettier)', jsfD: 'ينسّق JavaScript بـ Prettier 3.4.2 (MIT)، مضمّنًا في هذا الموقع ويُحمَّل من ملفاته عند أول استخدام. لا تغادر الشيفرة جهازك. العمل دون اتصال بعد التحميل الأول يعتمد على ذاكرة service worker في متصفّحك.',
       jsfGo: 'نسّق', jsfLoad: 'يحمّل المنسّق…', jsfErr: 'فشل التنسيق: ',
+      pge: 'تشفير OpenPGP', pgeD: 'يشفّر رسالة بمفتاح المستلم العام عبر OpenPGP.js 6.3.3، المضمّنة في هذا الموقع وتُحمَّل من ملفاته عند أول استخدام. كل شيء يحدث على جهازك؛ الأداة لا تطلب أو تستخدم أو تخزّن مفاتيح خاصة أبدًا. العمل دون اتصال بعد التحميل الأول يعتمد على ذاكرة service worker في متصفّحك.',
+      pgeKey: 'المفتاح العام للمستلم (ASCII-armored)', pgeMsg: 'الرسالة المراد تشفيرها', pgeGo: 'شفّر', pgeLoad: 'يحمّل OpenPGP.js…', pgeErr: 'OpenPGP: ',
+      pgeLic: 'يستخدم OpenPGP.js 6.3.3 بموجب LGPL-3.0؛ نص الترخيص والكود المصدري في vendor/openpgp/ داخل مستودع هذا الموقع.',
+      pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
+      pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
       xcErr: 'شهادة: ',
       s2c: 'SVG إلى مكوّن JSX', s2cD: 'يعيد كتابة ترميز SVG كمكوّن React بقوائم سماح صارمة للوسوم والخصائص والأنماط: أي شيء نشط أو خارجي أو مجهول يُرفض بسبب مسمّى. الناتج نصّ لتراجعه.',
@@ -11172,6 +11184,70 @@
     ]));
     wrap.appendChild(jsfOut);
 
+    /* ---- OpenPGP encrypt + detached verify (lazy-loaded OpenPGP.js) UI ---- */
+    function pgpLoadLib() {
+      if (window.openpgp) return Promise.resolve();
+      if (window.__pgpLoading) return window.__pgpLoading;
+      window.__pgpLoading = new Promise(function (res, rej) {
+        var sc = document.createElement('script');
+        sc.src = 'vendor/openpgp/openpgp.min.js';
+        sc.onload = function () { res(); };
+        sc.onerror = function () { rej(new Error('load failed: vendor/openpgp/openpgp.min.js')); };
+        document.head.appendChild(sc);
+      });
+      return window.__pgpLoading;
+    }
+    wrap.appendChild(el('h2', { text: S.pge }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pgeD }));
+    var pgeKey = el('textarea', { class: 'dt', placeholder: '-----BEGIN PGP PUBLIC KEY BLOCK-----', 'aria-label': S.pgeKey, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px;font-family:ui-monospace,monospace' });
+    var pgeMsg = el('textarea', { class: 'dt', placeholder: S.pgeMsg, 'aria-label': S.pgeMsg, spellcheck: 'false', style: 'min-height:70px' });
+    var pgeOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(pgeKey);
+    wrap.appendChild(pgeMsg);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.pgeGo, onclick: function () {
+        if (!pgeKey.value.trim() || !pgeMsg.value) { pgeOut.classList.remove('err'); pgeOut.textContent = ''; return; }
+        pgeOut.classList.remove('err'); pgeOut.textContent = S.pgeLoad;
+        pgpLoadLib().then(function () {
+          return pgpEncrypt(window.openpgp, pgeKey.value.trim(), pgeMsg.value);
+        }).then(function (r) {
+          if (r.ok) { pgeOut.classList.remove('err'); pgeOut.textContent = r.out; }
+          else { pgeOut.classList.add('err'); pgeOut.textContent = S.pgeErr + r.err; }
+        }, function (e) {
+          pgeOut.classList.add('err'); pgeOut.textContent = S.pgeErr + String((e && e.message) || e);
+        });
+      } })
+    ]));
+    wrap.appendChild(pgeOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.pgeLic, style: 'font-size:.8em' }));
+
+    wrap.appendChild(el('h2', { text: S.pgv }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pgvD }));
+    var pgvKey = el('textarea', { class: 'dt', placeholder: '-----BEGIN PGP PUBLIC KEY BLOCK-----', 'aria-label': S.pgvKey, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px;font-family:ui-monospace,monospace' });
+    var pgvData = el('textarea', { class: 'dt', placeholder: S.pgvData, 'aria-label': S.pgvData, dir: 'ltr', spellcheck: 'false', style: 'min-height:60px' });
+    var pgvSig = el('textarea', { class: 'dt', placeholder: '-----BEGIN PGP SIGNATURE-----', 'aria-label': S.pgvSig, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px;font-family:ui-monospace,monospace' });
+    var pgvOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(pgvKey);
+    wrap.appendChild(pgvData);
+    wrap.appendChild(pgvSig);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.pgvGo, onclick: function () {
+        if (!pgvKey.value.trim() || !pgvSig.value.trim() || !pgvData.value) { pgvOut.classList.remove('err'); pgvOut.textContent = ''; return; }
+        pgvOut.classList.remove('err'); pgvOut.textContent = S.pgvLoad;
+        pgpLoadLib().then(function () {
+          return pgpVerify(window.openpgp, pgvKey.value.trim(), pgvData.value, pgvSig.value.trim());
+        }).then(function (r) {
+          if (!r.ok) { pgvOut.classList.add('err'); pgvOut.textContent = S.pgvErr + r.err; return; }
+          if (r.valid) { pgvOut.classList.remove('err'); pgvOut.textContent = S.pgvOk + (r.keyid ? ' · key ' + r.keyid : ''); }
+          else { pgvOut.classList.add('err'); pgvOut.textContent = S.pgvBad; }
+        }, function (e) {
+          pgvOut.classList.add('err'); pgvOut.textContent = S.pgvErr + String((e && e.message) || e);
+        });
+      } })
+    ]));
+    wrap.appendChild(pgvOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.pgeLic, style: 'font-size:.8em' }));
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -11277,6 +11353,36 @@
     return wrap;
   }
 
+  /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
+  function pgpEncrypt(ogp, pubArmored, text) {
+    return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
+      return ogp.createMessage({ text: text }).then(function (msg) {
+        return ogp.encrypt({ message: msg, encryptionKeys: key, format: 'armored' });
+      });
+    }).then(function (out) {
+      return { ok: true, out: out };
+    }, function (e) {
+      return { ok: false, err: String((e && e.message) || e) };
+    });
+  }
+  function pgpVerify(ogp, pubArmored, data, sigArmored) {
+    return Promise.all([ogp.readKey({ armoredKey: pubArmored }), ogp.readSignature({ armoredSignature: sigArmored })]).then(function (parts) {
+      return ogp.createMessage({ text: data }).then(function (msg) {
+        return ogp.verify({ message: msg, signature: parts[1], verificationKeys: parts[0], format: 'utf8' });
+      });
+    }).then(function (res) {
+      var sig = res.signatures && res.signatures[0];
+      if (!sig) return { ok: true, valid: false };
+      return Promise.resolve(sig.verified).then(function (v) {
+        return { ok: true, valid: !!v, keyid: (sig.keyID && sig.keyID.toHex) ? sig.keyID.toHex().toUpperCase() : '' };
+      }, function () {
+        return { ok: true, valid: false };
+      });
+    }, function (e) {
+      return { ok: false, err: String((e && e.message) || e) };
+    });
+  }
+
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
            urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, UUID_NIL: UUID_NIL, UUID_MAX: UUID_MAX, uuidFormat: uuidFormat, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
            bkEscape: bkEscape, bkUnescape: bkUnescape,
@@ -11298,5 +11404,6 @@
            tomlParse: tomlParse, tomlStringify: tomlStringify, xmlParse: xmlParse, xmlStringify: xmlStringify, xmlEscapeText: xmlEscapeText,
            urlParseParts: urlParseParts, hotpCode: hotpCode, totpCode: totpCode, passwordStrength: passwordStrength,
            uuid7: uuid7, idInfo: idInfo, contrastRatio: contrastRatio, HTTP_STATUS: HTTP_STATUS, httpStatusRows: httpStatusRows,
-           jsonToCode: jsonToCode, jwtVerifyHs256: jwtVerifyHs256, pemWrap: pemWrap, rsaKeyPairPEM: rsaKeyPairPEM };
+           jsonToCode: jsonToCode, jwtVerifyHs256: jwtVerifyHs256, pemWrap: pemWrap, rsaKeyPairPEM: rsaKeyPairPEM,
+           pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
