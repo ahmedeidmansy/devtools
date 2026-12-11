@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 94, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 102, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 94);
+assert.strictEqual(D.TOOLS_META.length, 102);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 94);
+assert.strictEqual(D.TOOLS_META.length, 102);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1524,4 +1524,58 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(so.saved > 0 && so.pct > 0);
   assert.strictEqual(D.svgOptimize('no svg here').ok, false);
   console.log('wave-4 additions ok');
+})();
+
+// ---- 2026-12-11 wave-5 additions ----
+(function () {
+  // IPv6
+  var i6 = D.ipv6Info('2001:db8::ff00:42:8329');
+  assert.strictEqual(i6.compressed, '2001:db8::ff00:42:8329');
+  assert.strictEqual(i6.full, '2001:0db8:0000:0000:0000:ff00:0042:8329');
+  assert.strictEqual(D.ipv6Info('::1').compressed, '::1');
+  assert.strictEqual(D.ipv6Info('::ffff:192.168.1.10').mapped, '192.168.1.10');
+  assert.strictEqual(D.ipv6Info('fe80::1%eth0').ok, false);
+  assert.strictEqual(D.ipv4ToMapped('192.168.1.10').mapped, '::ffff:c0a8:10a');
+  assert.strictEqual(D.ipv4ToMapped('999.1.1.1').ok, false);
+  // IDN / punycode (RFC 3492 vectors)
+  assert.strictEqual(D.punyEncode('münchen'), 'mnchen-3ya');
+  assert.strictEqual(D.punyEncode('bücher'), 'bcher-kva');
+  assert.strictEqual(D.punyEncode('mañana'), 'maana-pta');
+  assert.strictEqual(D.punyEncode('例え'), 'r8jz45g');
+  assert.strictEqual(D.punyEncode('☃'), 'n3h');
+  assert.strictEqual(D.punyDecode('mnchen-3ya'), 'münchen');
+  assert.strictEqual(D.punyDecode(D.punyEncode('مثال')), 'مثال');
+  assert.strictEqual(D.idnToPunycode('bücher.de').out, 'xn--bcher-kva.de');
+  assert.strictEqual(D.idnToPunycode('example.com').out, 'example.com');
+  var back = D.punycodeToIdn('xn--bcher-kva.de');
+  assert.strictEqual(back.out, 'bücher.de'); assert.strictEqual(back.homograph, true);
+  // Markdown tables
+  var mdt = D.mdTableParse('| name | role |\n| --- | --- |\n| Ann | dev |\n| Bob | ops |');
+  assert.deepStrictEqual(mdt.header, ['name', 'role']);
+  assert.strictEqual(mdt.rows.length, 2);
+  assert.deepStrictEqual(JSON.parse(D.mdTableToJSON('| a \\| b | c |\n| --- | --- |\n| 1 | 2 |').out), [{'a | b': '1', c: '2'}]);
+  assert.strictEqual(D.mdTableToCSV('| a |\n| --- |\n| "x,y" |').out, 'a\n"""x,y"""\n');
+  assert.strictEqual(D.mdTableParse('| a |\n| 1 |').ok, false);
+  var jm = D.jsonToMdTable('[{"a":1,"b":"x|y"},{"a":2}]');
+  assert.ok(/\| a \| b \|/.test(jm.out) && /x\\\|y/.test(jm.out) && /\| 2 \|  \|/.test(jm.out));
+  assert.strictEqual(D.jsonToMdTable('{}').ok, false);
+  // email headers
+  var em = 'From: a@a.com\nTo: b@b.com\nSubject: Test\n\nbody';
+  var ea = D.emailHeadersAnalyze(em);
+  assert.strictEqual(ea.key.from, 'a@a.com');
+  var em2 = 'Received: from mta.a.com (mta.a.com [1.2.3.4]) by mx.b.com; Fri, 11 Dec 2026 10:00:00 +0000\nReceived: from client by mta.a.com; Fri, 11 Dec 2026 09:59:50 +0000\nAuthentication-Results: mx.b.com; spf=fail smtp.mailfrom=a.com; dkim=pass header.d=a.com; dmarc=none\nDKIM-Signature: v=1; d=a.com; s=sel\nFrom: a@a.com';
+  var ea2 = D.emailHeadersAnalyze(em2);
+  assert.strictEqual(ea2.hops.length, 2);
+  assert.strictEqual(ea2.hops[1].delayS, 10);
+  assert.strictEqual(ea2.auth.spf, 'fail'); assert.strictEqual(ea2.auth.dkim, 'pass'); assert.strictEqual(ea2.auth.dmarc, 'none');
+  assert.strictEqual(ea2.auth.dkimDomain, 'a.com');
+  assert.strictEqual(D.emailHeadersAnalyze('no headers at all\n').ok, false);
+  // morse
+  assert.strictEqual(D.morseEncode('SOS'), '... --- ...');
+  assert.strictEqual(D.morseEncode('hi there'), '.... .. / - .... . .-. .');
+  assert.strictEqual(D.morseDecode('... --- ...').out, 'SOS');
+  assert.strictEqual(D.morseDecode('.... .. / - .... . .-. .').out, 'HI THERE');
+  assert.strictEqual(D.morseDecode('......').ok, false);
+  assert.strictEqual(D.morseDecode(D.morseEncode('Attack at dawn 123')).out, 'ATTACK AT DAWN 123');
+  console.log('wave-5 additions ok');
 })();

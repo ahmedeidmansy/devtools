@@ -3471,6 +3471,14 @@
     { search: 'robots.txt tester parser allow disallow crawler روبوتات محركات بحث فحص' },
     { search: 'open graph twitter card meta tags builder social preview وسوم مشاركة روابط معاينة' },
     { search: 'svg optimizer minify compress vector تحسين ضغط رسوم' },
+    { search: 'ipv6 address expand compress ipv4 mapped converter عنوان شبكة تحويل' },
+    { search: 'idn punycode internationalized domain converter نطاق عربي دولي تحويل' },
+    { search: 'markdown table csv json converter جدول ماركداون تحويل' },
+    { search: 'file hash checksum sha256 verify integrity بصمة ملف تحقق سلامة' },
+    { search: 'email headers analyzer received spf dkim dmarc hops ترويسات بريد تحليل' },
+    { search: 'morse code encode decode translator مورس شفرة تحويل' },
+    { search: 'keyboard event keycode inspector javascript keys لوحة مفاتيح أزرار فحص' },
+    { search: 'color palette from image dominant colors extract ألوان صورة استخراج لوحة' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -5548,6 +5556,278 @@
     return { ok: true, out: s, saved: before - s.length, pct: before ? Math.round((1 - s.length / before) * 100) : 0 };
   }
 
+  /* ---- 2026-12-11 wave 5: IPv6 tools, IDN/punycode, Markdown tables, file hash,
+     email header analyzer, morse, keyboard events, image palette ---- */
+
+  /* IPv6 expand / compress / IPv4-mapped conversion */
+  function ipv6Expand(addr) {
+    var s = String(addr).trim().toLowerCase();
+    var v4 = null, m = /^(.*):(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+    if (m) {
+      var o = [+m[2], +m[3], +m[4], +m[5]];
+      if (o.some(function (x) { return x > 255; })) return { ok: false, err: 'IPv4 octet above 255' };
+      v4 = [(o[0] << 8) | o[1], (o[2] << 8) | o[3]];
+      s = m[1] === '' || m[1] === ':' ? ':' : m[1];
+    }
+    var halves = s.split('::');
+    if (halves.length > 2) return { ok: false, err: 'more than one ::' };
+    var left = halves[0] ? halves[0].split(':') : [];
+    var right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+    if (halves.length === 1) right = [];
+    var total = left.length + right.length + (v4 ? 2 : 0);
+    if (halves.length === 1 && total !== 8) return { ok: false, err: 'expected 8 groups (or a ::)' };
+    if (total > 8) return { ok: false, err: 'too many groups' };
+    var groups = [];
+    function grp(g) {
+      if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+      return parseInt(g, 16);
+    }
+    for (var i = 0; i < left.length; i++) { var a = grp(left[i]); if (a === null) return { ok: false, err: 'bad group "' + left[i] + '"' }; groups.push(a); }
+    if (halves.length === 2) { while (groups.length + right.length + (v4 ? 2 : 0) < 8) groups.push(0); }
+    for (var j = 0; j < right.length; j++) { var b = grp(right[j]); if (b === null) return { ok: false, err: 'bad group "' + right[j] + '"' }; groups.push(b); }
+    if (v4) { groups.push(v4[0]); groups.push(v4[1]); }
+    if (groups.length !== 8) return { ok: false, err: 'expected 8 groups' };
+    return { ok: true, groups: groups };
+  }
+  function ipv6Compress(groups) {
+    var hex = groups.map(function (g) { return g.toString(16); });
+    var bestStart = -1, bestLen = 0, i = 0;
+    while (i < 8) {
+      if (groups[i] !== 0) { i++; continue; }
+      var j = i;
+      while (j < 8 && groups[j] === 0) j++;
+      if (j - i > bestLen) { bestLen = j - i; bestStart = i; }
+      i = j;
+    }
+    if (bestLen >= 2) {
+      var l = hex.slice(0, bestStart).join(':'), r = hex.slice(bestStart + bestLen).join(':');
+      return l + '::' + r;
+    }
+    return hex.join(':');
+  }
+  function ipv6Full(groups) { return groups.map(function (g) { return ('000' + g.toString(16)).slice(-4); }).join(':'); }
+  function ipv6Info(addr) {
+    var r = ipv6Expand(addr);
+    if (!r.ok) return r;
+    var g = r.groups;
+    var out = { ok: true, compressed: ipv6Compress(g), full: ipv6Full(g) };
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0xffff) {
+      out.mapped = (g[6] >> 8) + '.' + (g[6] & 255) + '.' + (g[7] >> 8) + '.' + (g[7] & 255);
+    }
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0 && !(g[6] === 0 && g[7] === 1)) {
+      out.compat = (g[6] >> 8) + '.' + (g[6] & 255) + '.' + (g[7] >> 8) + '.' + (g[7] & 255);
+    }
+    return out;
+  }
+  function ipv4ToMapped(addr) {
+    var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(addr).trim());
+    if (!m) return { ok: false, err: 'expected IPv4 like 192.168.1.10' };
+    var o = [+m[1], +m[2], +m[3], +m[4]];
+    if (o.some(function (x) { return x > 255; })) return { ok: false, err: 'octet above 255' };
+    var g = [0, 0, 0, 0, 0, 0xffff, (o[0] << 8) | o[1], (o[2] << 8) | o[3]];
+    return { ok: true, mapped: ipv6Compress(g), full: ipv6Full(g) };
+  }
+
+  /* IDN ↔ punycode (RFC 3492) */
+  function punyEncode(str) {
+    var input = Array.from(String(str)), out = [], basic = 0, i;
+    for (i = 0; i < input.length; i++) { if (input[i].codePointAt(0) < 0x80) { out.push(input[i]); basic++; } }
+    var h = basic, n = 0x80, delta = 0, bias = 72;
+    function adapt(d, num, first) { var k = 0, base = 36, tmin = 1, tmax = 26, skew = 38, damp = 700; d = first ? Math.floor(d / damp) : d >> 1; d += Math.floor(d / num); for (; d > ((base - tmin) * tmax) >> 1; k += base) d = Math.floor(d / (base - tmin)); return Math.floor(k + (base - tmin + 1) * d / (d + skew)); }
+    function codeFor(d) { return d < 26 ? String.fromCharCode(97 + d) : String.fromCharCode(48 + d - 26); }
+    if (basic > 0 && h < input.length) out.push('-');
+    while (h < input.length) {
+      var m = Infinity;
+      for (i = 0; i < input.length; i++) { var c = input[i].codePointAt(0); if (c >= n && c < m) m = c; }
+      if (m - n > Math.floor((0x7fffffff - delta) / (h + 1))) return null;
+      delta += (m - n) * (h + 1); n = m;
+      for (i = 0; i < input.length; i++) {
+        var cp = input[i].codePointAt(0);
+        if (cp < n) { if (++delta === 0) return null; }
+        else if (cp === n) {
+          var q = delta;
+          for (var k = 36; ; k += 36) {
+            var t = k <= bias ? 1 : k >= bias + 26 ? 26 : k - bias;
+            if (q < t) { out.push(codeFor(q)); break; }
+            out.push(codeFor(t + ((q - t) % (36 - t))));
+            q = Math.floor((q - t) / (36 - t));
+          }
+          bias = adapt(delta, h + 1, h === basic);
+          delta = 0; h++;
+        }
+      }
+      delta++; n++;
+    }
+    return out.join('');
+  }
+  function punyDigit(c) { return c >= '0' && c <= '9' ? c.charCodeAt(0) - 22 : c.charCodeAt(0) - 97; }
+  function punyDecode(str) {
+    var out = [], i;
+    var b = str.lastIndexOf('-');
+    if (b >= 0) { for (i = 0; i < b; i++) { var cc = str.charCodeAt(i); if (cc >= 0x80) return null; out.push(String.fromCharCode(cc)); } str = str.slice(b + 1); }
+    var n = 0x80, idx = 0, bias = 72;
+    function adapt(d, num, first) { var k = 0, base = 36, tmin = 1, tmax = 26, skew = 38, damp = 700; d = first ? Math.floor(d / damp) : d >> 1; d += Math.floor(d / num); for (; d > ((base - tmin) * tmax) >> 1; k += base) d = Math.floor(d / (base - tmin)); return Math.floor(k + (base - tmin + 1) * d / (d + skew)); }
+    var pos = 0;
+    while (pos < str.length) {
+      var oldi = idx, w = 1;
+      for (var k = 36; ; k += 36) {
+        if (pos >= str.length) return null;
+        var digit = punyDigit(str[pos++].toLowerCase());
+        if (digit < 0) return null;
+        idx += digit * w;
+        var t = k <= bias ? 1 : k >= bias + 26 ? 26 : k - bias;
+        if (digit < t) break;
+        w *= 36 - t;
+      }
+      bias = adapt(idx - oldi, out.length + 1, oldi === 0);
+      n += Math.floor(idx / (out.length + 1));
+      idx = idx % (out.length + 1);
+      out.splice(idx, 0, String.fromCodePoint(n));
+      idx++;
+    }
+    return out.join('');
+  }
+  function idnToPunycode(domain) {
+    var labels = String(domain).trim().replace(/^\./, '').split('.');
+    var out = labels.map(function (l) {
+      if (!l) return null;
+      if (/^[\x00-\x7f]+$/.test(l)) return l;
+      var p = punyEncode(l);
+      return p === null ? null : 'xn--' + p;
+    });
+    if (out.some(function (x) { return x === null; })) return { ok: false, err: 'could not encode a label' };
+    return { ok: true, out: out.join('.') };
+  }
+  function punycodeToIdn(domain) {
+    var labels = String(domain).trim().split('.');
+    var out = labels.map(function (l) {
+      if (/^xn--/i.test(l)) { var d = punyDecode(l.slice(4)); return d === null ? null : d; }
+      return l;
+    });
+    if (out.some(function (x) { return x === null; })) return { ok: false, err: 'could not decode a label' };
+    return { ok: true, out: out.join('.'), homograph: labels.some(function (l) { return /^xn--/i.test(l); }) };
+  }
+
+  /* Markdown table ↔ CSV/JSON */
+  function mdTableParse(text) {
+    var rows = String(text).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    function splitRow(l) {
+      return l.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+    }
+    if (rows.length < 2) return { ok: false, err: 'expected a header and at least one row' };
+    var header = splitRow(rows[0]);
+    if (!/^\|?[\s:|-]+\|?$/.test(rows[1]) || !/-/.test(rows[1])) return { ok: false, err: 'row 2 is not a --- separator' };
+    var data = [];
+    for (var i = 2; i < rows.length; i++) data.push(splitRow(rows[i]));
+    var cols = Math.max.apply(null, [header.length].concat(data.map(function (r) { return r.length; })));
+    while (header.length < cols) header.push('');
+    data = data.map(function (r) { while (r.length < cols) r.push(''); return r; });
+    return { ok: true, header: header, rows: data };
+  }
+  function mdTableToJSON(text) {
+    var t = mdTableParse(text);
+    if (!t.ok) return t;
+    var objs = t.rows.map(function (r) {
+      var o = {};
+      t.header.forEach(function (h, i) { o[h || 'col' + (i + 1)] = r[i]; });
+      return o;
+    });
+    return { ok: true, out: JSON.stringify(objs, null, 2) };
+  }
+  function mdTableToCSV(text) {
+    var t = mdTableParse(text);
+    if (!t.ok) return t;
+    var esc = function (v) { return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    return { ok: true, out: [t.header.map(esc).join(',')].concat(t.rows.map(function (r) { return r.map(esc).join(','); })).join('\n') + '\n' };
+  }
+  function jsonToMdTable(json) {
+    var arr;
+    try { arr = JSON.parse(String(json)); } catch (e) { return { ok: false, err: String(e.message || e) }; }
+    if (!Array.isArray(arr) || !arr.length) return { ok: false, err: 'expected a JSON array of objects' };
+    var cols = [];
+    arr.forEach(function (o) { if (typeof o === 'object' && o !== null) Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+    if (!cols.length) return { ok: false, err: 'no object keys found' };
+    var esc = function (v) { return String(v === null || v === undefined ? '' : v).replace(/\|/g, '\\|'); };
+    var lines = ['| ' + cols.join(' | ') + ' |', '| ' + cols.map(function () { return '---'; }).join(' | ') + ' |'];
+    arr.forEach(function (o) { lines.push('| ' + cols.map(function (c) { return esc(o && o[c]); }).join(' | ') + ' |'); });
+    return { ok: true, out: lines.join('\n') + '\n' };
+  }
+
+  /* Email header analyzer */
+  function emailHeadersParse(text) {
+    var s = String(text).replace(/\r\n?/g, '\n').split('\n\n')[0];
+    var lines = s.split('\n'), headers = [], cur = null;
+    lines.forEach(function (l) {
+      if (/^[ \t]/.test(l) && cur) cur.value += ' ' + l.trim();
+      else {
+        var m = /^([A-Za-z-]+):\s*(.*)$/.exec(l);
+        if (m) { cur = { name: m[1], lower: m[1].toLowerCase(), value: m[2] }; headers.push(cur); }
+        else if (l.trim()) { if (cur) cur.value += ' ' + l.trim(); }
+      }
+    });
+    return headers;
+  }
+  function emailHeadersAnalyze(text) {
+    var hs = emailHeadersParse(text);
+    if (!hs.length) return { ok: false, err: 'no headers found' };
+    var out = { ok: true, hops: [], auth: {}, key: {}, count: hs.length };
+    hs.forEach(function (h) {
+      if (h.lower === 'received') {
+        var m = /from\s+(\S+)[\s\S]*?by\s+(\S+)/i.exec(h.value);
+        var dm = /;\s*(.+)$/.exec(h.value);
+        var date = dm ? Date.parse(dm[1].trim()) : NaN;
+        out.hops.push({ from: m ? m[1].replace(/;$/, '') : '?', by: m ? m[2].replace(/;$/, '') : '?', date: isNaN(date) ? null : new Date(date).toISOString(), raw: h.value.slice(0, 200) });
+      } else if (h.lower === 'authentication-results' || h.lower === 'arc-authentication-results') {
+        ['spf', 'dkim', 'dmarc'].forEach(function (k) {
+          var r = new RegExp(k + '=(pass|fail|softfail|neutral|none|temperror|permerror)', 'i').exec(h.value);
+          if (r && !out.auth[k]) out.auth[k] = r[1].toLowerCase();
+        });
+      } else if (h.lower === 'dkim-signature') {
+        var d = /(?:^|\s)d=([^;\s]+)/.exec(h.value);
+        if (d) out.auth.dkimDomain = d[1];
+      } else if (['from', 'to', 'subject', 'date', 'message-id', 'return-path', 'reply-to'].indexOf(h.lower) >= 0) {
+        if (!out.key[h.lower]) out.key[h.lower] = h.value;
+      }
+    });
+    out.hops.reverse(); // earliest first
+    var prev = null, total = 0;
+    out.hops.forEach(function (hp) {
+      if (hp.date && prev) { hp.delayS = Math.max(0, Math.round((Date.parse(hp.date) - prev) / 1000)); total += hp.delayS; }
+      else hp.delayS = null;
+      if (hp.date) prev = Date.parse(hp.date);
+    });
+    out.totalDelayS = total;
+    return out;
+  }
+
+  /* Morse code (ITU letters, digits, common punctuation) */
+  var MORSE = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..', 0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-', 5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.', '.': '.-.-.-', ',': '--..--', '?': '..--..', '!': '-.-.--', '/': '-..-.', '(': '-.--.', ')': '-.--.-', '&': '.-...', ':': '---...', ';': '-.-.-.', '=': '-...-', '+': '.-.-.', '-': '-....-', '_': '..--.-', '"': '.-..-.', '$': '...-..-', '@': '.--.-.', "'": '.----.' };
+  function morseEncode(text) {
+    return String(text).toUpperCase().split('').map(function (c) {
+      if (c === ' ') return '/';
+      if (c === '\n') return '/';
+      return MORSE[c] || null;
+    }).filter(function (x, i, arr) { return true; }).map(function (x) { return x === null ? '?' : x; }).join(' ').replace(/ ?\/ ?/g, ' / ').trim();
+  }
+  function morseDecode(code) {
+    var rev = {};
+    Object.keys(MORSE).forEach(function (k) { rev[MORSE[k]] = k; });
+    return String(code).trim().split(/\s*\/\s*|\n/).map(function (word) {
+      return word.trim().split(/\s+/).map(function (sym) {
+        if (rev[sym]) return rev[sym];
+        return { ok: false, err: 'unknown symbol "' + sym + '"' };
+      }).reduce(function (acc, x) {
+        if (!acc.ok) return acc;
+        if (typeof x === 'object') return x;
+        return { ok: true, out: acc.out + x };
+      }, { ok: true, out: '' });
+    }).reduce(function (acc, w) {
+      if (!acc.ok) return acc;
+      if (!w.ok) return w;
+      return { ok: true, out: acc.out + (acc.out ? ' ' : '') + w.out };
+    }, { ok: true, out: '' });
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -5787,6 +6067,22 @@
       svgo: 'SVG optimizer', svgoD: 'Shrinks SVG files: removes comments, the XML declaration, DOCTYPE, editor metadata (Inkscape/Sodipodi) and collapses whitespace. Conservative by design; it is not SVGO and does not rewrite paths or numbers.',
       svgoPh: 'paste SVG markup here', svgoGo: 'Optimize', svgoErr: 'SVG problem: ',
       svgoSaved: 'Saved {b} bytes ({p}%).',
+      ip6: 'IPv6 address tools', ip6D: 'Expands and compresses IPv6 addresses, shows the full 8-group form, and converts IPv4 to its IPv4-mapped IPv6 form. Live as you type.',
+      ip6Err: 'Bad address: ',
+      idn: 'IDN / punycode converter', idnD: 'Converts internationalized domain names (Arabic, German, Chinese and more) to their xn-- punycode form for DNS, and back. A name that looks Latin but comes from punycode may be a homograph; the decode direction makes that visible.',
+      idnErr: 'Convert failed: ', idnIsPuny: 'This was punycode; it decodes to:',
+      mdt: 'Markdown table converter', mdtD: 'Turns a Markdown table into JSON objects or CSV, and a JSON array of objects back into a Markdown table. Escaped pipes (\\|) are understood.',
+      mdtPh: 'Markdown table here, or a JSON array of objects', mdtToJSON: 'Table to JSON', mdtToCSV: 'Table to CSV', mdtFromJSON: 'JSON to table', mdtErr: 'Convert failed: ',
+      fh: 'File hash and checksum', fhD: 'Hashes a file with SHA-256, SHA-1, SHA-384 or SHA-512 and, if you paste the expected hash, says whether it matches. The file is read on your device and never uploaded.',
+      fhFile: 'Choose file', fhExpectPh: 'expected hash (optional)', fhMatch: 'MATCH: the hashes are identical.', fhNoMatch: 'DOES NOT MATCH the expected hash.', fhErr: 'Hash failed: ',
+      eh: 'Email header analyzer', ehD: 'Paste the raw headers of an email (in most clients: show original / view source). Shows the key fields, the SPF/DKIM/DMARC results, and the Received hops in order with delays between servers.',
+      ehGo: 'Analyze', ehErr: 'Cannot analyze: ', ehAuth: 'Authentication', ehHops: 'Received hops (earliest first)', ehTotal: 'total transit',
+      mor: 'Morse code translator', morD: 'Text to Morse and back (ITU letters, digits and common punctuation; / separates words). Unknown symbols are marked ?',
+      morEnc: 'Text to Morse', morDec: 'Morse to text', morErr: 'Bad Morse: ',
+      kb: 'Keyboard event inspector', kbD: 'Press any key combination while the field is focused to see its JavaScript event values: key, code, legacy keyCode, modifiers and codepoint.',
+      kbPh: 'focus here and press keys',
+      pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
+      palFile: 'Choose image', palNone: 'No visible pixels found.',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -6026,6 +6322,22 @@
       svgo: 'محسّن SVG', svgoD: 'يصغّر ملفات SVG: يزيل التعليقات وتعريف XML وDOCTYPE وبيانات المحررين (Inkscape/Sodipodi) ويطوي المسافات. محافظ عمدًا؛ ليس SVGO ولا يعيد كتابة المسارات أو الأرقام.',
       svgoPh: 'الصق شيفرة SVG هنا', svgoGo: 'حسّن', svgoErr: 'مشكلة في SVG: ',
       svgoSaved: 'وفّر {b} بايت ({p}%).',
+      ip6: 'أدوات عناوين IPv6', ip6D: 'يفرد ويضغط عناوين IPv6، ويعرض الشكل الكامل بثماني مجموعات، ويحوّل IPv4 إلى صيغته المعيّنة في IPv6. مباشرة أثناء الكتابة.',
+      ip6Err: 'عنوان غير صالح: ',
+      idn: 'محوّل النطاقات الدولية / punycode', idnD: 'يحوّل النطاقات الدولية (عربية، ألمانية، صينية وغيرها) إلى صيغة xn-- punycode الخاصة بـ DNS وبالعكس. الاسم الذي يبدو لاتينيًا لكنه أصلًا punycode قد يكون مشابهًا خادعًا؛ اتجاه الفك يكشف ذلك.',
+      idnErr: 'فشل التحويل: ', idnIsPuny: 'هذا كان punycode؛ وفكه يساوي:',
+      mdt: 'محوّل جداول Markdown', mdtD: 'يحوّل جدول Markdown إلى كائنات JSON أو CSV، ومصفوفة JSON من الكائنات إلى جدول Markdown. الأنابيب المهربة (\\|) مفهومة.',
+      mdtPh: 'جدول Markdown هنا، أو مصفوفة JSON من الكائنات', mdtToJSON: 'الجدول إلى JSON', mdtToCSV: 'الجدول إلى CSV', mdtFromJSON: 'JSON إلى جدول', mdtErr: 'فشل التحويل: ',
+      fh: 'بصمة الملفات والتحقق', fhD: 'يحسب بصمة ملف بـ SHA-256 أو SHA-1 أو SHA-384 أو SHA-512، ولو لصقت البصمة المتوقعة يقول هل تطابق. الملف يُقرأ على جهازك ولا يُرفع أبدًا.',
+      fhFile: 'اختر ملفًا', fhExpectPh: 'البصمة المتوقعة (اختياري)', fhMatch: 'متطابقة: البصمتان متماثلتان.', fhNoMatch: 'لا تطابق البصمة المتوقعة.', fhErr: 'فشل الحساب: ',
+      eh: 'محلّل ترويسات البريد', ehD: 'الصق الترويسات الخام لرسالة بريد (في أغلب البرامج: عرض الأصل / إظهار المصدر). يعرض الحقول الأساسية ونتائج SPF/DKIM/DMARC وقفزات Received بالترتيب مع التأخير بين الخوادم.',
+      ehGo: 'حلّل', ehErr: 'تعذّر التحليل: ', ehAuth: 'المصادقة', ehHops: 'قفزات Received (الأقدم أولًا)', ehTotal: 'إجمالي العبور',
+      mor: 'مترجم شفرة مورس', morD: 'نص إلى مورس وبالعكس (حروف ITU والأرقام وعلامات الترقيم الشائعة؛ / تفصل الكلمات). الرموز المجهولة تُعلَّم بـ ?',
+      morEnc: 'النص إلى مورس', morDec: 'مورس إلى نص', morErr: 'مورس غير صالح: ',
+      kb: 'مفتّش أحداث لوحة المفاتيح', kbD: 'اضغط أي مفتاح أو تركيبة والحقل مركّز لترى قيم حدث JavaScript: key وcode وkeyCode القديم والمعدِّلات ورقم الحرف.',
+      kbPh: 'ركّز هنا واضغط المفاتيح',
+      pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
+      palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
     }
   };
 
@@ -8683,6 +8995,188 @@
     wrap.appendChild(svgoInfo);
     wrap.appendChild(svgoOut);
 
+    /* ---- IPv6 tools UI ---- */
+    wrap.appendChild(el('h2', { text: S.ip6 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ip6D }));
+    var ip6In = el('input', { class: 'dt', type: 'text', placeholder: '2001:db8::ff00:42:8329 or 192.168.1.10', 'aria-label': S.ip6, dir: 'ltr', spellcheck: 'false' });
+    var ip6Out = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function ip6Run() {
+      var v = ip6In.value.trim();
+      if (!v) { ip6Out.textContent = ''; return; }
+      if (/^[\d.]+$/.test(v)) {
+        var m = ipv4ToMapped(v);
+        if (!m.ok) { ip6Out.classList.add('err'); ip6Out.textContent = S.ip6Err + m.err; return; }
+        ip6Out.classList.remove('err');
+        ip6Out.textContent = 'IPv4-mapped: ' + m.mapped + '\nfull: ' + m.full;
+        return;
+      }
+      var r = ipv6Info(v);
+      if (!r.ok) { ip6Out.classList.add('err'); ip6Out.textContent = S.ip6Err + r.err; return; }
+      ip6Out.classList.remove('err');
+      var lines = ['compressed: ' + r.compressed, 'full: ' + r.full];
+      if (r.mapped) lines.push('IPv4-mapped: ' + r.mapped);
+      if (r.compat) lines.push('IPv4-compatible (deprecated): ' + r.compat);
+      ip6Out.textContent = lines.join('\n');
+    }
+    ip6In.addEventListener('input', ip6Run);
+    wrap.appendChild(ip6In);
+    wrap.appendChild(ip6Out);
+
+    /* ---- IDN / punycode UI ---- */
+    wrap.appendChild(el('h2', { text: S.idn }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.idnD }));
+    var idnIn = el('input', { class: 'dt', type: 'text', placeholder: 'münchen.de or xn--mnchen-3ya.de', 'aria-label': S.idn, dir: 'ltr', spellcheck: 'false' });
+    var idnOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function idnRun() {
+      var v = idnIn.value.trim();
+      if (!v) { idnOut.textContent = ''; return; }
+      if (/xn--/i.test(v)) {
+        var d = punycodeToIdn(v);
+        idnOut.classList.toggle('err', !d.ok);
+        idnOut.textContent = d.ok ? (S.idnIsPuny + '\n' + d.out) : S.idnErr + d.err;
+      } else {
+        var e = idnToPunycode(v);
+        idnOut.classList.toggle('err', !e.ok);
+        idnOut.textContent = e.ok ? e.out : S.idnErr + e.err;
+      }
+    }
+    idnIn.addEventListener('input', idnRun);
+    wrap.appendChild(idnIn);
+    wrap.appendChild(idnOut);
+
+    /* ---- Markdown table converter UI ---- */
+    wrap.appendChild(el('h2', { text: S.mdt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.mdtD }));
+    var mdtIn = el('textarea', { class: 'dt', placeholder: S.mdtPh, 'aria-label': S.mdt, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(mdtIn);
+    var mdtOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.mdtToJSON, onclick: function () { show(mdtOut, mdTableToJSON(mdtIn.value), S.mdtErr); } }),
+      el('button', { type: 'button', text: S.mdtToCSV, onclick: function () { show(mdtOut, mdTableToCSV(mdtIn.value), S.mdtErr); } }),
+      el('button', { type: 'button', text: S.mdtFromJSON, onclick: function () { show(mdtOut, jsonToMdTable(mdtIn.value), S.mdtErr); } })
+    ]));
+    wrap.appendChild(mdtOut);
+
+    /* ---- File hash / checksum UI ---- */
+    wrap.appendChild(el('h2', { text: S.fh }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fhD }));
+    var fhFile = el('input', { type: 'file', 'aria-label': S.fhFile });
+    var fhAlgo = el('select', { class: 'dt', 'aria-label': 'algorithm' }, ['SHA-256', 'SHA-1', 'SHA-384', 'SHA-512'].map(function (a) { return el('option', { value: a, text: a }); }));
+    var fhExpect = el('input', { class: 'dt', type: 'text', placeholder: S.fhExpectPh, 'aria-label': S.fhExpectPh, dir: 'ltr', spellcheck: 'false' });
+    var fhOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [fhFile, fhAlgo]));
+    wrap.appendChild(fhExpect);
+    var fhTicket = 0;
+    function fhRun() {
+      var f = fhFile.files && fhFile.files[0], current = ++fhTicket;
+      if (!f) return;
+      fhOut.classList.remove('err'); fhOut.textContent = '…';
+      f.arrayBuffer().then(function (buf) {
+        return crypto.subtle.digest(fhAlgo.value, buf);
+      }).then(function (hash) {
+        if (current !== fhTicket) return;
+        var b = new Uint8Array(hash), hex = '';
+        for (var i = 0; i < b.length; i++) hex += ('0' + b[i].toString(16)).slice(-2);
+        var lines = [fhAlgo.value + ': ' + hex, f.name + ' · ' + f.size.toLocaleString(langCode) + ' B'];
+        var exp = fhExpect.value.trim().toLowerCase();
+        if (exp) lines.push(exp === hex ? S.fhMatch : S.fhNoMatch);
+        fhOut.textContent = lines.join('\n');
+      }, function (e) { if (current === fhTicket) { fhOut.classList.add('err'); fhOut.textContent = S.fhErr + String((e && e.message) || e); } });
+    }
+    fhFile.addEventListener('change', fhRun); fhAlgo.addEventListener('change', fhRun); fhExpect.addEventListener('input', fhRun);
+    wrap.appendChild(fhOut);
+
+    /* ---- Email header analyzer UI ---- */
+    wrap.appendChild(el('h2', { text: S.eh }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ehD }));
+    var ehIn = el('textarea', { class: 'dt', placeholder: 'Received: from mail.example.com by mx.example.org; ...\nFrom: a@example.com\nSubject: ...', 'aria-label': S.eh, dir: 'ltr', spellcheck: 'false', rows: '6' });
+    var ehOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(ehIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.ehGo, onclick: function () {
+      var r = emailHeadersAnalyze(ehIn.value);
+      if (!r.ok) { ehOut.classList.add('err'); ehOut.textContent = S.ehErr + r.err; return; }
+      ehOut.classList.remove('err');
+      var lines = [];
+      ['from', 'to', 'subject', 'date', 'message-id', 'return-path'].forEach(function (k) { if (r.key[k]) lines.push(k + ': ' + r.key[k]); });
+      if (Object.keys(r.auth).length) {
+        lines.push('', S.ehAuth + ': ' + ['spf', 'dkim', 'dmarc'].map(function (k) { return r.auth[k] ? k.toUpperCase() + ' ' + r.auth[k] : null; }).filter(Boolean).join(' · ') + (r.auth.dkimDomain ? '  (d=' + r.auth.dkimDomain + ')' : ''));
+      }
+      if (r.hops.length) {
+        lines.push('', S.ehHops + ' (' + r.hops.length + ')' + (r.totalDelayS ? ' · ' + S.ehTotal + ' ' + r.totalDelayS + 's' : ''));
+        r.hops.forEach(function (hp) {
+          lines.push('  ' + hp.from + ' → ' + hp.by + (hp.date ? '  ' + hp.date : '') + (hp.delayS !== null ? '  +' + hp.delayS + 's' : ''));
+        });
+      }
+      ehOut.textContent = lines.join('\n');
+    } })]));
+    wrap.appendChild(ehOut);
+
+    /* ---- Morse code UI ---- */
+    wrap.appendChild(el('h2', { text: S.mor }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.morD }));
+    var morIn = el('textarea', { class: 'dt', placeholder: 'SOS or ... --- ...', 'aria-label': S.mor, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    wrap.appendChild(morIn);
+    var morOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.morEnc, onclick: function () { morOut.classList.remove('err'); morOut.textContent = morseEncode(morIn.value); } }),
+      el('button', { type: 'button', text: S.morDec, onclick: function () { show(morOut, morseDecode(morIn.value), S.morErr); } })
+    ]));
+    wrap.appendChild(morOut);
+
+    /* ---- Keyboard event inspector UI ---- */
+    wrap.appendChild(el('h2', { text: S.kb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.kbD }));
+    var kbIn = el('input', { class: 'dt', type: 'text', placeholder: S.kbPh, 'aria-label': S.kb, dir: 'ltr' });
+    var kbOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    kbIn.addEventListener('keydown', function (e) {
+      e.preventDefault();
+      kbOut.textContent = 'key: ' + e.key + '\ncode: ' + e.code + '\nkeyCode (legacy): ' + e.keyCode +
+        '\nctrl: ' + e.ctrlKey + '  alt: ' + e.altKey + '  shift: ' + e.shiftKey + '  meta: ' + e.metaKey +
+        (e.key.length === 1 ? '\ncodepoint: U+' + e.key.codePointAt(0).toString(16).toUpperCase() : '');
+    });
+    wrap.appendChild(kbIn);
+    wrap.appendChild(kbOut);
+
+    /* ---- Image palette UI ---- */
+    wrap.appendChild(el('h2', { text: S.pal }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.palD }));
+    var palFile = el('input', { type: 'file', accept: 'image/*', 'aria-label': S.palFile });
+    var palOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [palFile]));
+    palFile.addEventListener('change', function () {
+      var f = palFile.files && palFile.files[0];
+      if (!f) return;
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = 100, h = Math.max(1, Math.round(im.naturalHeight * 100 / Math.max(1, im.naturalWidth)));
+        var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, w, h);
+        var d = cx.getImageData(0, 0, w, h).data, buckets = {}, i;
+        for (i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 128) continue;
+          var key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+          if (!buckets[key]) buckets[key] = { n: 0, r: 0, g: 0, b: 0 };
+          buckets[key].n++; buckets[key].r += d[i]; buckets[key].g += d[i + 1]; buckets[key].b += d[i + 2];
+        }
+        var top = Object.keys(buckets).map(function (k) { return buckets[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8);
+        palOut.classList.remove('err');
+        palOut.textContent = '';
+        if (!top.length) { palOut.textContent = S.palNone; return; }
+        top.forEach(function (b) {
+          var hex = rgbToHex(Math.round(b.r / b.n), Math.round(b.g / b.n), Math.round(b.b / b.n));
+          var row = el('div', { style: 'display:flex;align-items:center;gap:.5em;margin:.15em 0' }, [
+            el('span', { style: 'display:inline-block;width:2.2em;height:1.2em;border-radius:3px;border:1px solid #888;background:' + hex }),
+            document.createTextNode(hex + '  ·  ' + Math.round(b.n / (w * h) * 100) + '%')
+          ]);
+          palOut.appendChild(row);
+        });
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); palOut.classList.add('err'); palOut.textContent = S.imgErr + 'not a readable image'; };
+      im.src = url;
+    });
+    wrap.appendChild(palOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -8789,6 +9283,11 @@
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
            urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
            bkEscape: bkEscape, bkUnescape: bkUnescape,
+           ipv6Expand: ipv6Expand, ipv6Compress: ipv6Compress, ipv6Full: ipv6Full, ipv6Info: ipv6Info, ipv4ToMapped: ipv4ToMapped,
+           idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,
+           mdTableParse: mdTableParse, mdTableToJSON: mdTableToJSON, mdTableToCSV: mdTableToCSV, jsonToMdTable: jsonToMdTable,
+           emailHeadersParse: emailHeadersParse, emailHeadersAnalyze: emailHeadersAnalyze,
+           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE,
            passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
            iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
            ogTags: ogTags, svgOptimize: svgOptimize,

@@ -107,6 +107,14 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - robots.txt tester: path check per user-agent with the deciding rule line
 - Social card meta tags builder (Open Graph + Twitter card)
 - SVG optimizer: comments, XML decl, DOCTYPE, editor metadata and whitespace (conservative, not SVGO)
+- IPv6 address tools: expand, compress, full form, IPv4-mapped conversion
+- IDN / punycode converter (RFC 3492, checked against the RFC vectors; makes homograph domains visible)
+- Markdown table ↔ JSON / CSV converter
+- File hash and checksum verify (SHA-1/256/384/512, expected-hash comparison)
+- Email header analyzer: Received hops with delays, SPF/DKIM/DMARC results
+- Morse code translator (ITU letters, digits, punctuation)
+- Keyboard event inspector (key, code, keyCode, modifiers, codepoint)
+- Colour palette from an image (dominant colours with shares, on-device canvas)
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
