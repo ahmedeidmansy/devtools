@@ -1207,7 +1207,7 @@
  "uuidNil": "Nil-UUID",
  "uuidMax": "Max-UUID",
  "jsf": "JavaScript-Formatter (Prettier)",
- "jsfD": "Formatiert JavaScript mit Prettier 3.4.2 (MIT), auf dieser Site vorgehalten und beim ersten Gebrauch aus ihren eigenen Dateien geladen. Kein Code verlässt Ihr Gerät; nach dem ersten Laden funktioniert es auch offline.",
+ "jsfD": "Formatiert JavaScript mit Prettier 3.4.2 (MIT), auf dieser Site vorgehalten und beim ersten Gebrauch aus ihren eigenen Dateien geladen. Kein Code verlässt Ihr Gerät; Offline-Nutzung nach dem ersten Laden hängt vom Service-Worker-Cache Ihres Browsers ab.",
  "jsfGo": "Formatieren",
  "jsfLoad": "Formatter wird geladen…",
  "jsfErr": "Formatierung fehlgeschlagen: ",

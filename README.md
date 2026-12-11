@@ -104,7 +104,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - X.509 certificate inspector (PEM parse on-device: subject, issuer, validity, key, SANs, SHA-256 fingerprint; display only, no verification)
 - SVG to JSX component converter (attribute mapping, style objects, scripts refused)
 - DNS record types reference (static content, no lookups)
-- JavaScript formatter (Prettier 3.4.2, MIT, vendored and lazy-loaded; works offline after first load)
+- JavaScript formatter (Prettier 3.4.2, MIT, vendored and lazy-loaded; offline use after first load depends on the browser's service worker cache)
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

@@ -1206,7 +1206,7 @@
  "uuidNil": "Nil UUID",
  "uuidMax": "Max UUID",
  "jsf": "JavaScript 格式化工具（Prettier）",
- "jsfD": "使用 Prettier 3.4.2（MIT）格式化 JavaScript，文件内嵌于本站点，首次使用时从本站加载。代码不会离开您的设备；首次加载后亦可离线使用。",
+ "jsfD": "使用 Prettier 3.4.2（MIT）格式化 JavaScript，文件内嵌于本站点，首次使用时从本站加载。代码不会离开您的设备；首次加载后的离线使用取决于您浏览器的 service worker 缓存。",
  "jsfGo": "格式化",
  "jsfLoad": "正在加载格式化工具…",
  "jsfErr": "格式化失败：",
