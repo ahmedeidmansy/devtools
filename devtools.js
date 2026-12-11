@@ -3650,6 +3650,9 @@
     { search: 'gettext PO translation coverage singular fuzzy untranslated' },
     { search: 'weekdays between date interval monday friday weekends inclusive' },
     { search: 'mojibake latin1 utf8 repair text encoding misdecoded' },
+    { search: 'subtitle caption converter srt webvtt plain text cues time' },
+    { search: 'ascii aligned text table from delimited data fixed width monospace' },
+    { search: 'markdown footnote audit missing unused duplicate definitions check' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7876,6 +7879,14 @@
       w31PoIn: "Singular PO text",
       w31Dates: "Start and end dates",
       w31Text: "Misdecoded text",
+      w32Cap: "SRT and WebVTT captions",
+      w32CapD: "Convert simple plain-text cues between SRT and WebVTT. Cue markup, identifiers in WebVTT, styling and settings are not supported.",
+      w32Table: "Fixed-width text tables",
+      w32TableD: "Align delimited ASCII data for terminals and plain-text documents. Line breaks and tabs inside cells are shown as visible symbols.",
+      w32Foot: "Markdown footnote check",
+      w32FootD: "Find missing, unused and duplicate simple Markdown footnotes. Skips fenced code. This is not a full Markdown parser.",
+      w32Cues: "Caption text",
+      w32Data: "Delimited text",
       genBtn: 'Generate',
     },
     ar: {
@@ -8510,6 +8521,14 @@
       w31PoIn: "نص PO مفرد",
       w31Dates: "تاريخا البداية والنهاية",
       w31Text: "النص ذو الترميز الخاطئ",
+      w32Cap: "ترجمة نصية SRT وWebVTT",
+      w32CapD: "حوّل مقاطع النص البسيطة بين SRT وWebVTT. لا يدعم الوسوم أو معرّفات WebVTT أو التنسيق أو الإعدادات.",
+      w32Table: "جداول نصية بعرض ثابت",
+      w32TableD: "حاذِ بيانات ASCII المفصولة لواجهات الأوامر والمستندات النصية. تظهر فواصل السطور والجدولة داخل الخلايا كرموز.",
+      w32Foot: "فحص حواشي Markdown",
+      w32FootD: "اعثر على حواشي Markdown البسيطة المفقودة أو غير المستخدمة أو المكررة. يتجاوز مقاطع الكود المسيّجة، وليس محللاً كاملاً.",
+      w32Cues: "نص الترجمة",
+      w32Data: "نص مفصول",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13614,6 +13633,10 @@
     w21Add('w31Week', [[S.w31Dates,'2028-02-25 2028-02-28']], null, function(s){return JSON.stringify(weekdaysBetween(s[0]),null,2);});
     w21Add('w31Repair', [[S.w31Text,'cafÃ©']], null, function(s){return textEncodingRepair(s[0]);});
 
+    w21Add('w32Cap', [[S.w32Cues,'1\n00:00:01,250 --> 00:00:03,000\nWelcome to the demo.']], [['vtt','SRT → WebVTT'],['srt','WebVTT → SRT']], function(s,m){return convertCaption(s[0],m);});
+    w21Add('w32Table', [[S.w32Data,'team,month,total\nA,Jan,15\nB,February,20']], [[',',S.w23Comma],[';',S.w23Semi],['\t',S.w23Tab],['|',S.w23Pipe]], function(s,m){return plainTable(s[0],m);});
+    w21Add('w32Foot', [[S.w21Markdown,'A statement.[^source]\n\n[^source]: Source details.\n[^draft]: Unused draft.']], null, function(s){return JSON.stringify(markdownFootnoteAudit(s[0]),null,2);});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -15885,6 +15908,46 @@
     return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
   }
 
+  /* ---- Captions and presentation text ---- */
+  function convertCaption(text, mode) {
+    if(text.length>200000)throw Error('Input is too long');text=text.replace(/^\ufeff/,'').replace(/\r\n?/g,'\n').trim();
+    if(mode==='srt'&&!/^WEBVTT\n\n/.test(text))throw Error('Expected plain WEBVTT header and cue blocks');
+    if(mode==='srt')text=text.slice(8);
+    var blocks=text.split(/\n[ \t]*\n/);if(blocks.length>1000)throw Error('Maximum 1000 cues');
+    var cues=blocks.map(function(block,i){
+      var rows=block.split('\n');if(mode==='vtt'&&/^\d+$/.test(rows[0]))rows.shift();
+      var time=rows.shift()||'';
+      var re=mode==='srt'?/^(\d{2,}:\d\d:\d\d\.\d{3}) --> (\d{2,}:\d\d:\d\d\.\d{3})$/:/^(\d{2,}:\d\d:\d\d,\d{3}) --> (\d{2,}:\d\d:\d\d,\d{3})$/;
+      var m=re.exec(time);if(!m||!rows.length)throw Error('Unsupported time line, cue settings or empty text at cue '+(i+1));
+      function ms(v){var p=v.split(/[:.,]/).map(Number);if(p[0]>9999||p[1]>59||p[2]>59)throw Error('Invalid cue time');return ((p[0]*60+p[1])*60+p[2])*1000+p[3];}
+      if(ms(m[2])<=ms(m[1]))throw Error('End must be after start at cue '+(i+1));
+      if(rows.some(function(line){return /[<>]|-->/.test(line);}))throw Error('Only plain-text cue bodies are supported');
+      var times=[m[1],m[2]].map(function(x){return x.replace(/[,.]/,mode==='srt'?',':'.');}).join(' --> ');
+      return (mode==='srt'?(i+1)+'\n':'')+times+'\n'+rows.join('\n');
+    });return (mode==='vtt'?'WEBVTT\n\n':'')+cues.join('\n\n')+'\n';
+  }
+  function plainTable(text, delimiter) {
+    var rows=tableRead(text,delimiter), width=rows[0].map(function(){return 0;});
+    rows=rows.map(function(r){return r.map(function(t,i){t=t.replace(/\r\n|\r|\n/g,'↵').replace(/\t/g,'⇥');if(!/^[\x20-\x7e↵⇥]*$/u.test(t))throw Error('Only printable ASCII cells are supported for fixed-width alignment'); width[i]=Math.max(width[i],t.length);return t;});});
+    var line=width.map(function(n){return '-'.repeat(n);}).join('-+-');
+    if(width.reduce(function(n,x){return n+x+3;},0)*rows.length>1000000)throw Error('Aligned output exceeds 1000000 characters');
+    return rows.map(function(r,i){return (i===1?line+'\n':'')+r.map(function(t,j){return t.padEnd(width[j]);}).join(' | ');}).join('\n');
+  }
+  function markdownFootnoteAudit(text) {
+    if(text.length>100000)throw Error('Input is too long');
+    var defs=new Map(), refs=new Set(), fence=null;
+    text.split(/\r?\n/).forEach(function(line,i){
+      var f=/^ {0,3}(`{3,}|~{3,})(.*)/.exec(line);
+      if(f){if(!fence)fence=f[1];else if(f[1][0]===fence[0]&&f[1].length>=fence.length&&!f[2].trim())fence=null;return;}
+      if(fence||/^(?: {4}|\t)/.test(line))return;
+      var def=/^ {0,3}\[\^([\w.-]+)\]:/.exec(line);
+      if(def){if(!defs.has(def[1]))defs.set(def[1],[]);defs.get(def[1]).push(i+1);line=line.slice(def[0].length);}
+      line=line.replace(/(`+).*?\1/g,'');
+      for(var m of line.matchAll(/(?<!\\)\[\^([\w.-]+)\]/g))refs.add(m[1]);
+    });
+    return {missing:Array.from(refs).filter(function(id){return !defs.has(id);}),unused:Array.from(defs.keys()).filter(function(id){return !refs.has(id);}),duplicates:Array.from(defs).filter(function(x){return x[1].length>1;}).map(function(x){return {id:x[0],lines:x[1]};})};
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15957,5 +16020,6 @@
            staticHreflang: staticHreflang, pageImageAltReport: pageImageAltReport, productCheckDigit: productCheckDigit, localQrImage: localQrImage,
            stackFrames: stackFrames, cssVariableAudit: cssVariableAudit, logLevelCount: logLevelCount, jsonRecordChanges: jsonRecordChanges,
            javaProperties: javaProperties, simplePoCoverage: simplePoCoverage, weekdaysBetween: weekdaysBetween, textEncodingRepair: textEncodingRepair,
+           convertCaption: convertCaption, plainTable: plainTable, markdownFootnoteAudit: markdownFootnoteAudit,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 273, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 276, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 273);
+assert.strictEqual(D.TOOLS_META.length, 276);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 273);
+assert.strictEqual(D.TOOLS_META.length, 276);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2728,4 +2728,17 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.throws(()=>D.weekdaysBetween('2028-02-30 2028-03-05'));
   assert.strictEqual(D.textEncodingRepair('cafÃ©'),'café');
   assert.throws(()=>D.textEncodingRepair('é'));
+}
+
+// Caption and presentation text tools
+{
+  const srt='1\r\n00:00:01,010 --> 00:00:02,020\r\nLine one\r\nLine two';
+  const vtt='WEBVTT\n\n00:00:01.010 --> 00:00:02.020\nLine one\nLine two\n';
+  assert.strictEqual(D.convertCaption(srt,'vtt'),vtt);
+  assert.strictEqual(D.convertCaption(vtt,'srt'),srt.replace(/\r\n/g,'\n')+'\n');
+  assert.throws(()=>D.convertCaption('WEBVTT\n\n00:00:01.000 --> 00:00:02.000 line:10%\nx','srt'));
+  assert.throws(()=>D.convertCaption(srt+'\n<i>x</i>','vtt'));
+  assert.strictEqual(D.plainTable('a,b\n1,22',','),'a | b \n--+---\n1 | 22');
+  assert.throws(()=>D.plainTable('नाम,x\na,b',','));
+  assert.deepStrictEqual(D.markdownFootnoteAudit('Text.[^a][^b] `[^code]`\n[^a]: Text\n[^a]: Twice\n[^unused]: Unused\n```\n[^fenced]\n```'),{missing:['b'],unused:['unused'],duplicates:[{id:'a',lines:[2,3]}]});
 }
