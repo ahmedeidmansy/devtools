@@ -2,10 +2,11 @@
 (() => {
   const $ = id => document.getElementById(id);
   // Publishable browser key only. Every read/update needs the authenticated owner in Postgres.
+  const sessionKey = 'devtools-pilot-session-v1';
   const api = supabase.createClient('https://hvtavexqkikgtfdpoksp.supabase.co', 'sb_publishable_zkqrfjCisLtXgtDJRVEuKg_EmxJLNFM', {
-    auth: { flowType: 'pkce', storage: sessionStorage, storageKey: 'devtools-pilot-session-v1', autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+    auth: { flowType: 'pkce', storage: sessionStorage, storageKey: sessionKey, autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
   });
-  let owner = null, shared = null, base = null, dirty = false, working = false, connected = false, channel, inFlight, renderId = 0, timer;
+  let signingOut = false, owner = null, shared = null, base = null, dirty = false, working = false, connected = false, channel, inFlight, renderId = 0, timer;
   function stateLabel(s) { $('connection').textContent = s; $('connection').dataset.online = String(s === 'Connected'); }
   function renderControls() {
     $('revision').textContent = base == null ? '' : 'Draft based on revision ' + base;
@@ -44,6 +45,7 @@
     try {await inFlight;} finally {inFlight = null;}
   }
   async function signedIn(session) {
+    if (signingOut) return;
     if (!session?.user?.id) { wipe(); stateLabel('Signed out'); return; }
     if (session.user.id === owner) return;
     wipe(); owner = session.user.id;
@@ -78,7 +80,26 @@
     const {error}=await api.auth.signInWithOAuth({provider:'github',options:{redirectTo:location.origin+location.pathname}});
     if(error){$('result').textContent='GitHub sign-in could not start. Try again.';$('sign-in').disabled=false;}
   };
-  $('sign-out').onclick=async()=>{ if(owner)sessionStorage.removeItem(localKey()); wipe(); $('result').textContent=''; await api.auth.signOut({scope:'local'}); stateLabel('Signed out'); };
+  $('sign-out').onclick=async()=>{
+    signingOut=true;
+    if(owner)sessionStorage.removeItem(localKey());
+    wipe(); stateLabel('Signing out'); $('sign-in').disabled=true; $('result').textContent='';
+    let revoked=false, expiry;
+    try {
+      revoked=await Promise.race([api.auth.signOut({scope:'local'}).then(({error})=>!error),new Promise(resolve=>{expiry=setTimeout(()=>resolve(false),3000);})]);
+    } catch (_) {} finally {
+      clearTimeout(expiry);
+      sessionStorage.removeItem(sessionKey);
+      sessionStorage.removeItem(sessionKey+'-code-verifier');
+      if (!revoked) sessionStorage.setItem(sessionKey+'-logout-warning','1');
+      location.replace(location.origin+location.pathname);
+    }
+  };
+  if (sessionStorage.getItem(sessionKey+'-logout-warning')) {
+    sessionStorage.removeItem(sessionKey+'-logout-warning');
+    $('result').textContent='Signed out of this tab. Server session revocation could not be confirmed.';
+  };
+
   $('source').addEventListener('input',()=>{dirty=true; $('result').textContent='Unsaved draft in this tab.';persist();renderControls();queuePreview();});
   $('sync').onclick=()=>void reread();
   const refetchIfIdle=()=>{ if(owner && !document.hidden) void reread(); };
