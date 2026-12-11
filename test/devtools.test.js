@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 72, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 81, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 72);
+assert.strictEqual(D.TOOLS_META.length, 81);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 72);
+assert.strictEqual(D.TOOLS_META.length, 81);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1373,3 +1373,65 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(!bcrypt.compareSync('U*v', '$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW'));
   console.log('competitor sweep additions ok');
 })().then(function () { console.log('all done'); }, function (e) { console.error(e); process.exit(1); });
+
+// ---- 2026-12-11 wave-2 additions ----
+(async function () {
+  // AES-GCM round trip + wrong password
+  var enc = await D.aesEncrypt('secret text نص', 'correct horse');
+  assert.ok(enc.ok && /^AESGCM1\.[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+$/.test(enc.out), enc.out && enc.out.slice(0, 30));
+  assert.strictEqual((await D.aesDecrypt(enc.out, 'correct horse')).out, 'secret text نص');
+  assert.strictEqual((await D.aesDecrypt(enc.out, 'wrong')).ok, false);
+  assert.strictEqual((await D.aesDecrypt('garbage', 'x')).ok, false);
+  assert.strictEqual((await D.aesEncrypt('x', '')).ok, false);
+  var enc2 = await D.aesEncrypt('same', 'pw');
+  assert.notStrictEqual(enc2.out, (await D.aesEncrypt('same', 'pw')).out); // random salt/IV
+  // Unicode inspector
+  var uni = D.uniInspect('Aم🦴');
+  assert.strictEqual(uni.chars.length, 3);
+  assert.strictEqual(uni.chars[0].cp, 'U+0041'); assert.strictEqual(uni.chars[0].utf8, '41');
+  assert.strictEqual(uni.chars[1].cp, 'U+0645'); assert.strictEqual(uni.chars[1].utf8, 'd9 85'); assert.strictEqual(uni.chars[1].block, 'Arabic');
+  assert.strictEqual(uni.chars[2].cp, 'U+1F9B4'); assert.strictEqual(uni.chars[2].utf8, 'f0 9f a6 b4');
+  assert.strictEqual(uni.chars[2].utf16, 'd83e ddb4'); // surrogate pair shown
+  assert.strictEqual(D.uniInspect('​').chars[0].cp, 'U+200B');
+  assert.strictEqual(D.uniInspect('​').chars[0].name, 'ZERO WIDTH SPACE');
+  assert.strictEqual(D.uniInspect('가').chars[0].name, 'HANGUL SYLLABLE GA');
+  assert.strictEqual(D.uniInspect('中').chars[0].name, 'CJK UNIFIED IDEOGRAPH-4E2D');
+  // Markdown to HTML
+  var md = D.mdToHtml('# T\n\n**b** and <script>alert(1)</script>\n\n- one\n- two');
+  assert.ok(/<h1>T<\/h1>/.test(md.out) && /<strong>b<\/strong>/.test(md.out));
+  assert.ok(!/<script>/.test(md.out) && /&lt;script&gt;/.test(md.out));
+  assert.ok(/<ul><li>one<\/li><li>two<\/li><\/ul>/.test(md.out));
+  // Semver
+  assert.strictEqual(D.semverCompare('1.2.3', '1.2.10').cmp, -1);
+  assert.strictEqual(D.semverCompare('2.0.0', '2.0.0').cmp, 0);
+  assert.strictEqual(D.semverCompare('2.0.0-rc.1', '2.0.0').cmp, -1);
+  assert.strictEqual(D.semverCompare('1.0.0-alpha', '1.0.0-alpha.1').cmp, -1);
+  assert.strictEqual(D.semverCompare('1.0.0-alpha.1', '1.0.0-alpha.beta').cmp, -1);
+  assert.strictEqual(D.semverCompare('1.0.0-beta.2', '1.0.0-beta.11').cmp, -1);
+  assert.strictEqual(D.semverCompare('v1.2.3+build99', '1.2.3').cmp, 0);
+  assert.strictEqual(D.semverCompare('1.2', '1.2.3').ok, false);
+  // docker run to compose
+  var dc = D.dockerRunToCompose('docker run -d --name web -p 8080:80 -p 443:443 -e MODE=prod -e EMPTY= -v /data:/data:ro --restart unless-stopped -w /app -u 1000 --network host --privileged nginx:alpine nginx -g daemon off;'.replace(';','"'));
+  assert.ok(dc.ok, dc.err);
+  assert.ok(/services:\n  web:/.test(dc.out) && /image: nginx:alpine/.test(dc.out));
+  assert.ok(/- "8080:80"/.test(dc.out) && /MODE: prod/.test(dc.out) && /- "\/data:\/data:ro"/.test(dc.out));
+  assert.ok(/restart: unless-stopped/.test(dc.out) && /privileged: true/.test(dc.out));
+  assert.ok(/network_mode: host/.test(dc.out));
+  var dc2 = D.dockerRunToCompose('docker run --gpus all --name x img');
+  assert.ok(dc2.ok && /not converted: --gpus all/.test(dc2.out));
+  assert.strictEqual(D.dockerRunToCompose('ls -la').ok, false);
+  assert.strictEqual(D.dockerRunToCompose('docker run -d').ok, false);
+  // CSS format/minify
+  var cf = D.cssFormat('a{color:red;background:url("x;y")}\n/* note */\nb{margin:0;}');
+  assert.ok(cf.ok && /a\{\n  color:red;\n  background:url\("x;y"\)\n\}/.test(cf.out), cf.out);
+  assert.strictEqual(D.cssFormat('a{color:"unterminated}').ok, true); // string eats to EOL, tolerated
+  assert.strictEqual(D.cssFormat('/* open').ok, false);
+  var cm = D.cssMinify('a { color: red; margin: 0; /* drop */ } b > c { padding: 1px 2px }');
+  assert.strictEqual(cm.out, 'a{color:red;margin:0}b>c{padding:1px 2px}');
+  // reference data
+  assert.ok(D.HTTP_HEADERS.length >= 40 && D.MIME_TYPES.length >= 50);
+  var corsRows = D.refFilter(D.HTTP_HEADERS, 'cors'); assert.ok(corsRows.length >= 3 && corsRows.some(function (r) { return r[0] === 'Access-Control-Allow-Origin'; }));
+  assert.ok(D.refFilter(D.MIME_TYPES, '.mp4').length >= 1);
+  assert.strictEqual(D.refFilter(D.MIME_TYPES, 'zzz').length, 0);
+  console.log('wave-2 additions ok');
+})().then(function () { console.log('wave-2 done'); }, function (e) { console.error(e); process.exit(1); });

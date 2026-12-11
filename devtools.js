@@ -3449,6 +3449,15 @@
     { search: 'rsa key pair generator pem public private مفاتيح تشفير توليد عام خاص' },
     { search: 'http status codes reference response 404 500 أكواد استجابة مرجع' },
     { search: 'colour color contrast checker wcag accessibility aa aaa تباين ألوان إتاحة وصول' },
+    { search: 'aes gcm encrypt decrypt password pbkdf2 symmetric تشفير نص فك كلمة سر' },
+    { search: 'unicode inspector codepoint utf8 utf16 character name block يونيكود رموز حروف فحص' },
+    { search: 'markdown to html export convert ماركداون اتش تي ام ال تحويل تصدير' },
+    { search: 'http headers reference request response security cors ترويسات مرجع طلب استجابة' },
+    { search: 'mime types content-type file extensions reference أنواع ملفات امتدادات مرجع' },
+    { search: 'semver semantic version compare newer older إصدارات مقارنة أرقام' },
+    { search: 'docker run compose convert yaml container دوكر تحويل حاوية' },
+    { search: 'css formatter beautify minify تنسيق ضغط سي إس إس' },
+    { search: 'image resize convert compress png jpeg webp base64 favicon صور تغيير حجم تحويل ضغط' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -4784,6 +4793,325 @@
       }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
   }
 
+  /* ---- 2026-12-11 wave 2: AES-GCM, unicode inspector, markdown to HTML, semver,
+     docker run to compose, CSS format/minify, HTTP headers + MIME references ---- */
+
+  /* AES-GCM with PBKDF2 password derivation; payload: AESGCM1.<salt b64>.<iv b64>.<ct b64> */
+  function aesKey(password, salt, iterations) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve(null);
+    return subtle.importKey('raw', new TextEncoder().encode(String(password)), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      });
+  }
+  function bytesToB64(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return _btoa(bin);
+  }
+  function b64ToBytes(s) {
+    var bin = _atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function aesEncrypt(text, password) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    if (!password) return Promise.resolve({ ok: false, err: 'empty password' });
+    var salt = new Uint8Array(16), iv = new Uint8Array(12);
+    crypto.getRandomValues(salt); crypto.getRandomValues(iv);
+    var iterations = 250000;
+    return aesKey(password, salt, iterations).then(function (key) {
+      if (!key) return { ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' };
+      return subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(String(text)));
+    }).then(function (ct) {
+      if (ct && ct.ok === false) return ct;
+      return { ok: true, out: 'AESGCM1.' + bytesToB64(salt) + '.' + bytesToB64(iv) + '.' + bytesToB64(new Uint8Array(ct)) };
+    }, function (e) { return { ok: false, err: String((e && e.message) || e) }; });
+  }
+  function aesDecrypt(payload, password) {
+    var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+    if (!subtle) return Promise.resolve({ ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' });
+    var parts = String(payload).trim().split('.');
+    if (parts.length !== 4 || parts[0] !== 'AESGCM1') return Promise.resolve({ ok: false, err: 'expected AESGCM1.<salt>.<iv>.<data> from this page' });
+    var salt, iv, ct;
+    try { salt = b64ToBytes(parts[1]); iv = b64ToBytes(parts[2]); ct = b64ToBytes(parts[3]); }
+    catch (e) { return Promise.resolve({ ok: false, err: 'bad base64 in the payload' }); }
+    if (salt.length !== 16 || iv.length !== 12) return Promise.resolve({ ok: false, err: 'bad salt or IV length' });
+    return aesKey(password, salt, 250000).then(function (key) {
+      if (!key) return { ok: false, err: 'crypto.subtle unavailable (needs HTTPS or localhost)' };
+      return subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+    }).then(function (plain) {
+      if (plain && plain.ok === false) return plain;
+      return { ok: true, out: new TextDecoder().decode(plain) };
+    }, function () { return { ok: false, err: 'wrong password or corrupted data' }; });
+  }
+
+  /* Unicode inspector: codepoints, UTF-8/UTF-16, names for common characters */
+  var UNI_NAMES = { 9: 'TAB', 10: 'LINE FEED', 13: 'CARRIAGE RETURN', 32: 'SPACE', 160: 'NO-BREAK SPACE', 8203: 'ZERO WIDTH SPACE', 8204: 'ZERO WIDTH NON-JOINER', 8205: 'ZERO WIDTH JOINER', 65279: 'BYTE ORDER MARK' };
+  var UNI_BLOCKS = [[0x0000, 'Basic Latin'], [0x0080, 'Latin-1 Supplement'], [0x0100, 'Latin Extended-A'], [0x0180, 'Latin Extended-B'], [0x0250, 'IPA Extensions'], [0x02B0, 'Spacing Modifier Letters'], [0x0300, 'Combining Diacritical Marks'], [0x0370, 'Greek'], [0x0400, 'Cyrillic'], [0x0530, 'Armenian'], [0x0590, 'Hebrew'], [0x0600, 'Arabic'], [0x0700, 'Syriac'], [0x0750, 'Arabic Supplement'], [0x0780, 'Thaana'], [0x0900, 'Devanagari'], [0x0980, 'Bengali'], [0x0A00, 'Gurmukhi'], [0x0A80, 'Gujarati'], [0x0B00, 'Oriya'], [0x0B80, 'Tamil'], [0x0C00, 'Telugu'], [0x0C80, 'Kannada'], [0x0D00, 'Malayalam'], [0x0E00, 'Thai'], [0x0E80, 'Lao'], [0x1000, 'Myanmar'], [0x10A0, 'Georgian'], [0x1100, 'Hangul Jamo'], [0x1200, 'Ethiopic'], [0x13A0, 'Cherokee'], [0x1780, 'Khmer'], [0x1E00, 'Latin Extended Additional'], [0x2000, 'General Punctuation'], [0x2070, 'Superscripts and Subscripts'], [0x20A0, 'Currency Symbols'], [0x20D0, 'Combining Diacritical Marks for Symbols'], [0x2100, 'Letterlike Symbols'], [0x2150, 'Number Forms'], [0x2190, 'Arrows'], [0x2200, 'Mathematical Operators'], [0x2300, 'Miscellaneous Technical'], [0x2460, 'Enclosed Alphanumerics'], [0x2500, 'Box Drawing'], [0x2580, 'Block Elements'], [0x25A0, 'Geometric Shapes'], [0x2600, 'Miscellaneous Symbols'], [0x2700, 'Dingbats'], [0x2E80, 'CJK Radicals'], [0x3040, 'Hiragana'], [0x30A0, 'Katakana'], [0x3100, 'Bopomofo'], [0x3130, 'Hangul Compatibility Jamo'], [0x31F0, 'Katakana Phonetic Extensions'], [0x3400, 'CJK Unified Ideographs Extension A'], [0x4E00, 'CJK Unified Ideographs'], [0xAC00, 'Hangul Syllables'], [0xD800, 'Surrogates'], [0xE000, 'Private Use Area'], [0xF900, 'CJK Compatibility Ideographs'], [0xFB00, 'Alphabetic Presentation Forms'], [0xFB50, 'Arabic Presentation Forms-A'], [0xFE00, 'Variation Selectors'], [0xFE70, 'Arabic Presentation Forms-B'], [0xFF00, 'Halfwidth and Fullwidth Forms'], [0x10000, 'Linear B / ancient scripts'], [0x1F300, 'Miscellaneous Symbols and Pictographs'], [0x1F600, 'Emoticons'], [0x1F680, 'Transport and Map Symbols'], [0x1F900, 'Supplemental Symbols and Pictographs'], [0x20000, 'CJK Unified Ideographs Extension B']];
+  function uniBlockName(cp) {
+    var name = 'beyond BMP / unassigned area';
+    for (var i = 0; i < UNI_BLOCKS.length; i++) { if (cp >= UNI_BLOCKS[i][0]) name = UNI_BLOCKS[i][1]; else break; }
+    return name;
+  }
+  function uniName(cp, ch) {
+    if (UNI_NAMES[cp]) return UNI_NAMES[cp];
+    if (cp === 0x7f) return 'DELETE';
+    if (cp < 0x20 || (cp >= 0x80 && cp < 0xa0)) return 'control character';
+    if (cp >= 0xAC00 && cp <= 0xD7A3) {
+      var s = cp - 0xAC00, l = Math.floor(s / 588), v = Math.floor((s % 588) / 28), t = s % 28;
+      var L = ['G','KK','N','D','TT','R','M','B','PP','S','SS','','J','JJ','C','K','T','P','H'][l];
+      var V = ['A','AE','YA','YAE','EO','E','YEO','YE','O','WA','WAE','OE','YO','U','WEO','WE','WI','YU','EU','UI','I'][v];
+      var T = ['','G','GG','GS','N','NJ','NH','D','L','LG','LM','LB','LS','LT','LP','LH','M','B','BS','S','SS','NG','J','C','K','T','P','H'][t];
+      return 'HANGUL SYLLABLE ' + L + V + T;
+    }
+    if (cp >= 0x4E00 && cp <= 0x9FFF) return 'CJK UNIFIED IDEOGRAPH-' + cp.toString(16).toUpperCase();
+    if (cp >= 0x3400 && cp <= 0x4DBF) return 'CJK UNIFIED IDEOGRAPH-' + cp.toString(16).toUpperCase();
+    return '';
+  }
+  function uniInspect(text) {
+    var chars = [];
+    var s = String(text);
+    var iter = 0;
+    for (var i = 0; i < s.length && chars.length < 50; i++) {
+      var cp = s.codePointAt(i);
+      var ch = String.fromCodePoint(cp);
+      if (cp > 0xFFFF) i++;
+      var utf8 = Array.from(new TextEncoder().encode(ch)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join(' ');
+      var utf16 = [];
+      for (var j = 0; j < ch.length; j++) utf16.push(('000' + ch.charCodeAt(j).toString(16)).slice(-4));
+      chars.push({ ch: ch, cp: 'U+' + cp.toString(16).toUpperCase().padStart(4, '0'), dec: cp,
+                   utf8: utf8, utf16: utf16.join(' '), name: uniName(cp, ch), block: uniBlockName(cp) });
+      if (++iter > 5000) break;
+    }
+    return { ok: true, chars: chars, count: chars.length, truncated: Array.from(s).length > 50 };
+  }
+
+  /* Markdown to HTML (same safe subset as the preview: raw HTML is escaped) */
+  function mdToHtml(src) { return { ok: true, out: mdRender(src) + '\n' }; }
+
+  /* Semver parse/compare (semver.org 2.0.0 incl. prerelease) */
+  function semverParse(v) {
+    var m = /^\s*v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?\s*$/.exec(String(v));
+    if (!m) return null;
+    return { major: +m[1], minor: +m[2], patch: +m[3], pre: m[4] ? m[4].split('.') : null };
+  }
+  function semverCompare(a, b) {
+    var pa = semverParse(a), pb = semverParse(b);
+    if (!pa || !pb) return { ok: false, err: 'expected versions like 1.2.3 or 2.0.0-rc.1' };
+    var keys = ['major', 'minor', 'patch'];
+    for (var i = 0; i < 3; i++) { if (pa[keys[i]] !== pb[keys[i]]) return { ok: true, cmp: pa[keys[i]] < pb[keys[i]] ? -1 : 1, a: pa, b: pb }; }
+    if (!pa.pre && !pb.pre) return { ok: true, cmp: 0, a: pa, b: pb };
+    if (!pa.pre) return { ok: true, cmp: 1, a: pa, b: pb };
+    if (!pb.pre) return { ok: true, cmp: -1, a: pa, b: pb };
+    for (var j = 0; j < Math.max(pa.pre.length, pb.pre.length); j++) {
+      if (j >= pa.pre.length) return { ok: true, cmp: -1, a: pa, b: pb };
+      if (j >= pb.pre.length) return { ok: true, cmp: 1, a: pa, b: pb };
+      var x = pa.pre[j], y = pb.pre[j], xn = /^\d+$/.test(x), yn = /^\d+$/.test(y);
+      if (xn && yn) { if (+x !== +y) return { ok: true, cmp: +x < +y ? -1 : 1, a: pa, b: pb }; }
+      else if (xn) return { ok: true, cmp: -1, a: pa, b: pb };
+      else if (yn) return { ok: true, cmp: 1, a: pa, b: pb };
+      else if (x !== y) return { ok: true, cmp: x < y ? -1 : 1, a: pa, b: pb };
+    }
+    return { ok: true, cmp: 0, a: pa, b: pb };
+  }
+
+  /* docker run command to a docker-compose service (honest subset) */
+  function dockerRunToCompose(cmd) {
+    var tokens = [], cur = '', q = null, i;
+    var s = String(cmd).trim().replace(/\\\n/g, ' ');
+    for (i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (q) { if (c === q) q = null; else cur += c; continue; }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if (/\s/.test(c)) { if (cur) { tokens.push(cur); cur = ''; } continue; }
+      cur += c;
+    }
+    if (cur) tokens.push(cur);
+    if (tokens[0] === 'sudo') tokens.shift();
+    if (tokens[0] !== 'docker' || tokens[1] !== 'run') return { ok: false, err: 'expected a "docker run ..." command' };
+    tokens = tokens.slice(2);
+    var svc = {}, unsupported = [], command = [], image = null;
+    function need(flag) { if (!tokens.length) throw flag + ' needs a value'; return tokens.shift(); }
+    try {
+      while (tokens.length) {
+        var t = tokens.shift();
+        if (t === '-d' || t === '--detach' || t === '--rm' || t === '-it' || t === '-i' || t === '-t' || t === '--init') continue;
+        else if (t === '-p' || t === '--publish') { (svc.ports = svc.ports || []).push(need(t)); }
+        else if (/^-p(.+)/.test(t)) { (svc.ports = svc.ports || []).push(/^-p(.+)/.exec(t)[1]); }
+        else if (t === '-e' || t === '--env') { (svc.environment = svc.environment || []).push(need(t)); }
+        else if (/^-e(.+)/.test(t)) { (svc.environment = svc.environment || []).push(/^-e(.+)/.exec(t)[1]); }
+        else if (t === '-v' || t === '--volume') { (svc.volumes = svc.volumes || []).push(need(t)); }
+        else if (/^-v(.+)/.test(t)) { (svc.volumes = svc.volumes || []).push(/^-v(.+)/.exec(t)[1]); }
+        else if (t === '--name') { svc.container_name = need(t); }
+        else if (/^--name=(.+)/.test(t)) { svc.container_name = /^--name=(.+)/.exec(t)[1]; }
+        else if (t === '--restart') { svc.restart = need(t); }
+        else if (/^--restart=(.+)/.test(t)) { svc.restart = /^--restart=(.+)/.exec(t)[1]; }
+        else if (t === '-w' || t === '--workdir') { svc.working_dir = need(t); }
+        else if (t === '-u' || t === '--user') { svc.user = need(t); }
+        else if (t === '--network' || t === '--net') { svc.network_mode = need(t); }
+        else if (/^--network=(.+)/.test(t)) { svc.network_mode = /^--network=(.+)/.exec(t)[1]; }
+        else if (t === '--hostname') { svc.hostname = need(t); }
+        else if (t === '--privileged') { svc.privileged = true; }
+        else if (t === '--env-file') { (svc.env_file = svc.env_file || []).push(need(t)); }
+        else if (t === '--entrypoint') { svc.entrypoint = need(t); }
+        else if (t[0] === '-') { unsupported.push(t + (tokens.length && tokens[0][0] !== '-' ? ' ' + tokens.shift() : '')); }
+        else if (!image) { image = t; }
+        else command.push(t);
+      }
+    } catch (e) { return { ok: false, err: String(e) }; }
+    if (!image) return { ok: false, err: 'no image name found' };
+    svc.image = image;
+    if (command.length) svc.command = command.join(' ');
+    var name = (svc.container_name || image.split('/').pop().split(':')[0]).replace(/[^a-zA-Z0-9_.-]/g, '');
+    var yq = function (v) { return /^[A-Za-z0-9_./:@%+=, -]+$/.test(v) && !/^(yes|no|true|false|null|on|off|\d)/i.test(v) ? v : JSON.stringify(v); };
+    var lines = ['services:', '  ' + name + ':', '    image: ' + yq(svc.image)];
+    var listKeys = { ports: 'ports', environment: 'environment', volumes: 'volumes', env_file: 'env_file' };
+    Object.keys(listKeys).forEach(function (k) {
+      if (!svc[k]) return;
+      lines.push('    ' + listKeys[k] + ':');
+      svc[k].forEach(function (v) {
+        if (k === 'environment' && v.indexOf('=') > 0) { var p = v.split('='); lines.push('      ' + p[0] + ': ' + yq(p.slice(1).join('='))); }
+        else lines.push('      - ' + JSON.stringify(v));
+      });
+    });
+    ['container_name', 'restart', 'working_dir', 'user', 'network_mode', 'hostname', 'entrypoint', 'command'].forEach(function (k) {
+      if (svc[k] !== undefined) lines.push('    ' + k + ': ' + (k === 'command' || k === 'entrypoint' ? JSON.stringify(svc[k]) : yq(String(svc[k]))));
+    });
+    if (svc.privileged) lines.push('    privileged: true');
+    if (unsupported.length) lines.push('# not converted: ' + unsupported.join(', '));
+    return { ok: true, out: lines.join('\n') + '\n', unsupported: unsupported };
+  }
+
+  /* CSS pretty-print and minify (rule-based; strings and comments preserved) */
+  function cssFormat(css) {
+    var out = [], depth = 0, tok = '', i;
+    function flush() { var t = tok.trim(); tok = ''; if (t) out.push(new Array(depth + 1).join('  ') + t); }
+    for (i = 0; i < css.length; i++) {
+      var c = css[i];
+      if (c === '{') { tok += c; flush(); depth++; }
+      else if (c === '}') { flush(); depth = Math.max(0, depth - 1); tok = '}'; flush(); }
+      else if (c === ';') { if (depth > 0) { tok += c; flush(); } else tok += c; }
+      else if (c === '"' || c === "'") {
+        var j = i + 1;
+        while (j < css.length && css[j] !== c && css[j] !== '\n') { if (css[j] === '\\') j++; j++; }
+        tok += c + css.slice(i + 1, j) + (css[j] || ''); i = j;
+      }
+      else if (c === '/' && css[i + 1] === '*') {
+        var e = css.indexOf('*/', i + 2);
+        if (e < 0) return { ok: false, err: 'unterminated comment' };
+        flush(); out.push(new Array(depth + 1).join('  ') + css.slice(i, e + 2)); i = e + 1;
+      }
+      else tok += c;
+    }
+    flush();
+    return { ok: true, out: out.join('\n') + '\n' };
+  }
+  function cssMinify(css) {
+    var out = '', i = 0;
+    while (i < css.length) {
+      var c = css[i];
+      if (c === '/' && css[i + 1] === '*') { var e = css.indexOf('*/', i + 2); if (e < 0) return { ok: false, err: 'unterminated comment' }; i = e + 2; continue; }
+      if (c === '"' || c === "'") {
+        var j = i + 1;
+        while (j < css.length && css[j] !== c && css[j] !== '\n') { if (css[j] === '\\') j++; j++; }
+        out += c + css.slice(i + 1, j) + (css[j] || ''); i = j + 1; continue;
+      }
+      out += c; i++;
+    }
+    out = out.replace(/\s+/g, ' ').replace(/\s*([{}:;,>+~])\s*/g, '$1').replace(/;}/g, '}').trim();
+    return { ok: true, out: out };
+  }
+
+  /* Reference data: common HTTP headers and MIME types */
+  var HTTP_HEADERS = [
+    ['Accept', 'request', 'Media types the client can handle, e.g. text/html or application/json.'],
+    ['Accept-Encoding', 'request', 'Compression the client accepts: gzip, br, deflate, zstd.'],
+    ['Accept-Language', 'request', 'Preferred natural languages, e.g. ar,en;q=0.9.'],
+    ['Authorization', 'request', 'Credentials, usually "Bearer <token>" or "Basic <base64>".'],
+    ['Cache-Control', 'both', 'Caching rules: no-store, no-cache, max-age=3600, private/public.'],
+    ['Connection', 'both', 'Keep-alive or close; hop-by-hop header.'],
+    ['Content-Disposition', 'response', 'attachment; filename="x.pdf" makes the browser download.'],
+    ['Content-Encoding', 'response', 'Compression applied to the body: gzip, br.'],
+    ['Content-Length', 'both', 'Body size in bytes.'],
+    ['Content-Type', 'both', 'Media type of the body, e.g. application/json; charset=utf-8.'],
+    ['Cookie', 'request', 'Stored cookies sent to the server.'],
+    ['ETag', 'response', 'Validator for conditional requests (If-None-Match).'],
+    ['Host', 'request', 'Target host and port; required in HTTP/1.1.'],
+    ['If-Modified-Since', 'request', 'Conditional GET: send only if newer.'],
+    ['If-None-Match', 'request', 'Conditional GET against the ETag; 304 if it matches.'],
+    ['Last-Modified', 'response', 'When the representation last changed.'],
+    ['Location', 'response', 'Redirect target URL (with 3xx) or new resource URL (with 201).'],
+    ['Origin', 'request', 'Where a cross-site request comes from; used by CORS.'],
+    ['Referer', 'request', 'The page that linked to this request.'],
+    ['Retry-After', 'response', 'How long to wait before retrying (429/503).'],
+    ['Server', 'response', 'Server software banner.'],
+    ['Set-Cookie', 'response', 'Stores a cookie: name=value; Path=/; HttpOnly; Secure; SameSite=Lax.'],
+    ['User-Agent', 'request', 'Client software identifier.'],
+    ['Vary', 'response', 'Request headers that change the response, e.g. Accept-Encoding.'],
+    ['WWW-Authenticate', 'response', 'Challenge sent with 401: Basic realm="..." or Bearer.'],
+    ['X-Forwarded-For', 'request', 'Original client IP list added by proxies.'],
+    ['X-Forwarded-Proto', 'request', 'Original scheme (http/https) added by proxies.'],
+    ['Strict-Transport-Security', 'response', 'HSTS: force HTTPS, e.g. max-age=31536000; includeSubDomains.'],
+    ['Content-Security-Policy', 'response', 'CSP: allowed sources for scripts, styles, images and more.'],
+    ['X-Content-Type-Options', 'response', 'nosniff: the browser must not guess the type.'],
+    ['X-Frame-Options', 'response', 'DENY or SAMEORIGIN: clickjacking protection (use CSP frame-ancestors today).'],
+    ['Referrer-Policy', 'response', 'How much Referer is sent, e.g. strict-origin-when-cross-origin.'],
+    ['Permissions-Policy', 'response', 'Feature opt-out list, e.g. camera=(), microphone=().'],
+    ['Cross-Origin-Opener-Policy', 'response', 'COOP: isolate the browsing context, e.g. same-origin.'],
+    ['Cross-Origin-Resource-Policy', 'response', 'CORP: who may embed this resource: same-origin, same-site, cross-origin.'],
+    ['Access-Control-Allow-Origin', 'response', 'CORS: which origins may read the response.'],
+    ['Access-Control-Allow-Methods', 'response', 'CORS preflight: methods allowed.'],
+    ['Access-Control-Allow-Headers', 'response', 'CORS preflight: request headers allowed.'],
+    ['Access-Control-Max-Age', 'response', 'How long the preflight may be cached.'],
+    ['Transfer-Encoding', 'response', 'chunked when the length is not known upfront.'],
+    ['Upgrade', 'both', 'Protocol switch offer, e.g. websocket.'],
+    ['Sec-WebSocket-Key', 'request', 'WebSocket handshake key.'],
+    ['Sec-WebSocket-Accept', 'response', 'WebSocket handshake answer.'],
+    ['DNT', 'request', 'Do Not Track preference (mostly ignored).'],
+    ['X-Request-Id', 'both', 'Correlation ID for tracing a request through services.'],
+    ['X-RateLimit-Limit', 'response', 'Requests allowed in the current window.'],
+    ['X-RateLimit-Remaining', 'response', 'Requests left in the current window.']
+  ];
+  var MIME_TYPES = [
+    ['text/html', '.html', 'HTML document'], ['text/css', '.css', 'Cascading Style Sheets'],
+    ['text/javascript', '.js', 'JavaScript (also application/javascript)'], ['text/plain', '.txt', 'Plain text'],
+    ['text/csv', '.csv', 'Comma-separated values'], ['text/markdown', '.md', 'Markdown document'],
+    ['application/json', '.json', 'JSON data'], ['application/ld+json', '.jsonld', 'JSON-LD linked data'],
+    ['application/xml', '.xml', 'XML document (text/xml also used)'], ['application/x-yaml', '.yaml', 'YAML document'],
+    ['application/pdf', '.pdf', 'PDF document'], ['application/zip', '.zip', 'ZIP archive'],
+    ['application/gzip', '.gz', 'GZip archive'], ['application/x-tar', '.tar', 'TAR archive'],
+    ['application/x-7z-compressed', '.7z', '7-Zip archive'], ['application/x-rar-compressed', '.rar', 'RAR archive'],
+    ['application/octet-stream', '.bin', 'Generic binary data'], ['application/wasm', '.wasm', 'WebAssembly module'],
+    ['application/x-sh', '.sh', 'Shell script'], ['application/x-ndjson', '.ndjson', 'Newline-delimited JSON'],
+    ['application/sql', '.sql', 'SQL script'], ['application/x-www-form-urlencoded', '', 'HTML form submission'],
+    ['multipart/form-data', '', 'Form with file uploads'], ['application/graphql', '.graphql', 'GraphQL query'],
+    ['application/manifest+json', '.webmanifest', 'Web app manifest (PWA)'], ['application/rss+xml', '.rss', 'RSS feed'],
+    ['application/atom+xml', '.atom', 'Atom feed'], ['application/msword', '.doc', 'Microsoft Word (legacy)'],
+    ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx', 'Microsoft Word'],
+    ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.xlsx', 'Microsoft Excel'],
+    ['application/vnd.openxmlformats-officedocument.presentationml.presentation', '.pptx', 'Microsoft PowerPoint'],
+    ['application/x-pem-file', '.pem', 'PEM certificate or key'], ['application/pkcs8', '.p8', 'PKCS#8 private key'],
+    ['application/pkix-cert', '.cer', 'X.509 certificate'], ['application/pgp-keys', '.asc', 'OpenPGP public key'],
+    ['image/png', '.png', 'PNG image'], ['image/jpeg', '.jpg', 'JPEG image'], ['image/gif', '.gif', 'GIF image'],
+    ['image/webp', '.webp', 'WebP image'], ['image/avif', '.avif', 'AVIF image'], ['image/svg+xml', '.svg', 'SVG vector image'],
+    ['image/x-icon', '.ico', 'Icon (favicon)'], ['image/bmp', '.bmp', 'BMP image'], ['image/tiff', '.tiff', 'TIFF image'],
+    ['audio/mpeg', '.mp3', 'MP3 audio'], ['audio/ogg', '.ogg', 'Ogg audio'], ['audio/wav', '.wav', 'WAV audio'],
+    ['audio/webm', '.weba', 'WebM audio'], ['audio/aac', '.aac', 'AAC audio'], ['audio/flac', '.flac', 'FLAC audio'],
+    ['video/mp4', '.mp4', 'MP4 video'], ['video/webm', '.webm', 'WebM video'], ['video/quicktime', '.mov', 'QuickTime video'],
+    ['video/x-matroska', '.mkv', 'Matroska video'], ['video/mpeg', '.mpeg', 'MPEG video'],
+    ['font/woff', '.woff', 'WOFF font'], ['font/woff2', '.woff2', 'WOFF2 font'], ['font/ttf', '.ttf', 'TrueType font'],
+    ['font/otf', '.otf', 'OpenType font'], ['model/gltf+json', '.gltf', 'glTF 3D model'],
+    ['text/calendar', '.ics', 'iCalendar event'], ['text/vcard', '.vcf', 'vCard contact']
+  ];
+  function refFilter(rows, q) {
+    q = String(q || '').trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(function (r) { return r.join(' ').toLowerCase().indexOf(q) >= 0; });
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -4971,6 +5299,28 @@
       idsV7: 'New UUID v7', idsDec: 'Decode', idsDecPh: 'paste a UUID or ULID to inspect',
       idsKind: 'Type', idsVer: 'Version', idsVar: 'Variant', idsTime: 'Embedded time', idsNoTime: 'no embedded time', idsBad: 'Not a UUID or ULID: ',
       tsTarget: 'Target',
+      aes: 'AES-GCM encrypt / decrypt', aesD: 'Encrypts text with AES-256-GCM. The key comes from your password via PBKDF2 (250,000 rounds, SHA-256) with a random salt and IV; the output is one Base64 line (AESGCM1...). Decryption needs the same password. Everything runs on your device; there is no recovery if the password is lost.',
+      aesText: 'text to encrypt, or an AESGCM1... payload', aesPw: 'password', aesEnc: 'Encrypt', aesDec: 'Decrypt', aesErr: 'AES failed: ',
+      aesWarn: 'A short password is the weak point here, not AES. Prefer a passphrase.',
+      uni: 'Unicode inspector', uniD: 'Shows each character (up to 50) with its codepoint, UTF-8 and UTF-16 bytes, Unicode block, and a name for common characters; full official names live only in the Unicode database. Reveals invisible characters such as zero-width spaces.',
+      uniPh: 'paste text, live as you type',
+      mdh: 'Markdown to HTML', mdhD: 'Renders Markdown to HTML with the same safe subset as the Markdown preview above: headings, bold, italic, strikethrough, code, fenced blocks, links, lists, quotes and horizontal rules. Raw HTML is escaped, never executed.',
+      mdhPh: '# type Markdown here', mdhGo: 'Convert to HTML', mdhDl: 'Download .html',
+      httph: 'HTTP headers reference', httphD: 'Common request, response and security headers with a one-line meaning each. Type to filter.',
+      httphPh: 'filter, e.g. cors or cache', httphNone: 'Nothing found.',
+      mime: 'MIME types reference', mimeD: 'Common Content-Type values with file extensions and a one-line meaning. Type to filter.',
+      mimePh: 'filter, e.g. video or .json', mimeNone: 'Nothing found.',
+      sv: 'Semver compare', svD: 'Compares two semantic versions (semver.org 2.0.0): major, minor, patch and prerelease. Build metadata (+...) is ignored, as the spec requires.',
+      svA: 'first version', svB: 'second version',
+      svNewer: 'is newer than', svOlder: 'is older than', svEqual: 'equals', svErr: 'Bad version: ',
+      dcp: 'docker run to docker-compose', dcpD: 'Converts a docker run command into a compose service: ports, environment, volumes, name, restart, workdir, user, network, hostname, privileged, env-file, entrypoint and the trailing command. Flags it does not know are listed in a comment, never dropped silently.',
+      dcpPh: 'docker run -d --name web -p 8080:80 nginx', dcpGo: 'Convert', dcpErr: 'Convert failed: ',
+      cssf: 'CSS formatter and minifier', cssfD: 'Pretty-prints CSS with two-space indentation, or minifies it (comments removed, whitespace collapsed). Rule-based: strings, url(...) and comments are preserved; rules are never reordered or merged.',
+      cssfPh: 'paste CSS here', cssfFmt: 'Format', cssfMin: 'Minify', cssfErr: 'CSS problem: ',
+      img: 'Image tools: resize, convert, Base64', imgD: 'Resizes and converts images (PNG, JPEG, WebP) on a canvas on your device, or turns an image into a Base64 data URL and back. Files never leave your device.',
+      imgFile: 'Choose image', imgW: 'Width', imgH: 'Height', imgKeep: 'Keep aspect ratio', imgFmt: 'Format', imgQ: 'JPEG/WebP quality', imgGo: 'Convert and download',
+      imgOrig: 'Original', imgOut2: 'Output', imgErr: 'Image failed: ', imgBig: 'That image is too large.', imgNoImg: 'Choose an image first.',
+      imgB64H: 'Base64 data URL', imgB64To: 'Image to Base64', imgB64From: 'Preview and download',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -5158,6 +5508,28 @@
       idsV7: 'UUID v7 جديد', idsDec: 'افحص', idsDecPh: 'الصق UUID أو ULID لفحصه',
       idsKind: 'النوع', idsVer: 'الإصدار', idsVar: 'المتغير', idsTime: 'الوقت المضمّن', idsNoTime: 'لا وقت مضمّن', idsBad: 'ليس UUID أو ULID: ',
       tsTarget: 'الهدف',
+      aes: 'تشفير وفك AES-GCM', aesD: 'يشفّر النص بـ AES-256-GCM. المفتاح مشتق من كلمة المرور عبر PBKDF2 (٢٥٠٬٠٠٠ دورة، SHA-256) مع ملح ومتجه عشوائيين؛ الناتج سطر Base64 واحد (AESGCM1...). الفك يحتاج كلمة المرور نفسها. كل العمل على جهازك؛ لا استرداد إن فقدت كلمة المرور.',
+      aesText: 'نص للتشفير، أو حمولة AESGCM1...', aesPw: 'كلمة المرور', aesEnc: 'تشفير', aesDec: 'فك التشفير', aesErr: 'فشل AES: ',
+      aesWarn: 'كلمة المرور القصيرة هي نقطة الضعف هنا، وليست AES. استخدم عبارة مرور.',
+      uni: 'مفتّش يونيكود', uniD: 'يعرض كل حرف (حتى ٥٠) مع رقمه الكودي وبايتات UTF-8 وUTF-16 وكتلته في يونيكود واسمًا للحروف الشائعة؛ الأسماء الرسمية الكاملة موجودة فقط في قاعدة بيانات يونيكود. يكشف الحروف غير المرئية مثل المسافات الصفرية.',
+      uniPh: 'الصق نصًا، يعمل مباشرة أثناء الكتابة',
+      mdh: 'Markdown إلى HTML', mdhD: 'يحوّل Markdown إلى HTML بنفس المجموعة الآمنة المستخدمة في معاينة ماركداون أعلاه: عناوين، غامق، مائل، يتوسطه خط، شيفرة، كتل مسوّرة، روابط، قوائم، اقتباسات وخطوط فاصلة. HTML الخام يُهرَّب ولا يُنفَّذ أبدًا.',
+      mdhPh: '# اكتب ماركداون هنا', mdhGo: 'حوّل إلى HTML', mdhDl: 'تنزيل .html',
+      httph: 'مرجع ترويسات HTTP', httphD: 'ترويسات الطلب والاستجابة والأمان الشائعة مع سطر شرح لكل منها. اكتب للترشيح.',
+      httphPh: 'رشّح، مثل cors أو cache', httphNone: 'لا نتائج.',
+      mime: 'مرجع أنواع MIME', mimeD: 'قيم Content-Type الشائعة مع امتدادات الملفات وسطر شرح. اكتب للترشيح.',
+      mimePh: 'رشّح، مثل video أو .json', mimeNone: 'لا نتائج.',
+      sv: 'مقارن الإصدارات الدلالية', svD: 'يقارن إصدارين دلاليين (semver.org 2.0.0): رئيسي وفرعي وتصحيحي وما قبل الإصدار. بيانات البناء (+...) تُتجاهل كما تنص المواصفة.',
+      svA: 'الإصدار الأول', svB: 'الإصدار الثاني',
+      svNewer: 'أحدث من', svOlder: 'أقدم من', svEqual: 'يساوي', svErr: 'إصدار غير صالح: ',
+      dcp: 'تحويل docker run إلى docker-compose', dcpD: 'يحوّل أمر docker run إلى خدمة compose: المنافذ، متغيرات البيئة، الأقراص، الاسم، إعادة التشغيل، مجلد العمل، المستخدم، الشبكة، اسم المضيف، privileged، ملف البيئة، نقطة الدخول والأمر اللاحق. الأعلام غير المعروفة تُذكر في تعليق ولا تُحذف بصمت.',
+      dcpPh: 'docker run -d --name web -p 8080:80 nginx', dcpGo: 'حوّل', dcpErr: 'فشل التحويل: ',
+      cssf: 'منسّق وضاغط CSS', cssfD: 'ينسّق CSS بمسافة بادئة من مسافتين، أو يضغطه (إزالة التعليقات وطي المسافات). قائم على القواعد: السلاسل وurl(...) والتعليقات تُحفظ؛ لا يعيد ترتيب القواعد أو يدمجها.',
+      cssfPh: 'الصق CSS هنا', cssfFmt: 'نسّق', cssfMin: 'اضغط', cssfErr: 'مشكلة في CSS: ',
+      img: 'أدوات الصور: حجم وتحويل وBase64', imgD: 'يغيّر حجم الصور ويحوّلها (PNG وJPEG وWebP) على لوحة رسم في جهازك، أو يحوّل صورة إلى رابط بيانات Base64 وبالعكس. الملفات لا تغادر جهازك أبدًا.',
+      imgFile: 'اختر صورة', imgW: 'العرض', imgH: 'الارتفاع', imgKeep: 'حافظ على النسبة', imgFmt: 'الصيغة', imgQ: 'جودة JPEG/WebP', imgGo: 'حوّل ونزّل',
+      imgOrig: 'الأصل', imgOut2: 'الناتج', imgErr: 'فشلت الصورة: ', imgBig: 'هذه الصورة كبيرة جدًا.', imgNoImg: 'اختر صورة أولًا.',
+      imgB64H: 'رابط بيانات Base64', imgB64To: 'صورة إلى Base64', imgB64From: 'عاين ونزّل',
     }
   };
 
@@ -7307,6 +7679,227 @@
     wrap.appendChild(conOut);
     conRun();
 
+    /* ---- AES-GCM encrypt / decrypt UI ---- */
+    wrap.appendChild(el('h2', { text: S.aes }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.aesD }));
+    var aesIn = el('textarea', { class: 'dt', placeholder: S.aesText, 'aria-label': S.aesText, dir: 'ltr', spellcheck: 'false' });
+    var aesPwIn = el('input', { class: 'dt', type: 'password', placeholder: S.aesPw, 'aria-label': S.aesPw, dir: 'ltr', autocomplete: 'off' });
+    wrap.appendChild(aesIn);
+    wrap.appendChild(aesPwIn);
+    var aesOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.aesEnc, onclick: function () {
+        aesEncrypt(aesIn.value, aesPwIn.value).then(function (r) { show(aesOut, r, S.aesErr); });
+      } }),
+      el('button', { type: 'button', text: S.aesDec, onclick: function () {
+        aesDecrypt(aesIn.value, aesPwIn.value).then(function (r) { show(aesOut, r, S.aesErr); });
+      } })
+    ]));
+    wrap.appendChild(aesOut);
+    wrap.appendChild(el('p', { class: 'muted', text: S.aesWarn }));
+
+    /* ---- Unicode inspector UI ---- */
+    wrap.appendChild(el('h2', { text: S.uni }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.uniD }));
+    var uniIn = el('textarea', { class: 'dt', placeholder: S.uniPh, 'aria-label': S.uni, dir: 'auto', spellcheck: 'false', style: 'min-height:70px' });
+    wrap.appendChild(uniIn);
+    var uniOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function uniRun() {
+      if (!uniIn.value) { uniOut.textContent = ''; return; }
+      var r = uniInspect(uniIn.value);
+      var lines = r.chars.map(function (c) {
+        var shown = /^\s$/.test(c.ch) || c.ch === ' ' ? '␣' : c.ch;
+        return shown + '  ' + c.cp + '  utf8: ' + c.utf8 + '  utf16: ' + c.utf16 + '  ' + (c.name || c.block);
+      });
+      if (r.truncated) lines.push('... (50)');
+      uniOut.textContent = lines.join('\n');
+    }
+    uniIn.addEventListener('input', uniRun);
+    wrap.appendChild(uniOut);
+
+    /* ---- Markdown to HTML UI ---- */
+    wrap.appendChild(el('h2', { text: S.mdh }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.mdhD }));
+    var mdhIn = el('textarea', { class: 'dt', placeholder: S.mdhPh, 'aria-label': S.mdh, dir: 'ltr' });
+    wrap.appendChild(mdhIn);
+    var mdhOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var mdhLast = '';
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.mdhGo, onclick: function () {
+        mdhLast = mdToHtml(mdhIn.value).out;
+        mdhOut.classList.remove('err');
+        mdhOut.textContent = mdhLast;
+      } }),
+      el('button', { type: 'button', text: S.mdhDl, onclick: function () {
+        if (!mdhLast) return;
+        var url = URL.createObjectURL(new Blob([mdhLast], { type: 'text/html' }));
+        var a = el('a', { href: url, download: 'document.html' });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      } })
+    ]));
+    wrap.appendChild(mdhOut);
+
+    /* ---- HTTP headers reference UI ---- */
+    wrap.appendChild(el('h2', { text: S.httph }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.httphD }));
+    var httphIn = el('input', { class: 'dt', type: 'search', placeholder: S.httphPh, 'aria-label': S.httph, dir: 'ltr' });
+    wrap.appendChild(httphIn);
+    var httphOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function httphRun() {
+      var rows = refFilter(HTTP_HEADERS, httphIn.value);
+      httphOut.textContent = rows.length ? rows.map(function (r) { return r[0] + '  (' + r[1] + ') — ' + r[2]; }).join('\n') : S.httphNone;
+    }
+    httphIn.addEventListener('input', httphRun);
+    httphRun();
+    wrap.appendChild(httphOut);
+
+    /* ---- MIME types reference UI ---- */
+    wrap.appendChild(el('h2', { text: S.mime }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.mimeD }));
+    var mimeIn = el('input', { class: 'dt', type: 'search', placeholder: S.mimePh, 'aria-label': S.mime, dir: 'ltr' });
+    wrap.appendChild(mimeIn);
+    var mimeOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function mimeRun() {
+      var rows = refFilter(MIME_TYPES, mimeIn.value);
+      mimeOut.textContent = rows.length ? rows.map(function (r) { return r[0] + (r[1] ? '  ' + r[1] : '') + ' — ' + r[2]; }).join('\n') : S.mimeNone;
+    }
+    mimeIn.addEventListener('input', mimeRun);
+    mimeRun();
+    wrap.appendChild(mimeOut);
+
+    /* ---- Semver compare UI ---- */
+    wrap.appendChild(el('h2', { text: S.sv }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.svD }));
+    var svA = el('input', { class: 'dt', type: 'text', placeholder: '1.2.3', 'aria-label': S.svA, dir: 'ltr', style: 'max-width:10em' });
+    var svB = el('input', { class: 'dt', type: 'text', placeholder: '2.0.0-rc.1', 'aria-label': S.svB, dir: 'ltr', style: 'max-width:10em' });
+    var svOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function svRun() {
+      if (!svA.value.trim() || !svB.value.trim()) { svOut.textContent = ''; return; }
+      var r = semverCompare(svA.value, svB.value);
+      if (!r.ok) { svOut.classList.add('err'); svOut.textContent = S.svErr + r.err; return; }
+      svOut.classList.remove('err');
+      svOut.textContent = svA.value.trim() + ' ' + (r.cmp < 0 ? S.svOlder : r.cmp > 0 ? S.svNewer : S.svEqual) + ' ' + svB.value.trim();
+    }
+    svA.addEventListener('input', svRun); svB.addEventListener('input', svRun);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [svA, svB]));
+    wrap.appendChild(svOut);
+
+    /* ---- docker run to compose UI ---- */
+    wrap.appendChild(el('h2', { text: S.dcp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.dcpD }));
+    var dcpIn = el('textarea', { class: 'dt', placeholder: S.dcpPh, 'aria-label': S.dcp, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    wrap.appendChild(dcpIn);
+    var dcpOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.dcpGo, onclick: function () {
+      show(dcpOut, dockerRunToCompose(dcpIn.value), S.dcpErr);
+    } })]));
+    wrap.appendChild(dcpOut);
+
+    /* ---- CSS formatter / minifier UI ---- */
+    wrap.appendChild(el('h2', { text: S.cssf }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cssfD }));
+    var cssIn = el('textarea', { class: 'dt', placeholder: S.cssfPh, 'aria-label': S.cssf, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(cssIn);
+    var cssOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.cssfFmt, onclick: function () { show(cssOut, cssFormat(cssIn.value), S.cssfErr); } }),
+      el('button', { type: 'button', text: S.cssfMin, onclick: function () { show(cssOut, cssMinify(cssIn.value), S.cssfErr); } })
+    ]));
+    wrap.appendChild(cssOut);
+
+    /* ---- Image tools UI (canvas resize/convert + Base64) ---- */
+    wrap.appendChild(el('h2', { text: S.img }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.imgD }));
+    var imgFile = el('input', { type: 'file', accept: 'image/*', 'aria-label': S.imgFile });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [imgFile]));
+    var imgW = el('input', { class: 'dt', type: 'number', min: '1', max: '8000', placeholder: S.imgW, 'aria-label': S.imgW, dir: 'ltr', style: 'max-width:7em' });
+    var imgH = el('input', { class: 'dt', type: 'number', min: '1', max: '8000', placeholder: S.imgH, 'aria-label': S.imgH, dir: 'ltr', style: 'max-width:7em' });
+    var imgKeep = el('input', { type: 'checkbox', checked: 'checked' });
+    var imgFmt = el('select', { class: 'dt', 'aria-label': S.imgFmt }, [['image/png', 'PNG'], ['image/jpeg', 'JPEG'], ['image/webp', 'WebP']].map(function (f) { return el('option', { value: f[0], text: f[1] }); }));
+    var imgQ = el('input', { type: 'range', min: '0.3', max: '1', step: '0.05', value: '0.9', 'aria-label': S.imgQ, dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      imgW, imgH, el('label', { class: 'muted' }, [imgKeep, document.createTextNode(' ' + S.imgKeep)]), imgFmt, el('span', { class: 'muted', text: S.imgQ }), imgQ
+    ]));
+    var imgInfo = el('p', { class: 'muted', role: 'status', dir: 'ltr' });
+    var imgEl = null, imgName = 'image', imgTicket = 0;
+    function imgFail(m) { imgInfo.className = 'err'; imgInfo.textContent = m; }
+    imgFile.addEventListener('change', function () {
+      var f = imgFile.files && imgFile.files[0], current = ++imgTicket;
+      imgEl = null; imgInfo.className = 'muted'; imgInfo.textContent = '';
+      if (!f) return;
+      var url = URL.createObjectURL(f);
+      var im = new Image();
+      im.onload = function () {
+        if (current !== imgTicket) { URL.revokeObjectURL(url); return; }
+        if (im.naturalWidth * im.naturalHeight > 40000000) { URL.revokeObjectURL(url); imgFail(S.imgBig); return; }
+        imgEl = im; imgName = (f.name || 'image').replace(/\.[a-z0-9]+$/i, '');
+        imgW.value = im.naturalWidth; imgH.value = im.naturalHeight;
+        imgInfo.textContent = S.imgOrig + ': ' + im.naturalWidth + 'x' + im.naturalHeight + ' · ' + (f.type || '?') + ' · ' + f.size.toLocaleString(langCode) + ' B';
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); if (current === imgTicket) imgFail(S.imgErr + 'not a readable image'); };
+      im.src = url;
+    });
+    imgW.addEventListener('input', function () {
+      if (imgKeep.checked && imgEl && imgW.value) imgH.value = Math.max(1, Math.round(imgW.value * imgEl.naturalHeight / imgEl.naturalWidth));
+    });
+    imgH.addEventListener('input', function () {
+      if (imgKeep.checked && imgEl && imgH.value) imgW.value = Math.max(1, Math.round(imgH.value * imgEl.naturalWidth / imgEl.naturalHeight));
+    });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.imgGo, onclick: function () {
+      if (!imgEl) { imgFail(S.imgNoImg); return; }
+      var w = Math.max(1, Math.min(8000, Math.floor(+imgW.value) || imgEl.naturalWidth));
+      var h = Math.max(1, Math.min(8000, Math.floor(+imgH.value) || imgEl.naturalHeight));
+      var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      var cx = cv.getContext('2d');
+      if (imgFmt.value === 'image/jpeg') { cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); }
+      cx.drawImage(imgEl, 0, 0, w, h);
+      cv.toBlob(function (blob) {
+        if (!blob) { imgFail(S.imgErr + 'encode failed'); return; }
+        var ext = imgFmt.value.split('/')[1].replace('jpeg', 'jpg');
+        var a = el('a', { href: URL.createObjectURL(blob), download: imgName + '-' + w + 'x' + h + '.' + ext });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+        imgInfo.className = 'muted';
+        imgInfo.textContent = S.imgOut2 + ': ' + w + 'x' + h + ' · ' + imgFmt.value + ' · ' + blob.size.toLocaleString(langCode) + ' B';
+      }, imgFmt.value, +imgQ.value);
+    } })]));
+    wrap.appendChild(imgInfo);
+    wrap.appendChild(el('h3', { text: S.imgB64H }));
+    var b64ImgFile = el('input', { type: 'file', accept: 'image/*', 'aria-label': S.imgB64To });
+    var b64ImgText = el('textarea', { class: 'dt', placeholder: 'data:image/png;base64,…', 'aria-label': S.imgB64H, dir: 'ltr', spellcheck: 'false', style: 'min-height:70px' });
+    var b64ImgBox = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [b64ImgFile]));
+    wrap.appendChild(b64ImgText);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.imgB64From, onclick: function () {
+        var v = b64ImgText.value.trim();
+        if (!/^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]+$/i.test(v)) {
+          if (/^[a-z0-9+/=\s]{40,}$/i.test(v)) v = 'data:image/png;base64,' + v.replace(/\s+/g, '');
+          else { b64ImgBox.classList.add('err'); b64ImgBox.textContent = S.imgErr + 'not a base64 image'; return; }
+        }
+        b64ImgBox.classList.remove('err');
+        b64ImgBox.textContent = '';
+        var im = new Image();
+        im.onload = function () {
+          b64ImgBox.appendChild(el('p', { class: 'muted', text: im.naturalWidth + 'x' + im.naturalHeight }));
+          var a = el('a', { href: v, download: 'image.' + (v.slice(11, v.indexOf(';')).replace('jpeg', 'jpg').replace('svg+xml', 'svg') || 'png') });
+          a.appendChild(im); im.style.maxWidth = '240px'; im.style.display = 'block';
+          b64ImgBox.appendChild(a);
+        };
+        im.onerror = function () { b64ImgBox.classList.add('err'); b64ImgBox.textContent = S.imgErr + 'not a readable image'; };
+        im.src = v;
+      } })
+    ]));
+    wrap.appendChild(b64ImgBox);
+    b64ImgFile.addEventListener('change', function () {
+      var f = b64ImgFile.files && b64ImgFile.files[0];
+      if (!f) return;
+      if (f.size > 15 * 1024 * 1024) { b64ImgBox.classList.add('err'); b64ImgBox.textContent = S.imgBig; return; }
+      var rd = new FileReader();
+      rd.onload = function () { b64ImgText.value = String(rd.result); b64ImgBox.classList.remove('err'); b64ImgBox.textContent = ''; };
+      rd.onerror = function () { b64ImgBox.classList.add('err'); b64ImgBox.textContent = S.imgErr + 'read failed'; };
+      rd.readAsDataURL(f);
+    });
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -7412,7 +8005,11 @@
 
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
            urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
-           bkEscape: bkEscape, bkUnescape: bkUnescape, b32encode: b32encode, b32decode: b32decode, b32encodeBytes: b32encodeBytes, b32decodeBytes: b32decodeBytes, b58encode: b58encode, b58decode: b58decode,
+           bkEscape: bkEscape, bkUnescape: bkUnescape,
+           aesEncrypt: aesEncrypt, aesDecrypt: aesDecrypt, bytesToB64: bytesToB64, b64ToBytes: b64ToBytes,
+           uniInspect: uniInspect, uniBlockName: uniBlockName, mdToHtml: mdToHtml,
+           semverParse: semverParse, semverCompare: semverCompare, dockerRunToCompose: dockerRunToCompose,
+           cssFormat: cssFormat, cssMinify: cssMinify, HTTP_HEADERS: HTTP_HEADERS, MIME_TYPES: MIME_TYPES, refFilter: refFilter, b32encode: b32encode, b32decode: b32decode, b32encodeBytes: b32encodeBytes, b32decodeBytes: b32decodeBytes, b58encode: b58encode, b58decode: b58decode,
            tomlParse: tomlParse, tomlStringify: tomlStringify, xmlParse: xmlParse, xmlStringify: xmlStringify, xmlEscapeText: xmlEscapeText,
            urlParseParts: urlParseParts, hotpCode: hotpCode, totpCode: totpCode, passwordStrength: passwordStrength,
            uuid7: uuid7, idInfo: idInfo, contrastRatio: contrastRatio, HTTP_STATUS: HTTP_STATUS, httpStatusRows: httpStatusRows,

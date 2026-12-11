@@ -87,6 +87,14 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Colour contrast checker (WCAG 2.1 AA/AAA, normal and large text)
 - UUID v7 generator; UUID and ULID inspector (version, variant, embedded time)
 - JSON to code models: TypeScript, Go structs, Python dataclasses, Pydantic, Zod, C# (from a JSON sample)
+- AES-256-GCM text encrypt/decrypt with a password (PBKDF2 250k rounds, random salt and IV, single-line payload)
+- Unicode inspector: codepoints, UTF-8/UTF-16 bytes, block, names for common characters, invisible-character detection
+- Markdown to HTML (same safe subset as the preview; raw HTML escaped)
+- HTTP headers and MIME types references with live filter
+- Semver compare (full semver.org 2.0.0 precedence incl. prerelease)
+- docker run to docker-compose converter (unknown flags kept as comments, never dropped)
+- CSS formatter and minifier (strings, url() and comments preserved)
+- Image tools: canvas resize/convert (PNG, JPEG, WebP) and Base64 data URL both ways
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:
