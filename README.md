@@ -61,7 +61,8 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - JSON to TypeScript: interfaces from a sample, merged arrays, optional keys
 - QR code generator: own encoder (byte mode, versions 1-40, levels L/M/Q/H), SVG download; checked against an independent decoder for every version and level
 - Mock data generator: seeded, schema lines to JSON, CSV or SQL INSERTs, up to 100000 rows
-- SQLite viewer: open a .sqlite/.db file locally, browse tables, run SQL, export CSV or the database; engine loads on first use, then works offline
+- JavaScript scratchpad: run synchronous JavaScript in a fresh QuickJS WebAssembly worker. See console output and the last value. No browser, filesystem, shell, network, Node.js, or npm APIs. Snippets are limited to 32,768 characters; memory, output and run time are capped.
+- SQLite workbench: open a standalone SQLite snapshot (up to 32 MiB), start from an empty or sample database, inspect schema and the first SELECT/WITH query plan, and run multi-statement SQL with bounded previews. SQLite runs in a worker on an in-memory copy, with exact 64-bit integers in results. Download preview CSV (formula-like text is prefixed with an apostrophe) or export a database copy; the original is unchanged. Cancel, timeout, changing language or reloading can discard unsaved changes. For databases in WAL mode, export a standalone backup first. No live database connections. Both engines work offline after loading once online and being cached.
 - DBML to ER diagram: own parser (Table, Ref, Enum, settings, aliases, schemas), SVG download, PostgreSQL CREATE export; also imports SQL DDL (CREATE TABLE, ALTER TABLE ... FOREIGN KEY, CREATE TYPE ... ENUM) and converts it to DBML
 - JSON graph viewer: linked boxes per object/array, fold and unfold, search highlight, click a row for its path, SVG download; handles thousands of nodes
 - Mermaid editor: flowchart, sequence, ER, Gantt, state and class diagrams, live preview, SVG download; engine loads on first use, then works offline
@@ -79,10 +80,14 @@ Pure functions live in `devtools.js` and are covered by unit tests:
 
     node test/devtools.test.js
 
+Optional workbench browser test (Node 22.13+, installed Chrome or Chromium): `npm install --no-save --package-lock=false playwright-core`; then `CHROMIUM_PATH=/path/to/chrome node test/browser-workbench.test.cjs`.
+
 Author: @ahmedeidmansy. MIT licence.
 
 ## Third-party code
 
-- sql.js 1.17.0 (MIT), in `vendor/sqljs/`, used by the SQLite viewer. Licence file included. It bundles SQLite, which is public domain.
+- sql.js 1.17.0 (MIT), in `vendor/sqljs/`, used by the SQLite workbench. Licence file included. It bundles SQLite, which is public domain.
 - Mermaid 12.4.1 (MIT), in `vendor/mermaid/`, used by the Mermaid editor. Licence and its third-party notices are included. Copyright Knut Sveidqvist and contributors.
 - Capstone 5.0.5 (BSD-3-Clause, Copyright (c) 2013, COSEINC; parts LLVM/NCSA), compiled to WebAssembly from the official source, in `vendor/capstone/`, used by the disassembler. Licences, notices and the wrapper source are included.
+
+- QuickJS via quickjs-emscripten 0.32.0 (MIT) in `vendor/quickjs/`, used by the JavaScript scratchpad. The pinned bundle build steps and both licences are included.

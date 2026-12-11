@@ -44,14 +44,16 @@
   }
   function load(c, cb) {
     if (c === 'en' || c === 'ar' || (window.OrthoDevLangs && window.OrthoDevLangs[c])) { cb(true); return; }
-    var s = document.createElement('script'); s.src = 'lang/' + c + '.js?v=' + '38';
+    var s = document.createElement('script'); s.src = 'lang/' + c + '.js?v=' + '39';
     s.onload = function () { cb(!!(window.OrthoDevLangs && window.OrthoDevLangs[c])); }; s.onerror = function () { cb(false); };
     document.head.appendChild(s);
   }
   function render() {
     var S = STR[cur] || STR.en;
+    var previous = app.querySelector('header + div');
+    if (previous && previous.disposeWorkbench) previous.disposeWorkbench();
     app.innerHTML = '';
-    var sel = el('select', { class: 'langsel', 'aria-label': S.picker, onchange: function () { var c = sel.value; load(c, function (ok) { setLang(ok ? c : 'en'); render(); }); } },
+    var sel = el('select', { class: 'langsel', 'aria-label': S.picker, onchange: function () { var c = sel.value; var body = app.querySelector('header + div'); if (body && body.confirmWorkbenchReplace && !body.confirmWorkbenchReplace()) { sel.value = cur; return; } load(c, function (ok) { setLang(ok ? c : 'en'); render(); }); } },
       LANGS.map(function (l) { var o = el('option', { value: l.c, text: l.n, lang: l.tag }); if (l.c === cur) o.setAttribute('selected', 'selected'); return o; }));
     app.appendChild(el('header', {}, [el('strong', { text: S.title }), el('span', { class: 'lang' }, [sel])]));
     app.appendChild(window.OrthoDev.page(cur));
@@ -65,6 +67,6 @@
   var saved = null; try { saved = localStorage.getItem('lang'); } catch (e) {}
   var nav = (navigator.language || '').slice(0, 2);
   var want = known(saved) ? saved : (known(nav) ? nav : 'en');
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js');
   load(want, function (ok) { setLang(ok ? want : 'en'); render(); });
 })();

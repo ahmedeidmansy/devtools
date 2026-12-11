@@ -105,3 +105,17 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 #sr-output{min-height:9rem}
 .sr-list details{padding:0 10px 8px;color:var(--mut);font-size:.84rem}
 .sr-list details pre{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,monospace}
+.wb-code{font-family:ui-monospace,Menlo,Consolas,monospace;min-height:9rem;line-height:1.55;tab-size:2}
+.wb-output{max-height:22rem;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}
+.wb-error{color:#b63232}
+.wb-sql-set{max-width:100%;min-width:0;border:1px solid var(--bd);border-radius:10px;padding:10px;margin:10px 0;background:var(--card)}
+.wb-sql-set h3,.wb-sql-set p{margin:0 0 8px}
+.wb-scroll{max-width:100%;max-height:16rem;overflow:auto;margin:8px 0}
+.wb-table{min-width:100%;font-family:ui-monospace,Menlo,Consolas,monospace}
+.wb-table td,.wb-table th{min-width:4ch;max-width:32ch;overflow-wrap:anywhere;white-space:pre-wrap;text-align:start;vertical-align:top}
+.wb-pick{position:relative;display:inline-flex;align-items:center;max-width:100%;min-height:33px;padding:4px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);font-size:.9rem;cursor:pointer}
+.wb-pick:focus-within{outline:2px solid var(--pri);outline-offset:2px}
+.wb-pick-input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.wb-pick:has(:disabled){opacity:.55;cursor:default}
+.wb-code~.dtrow button:disabled,[id^=wb-]:disabled{opacity:.55}
+.wb-sql-set button{border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);padding:5px 9px;cursor:pointer}

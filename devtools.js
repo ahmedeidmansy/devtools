@@ -1305,18 +1305,6 @@
     function cell(v) { var s = v == null ? '' : (v instanceof Uint8Array ? '[blob ' + v.length + ' bytes]' : String(v)); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
     return [columns.map(cell).join(',')].concat(rows.map(function (r) { return r.map(cell).join(','); })).join('\n') + '\n';
   }
-  var SQLJS_PROMISE = null;
-  function loadSqlJs() {
-    if (SQLJS_PROMISE) return SQLJS_PROMISE;
-    SQLJS_PROMISE = new Promise(function (res, rej) {
-      var s = document.createElement('script'); s.src = 'vendor/sqljs/sql-wasm.js';
-      s.onload = function () { window.initSqlJs({ locateFile: function (f) { return 'vendor/sqljs/' + f; } }).then(res, rej); };
-      s.onerror = function () { SQLJS_PROMISE = null; rej(new Error('engine not available offline yet')); };
-      document.head.appendChild(s);
-    });
-    return SQLJS_PROMISE;
-  }
-
   /* ---- Disassembler (engine: Capstone 5.0.5, BSD-3-Clause, compiled to WASM, loaded on demand from vendor/capstone) ---- */
   var DSM_ARCHS = [['x86-64', 2], ['x86-32', 1], ['x86-16', 0], ['ARM (32-bit)', 3], ['Thumb', 4], ['ARM64 (AArch64)', 5], ['MIPS32 big-endian', 6], ['MIPS32 little-endian', 7], ['RISC-V 32', 8], ['RISC-V 64', 9]];
   var DSM_PROMISE = null;
@@ -3462,7 +3450,8 @@
     { search: 'json schema validate validation rules types required draft تحقق مخطط جيسون قواعد' },
     { search: 'env dotenv example template compare keys missing duplicate secrets masked إعدادات بيئة مقارنة مفاتيح أسرار' },
     { search: 'curl convert code fetch python requests http parse command no execute تحويل كيرل كود طلب' },
-    { search: 'har analyzer timings errors cors redact headers cookies tokens network devtools تحليل هار طلبات شبكة أخطاء إخفاء' }
+    { search: 'har analyzer timings errors cors redact headers cookies tokens network devtools تحليل هار طلبات شبكة أخطاء إخفاء' },
+    { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -3980,6 +3969,54 @@
 
   var STR = {
     en: {
+      wbJs: "JavaScript scratchpad",
+      wbJsDesc: "Run a snippet in a fresh, isolated QuickJS engine. Shows console output and the last value. Synchronous JavaScript only: no network, browser APIs, filesystem, shell, npm or Node.js. Up to 32,768 characters. Ctrl/⌘ + Enter to run.",
+      wbJsInput: "JavaScript source",
+      wbRunJs: "Run JavaScript",
+      wbStop: "Stop",
+      wbRunning: "Running…",
+      wbLog: "Console",
+      wbResult: "Result",
+      wbError: "Error",
+      wbJsEmpty: "Enter a JavaScript snippet first.",
+      wbJsSize: "The snippet exceeds 32,768 characters.",
+      wbJsTimeout: "The run timed out and was stopped.",
+      wbEngine: "Could not start the engine. Connect once to load it, then try again.",
+      wbFormat: "Could not display this value.",
+      wbNoOutput: "Done. No console output or final value.",
+      wbStopped: "Run stopped.",
+      wbSql: "SQLite workbench",
+      wbSqlDesc: "Open a SQLite snapshot, create a blank database or start with sample data. SQL runs on a copy in browser memory, never on the original. Export the copy to keep your edits. No server connection. Ctrl/⌘ + Enter to run.",
+      wbOpen: "Open SQLite file (up to 32 MiB)",
+      wbSqlInput: "SQLite query or script",
+      wbNew: "New empty database",
+      wbSample: "Load sample database",
+      wbRunSql: "Run SQL",
+      wbPlan: "Query plan",
+      wbDb: "Download database copy",
+      wbTables: "Tables and views:",
+      wbNoTables: "None",
+      wbFileSize: "Choose a SQLite file between 100 bytes and 32 MiB.",
+      wbFileFormat: "This is not a standard SQLite database file.",
+      wbFileMode: "This is a WAL-mode database. Create a standalone SQLite backup in its original application first.",
+      wbNoDb: "Open or create a database first.",
+      wbEmptySql: "Enter SQL first.",
+      wbSqlSize: "The script exceeds 65,536 characters.",
+      wbPlanSelect: "Start with SELECT or WITH. The plan shows the first statement without running it.",
+      wbSqlEngine: "Could not start SQLite. Open it once while connected, then try again.",
+      wbSqlTimeout: "SQLite timed out. The in-memory copy was discarded; reopen the file or sample.",
+      wbSqlStopped: "SQLite stopped. The in-memory copy was discarded.",
+      wbFileRead: "Could not read the file.",
+      wbOpened: "Database ready.",
+      wbSaved: "Database copy prepared for download.",
+      wbPartial: "Earlier statements may already have changed the in-memory copy.",
+      wbStatements: "Statements run: {n}.",
+      wbOmitted: "Result sets not shown: {n}.",
+      wbSet: "Statement {n}",
+      wbRows: "Showing {n} of {total} rows.",
+      wbCellsCut: "Some columns or values were shortened.",
+      wbCsv: "Download preview CSV (spreadsheet-safe)",
+      wbReplace: "Replace this in-memory database? Export a copy first if you want to keep your edits.",
       srShow: "Show original (local)",
       srTitle: "Coding session redactor",
       srIntro: "Open a UTF-8 JSONL session, such as a Claude Code log, or paste it below. Scanning and export happen on your device. Nothing is uploaded.",
@@ -4077,6 +4114,54 @@
       harxSens: 'Suggested redactions ({n})', harxNone: 'No sensitive headers, cookies, URL parameters or bodies found.', harxDl: 'Download redacted HAR', harxFlags: 'Flags', harxTop: 'Slowest first.',
     },
     ar: {
+      wbJs: "مختبر JavaScript",
+      wbJsDesc: "شغّل مقطع شيفرة في محرّك QuickJS معزول يبدأ من جديد كل مرة. يعرض سجل المخرجات وآخر قيمة. يدعم JavaScript المتزامنة فقط، بدون شبكة أو واجهات المتصفح أو ملفات الجهاز أو أوامر النظام أو npm أو Node.js. الحد ٣٢٬٧٦٨ حرفًا. للتشغيل اضغط Ctrl/⌘ + Enter.",
+      wbJsInput: "شيفرة JavaScript",
+      wbRunJs: "شغّل JavaScript",
+      wbStop: "إيقاف",
+      wbRunning: "جارٍ التشغيل…",
+      wbLog: "سجل المخرجات",
+      wbResult: "النتيجة",
+      wbError: "خطأ",
+      wbJsEmpty: "أدخل شيفرة JavaScript أولًا.",
+      wbJsSize: "المقطع يتجاوز ٣٢٬٧٦٨ حرفًا.",
+      wbJsTimeout: "انتهت مهلة التشغيل فتوقّف التنفيذ.",
+      wbEngine: "تعذّر تشغيل المحرّك. افتح الأداة مرة واحدة بالإنترنت ثم حاول مجددًا.",
+      wbFormat: "تعذّر عرض هذه القيمة.",
+      wbNoOutput: "تم. لا يوجد سجل مخرجات أو قيمة نهائية.",
+      wbStopped: "توقّف التشغيل.",
+      wbSql: "ورشة SQLite",
+      wbSqlDesc: "افتح نسخة من قاعدة SQLite، أو أنشئ قاعدة فارغة، أو جرّب البيانات التجريبية. تُنفّذ الاستعلامات على نسخة في ذاكرة المتصفح ولا تغيّر الأصل. نزّل النسخة للاحتفاظ بالتعديلات. لا يوجد اتصال بخادم. للتشغيل اضغط Ctrl/⌘ + Enter.",
+      wbOpen: "افتح ملف SQLite (حتى ٣٢ ميبيبايت)",
+      wbSqlInput: "استعلام أو مقطع SQLite",
+      wbNew: "قاعدة بيانات فارغة",
+      wbSample: "حمّل قاعدة تجريبية",
+      wbRunSql: "شغّل SQL",
+      wbPlan: "خطة الاستعلام",
+      wbDb: "نزّل نسخة قاعدة البيانات",
+      wbTables: "الجداول وواجهات العرض:",
+      wbNoTables: "لا يوجد",
+      wbFileSize: "اختر ملف SQLite حجمه بين ١٠٠ بايت و٣٢ ميبيبايت.",
+      wbFileFormat: "هذا ليس ملف قاعدة SQLite قياسيًا.",
+      wbFileMode: "هذه قاعدة بصيغة WAL. أنشئ نسخة SQLite مستقلة من البرنامج الأصلي أولًا.",
+      wbNoDb: "افتح قاعدة بيانات أو أنشئها أولًا.",
+      wbEmptySql: "أدخل شيفرة SQL أولًا.",
+      wbSqlSize: "المقطع يتجاوز ٦٥٬٥٣٦ حرفًا.",
+      wbPlanSelect: "ابدأ بـ SELECT أو WITH. تعرض الخطة التعليمة الأولى بدون تنفيذها.",
+      wbSqlEngine: "تعذّر تشغيل SQLite. افتح الأداة مرة على الإنترنت ثم حاول مجددًا.",
+      wbSqlTimeout: "انتهت مهلة SQLite ومسحنا النسخة الموجودة في الذاكرة. افتح الملف أو النموذج مرة أخرى.",
+      wbSqlStopped: "توقّف SQLite ومسحنا النسخة الموجودة في الذاكرة.",
+      wbFileRead: "تعذّرت قراءة الملف.",
+      wbOpened: "قاعدة البيانات جاهزة.",
+      wbSaved: "نسخة قاعدة البيانات جاهزة للتنزيل.",
+      wbPartial: "ربما غيّرت التعليمات السابقة النسخة الموجودة في الذاكرة.",
+      wbStatements: "عدد التعليمات التي نُفّذت: {n}.",
+      wbOmitted: "مجموعات النتائج غير المعروضة: {n}.",
+      wbSet: "التعليمة {n}",
+      wbRows: "نعرض {n} من {total} صفًا.",
+      wbCellsCut: "اختُصرت بعض الأعمدة أو القيم.",
+      wbCsv: "نزّل المعاينة CSV (مع منع صيغ الجداول النصية)",
+      wbReplace: "هل تريد استبدال قاعدة البيانات في الذاكرة؟ نزّل نسخة أولًا للاحتفاظ بتعديلاتك.",
       srShow: "اعرض القيمة الأصلية (محلياً)",
       srTitle: "تنظيف سجل جلسة البرمجة",
       srIntro: "افتح ملف جلسة JSONL بترميز UTF-8، مثل سجل Claude Code، أو الصقه بالأسفل. يتم الفحص والتصدير على جهازك، ولا يُرفع شيء.",
@@ -4917,58 +5002,8 @@
     });
     wrap.appendChild(mkOut);
 
-    var sqDb = null, sqLast = null;
-    var sqFile = el('input', { type: 'file', accept: '.sqlite,.sqlite3,.db,.db3,application/vnd.sqlite3,application/octet-stream', 'aria-label': S.sq3File });
-    var sqNew = el('button', { type: 'button', text: S.sq3New });
-    var sqInfo = el('div', { class: 'muted', dir: 'ltr' });
-    var sqQuery = el('textarea', { class: 'dt', dir: 'ltr', 'aria-label': 'SQL' });
-    sqQuery.value = "SELECT name, type FROM sqlite_master;";
-    var sqRes = el('div', { 'aria-live': 'polite', dir: 'ltr', style: 'overflow:auto;max-height:24em' });
-    var sqCsv = el('button', { type: 'button', text: S.sq3Csv, style: 'display:none' });
-    var sqDlDb = el('button', { type: 'button', text: S.sq3Db, style: 'display:none' });
-    function sqError(e) { sqRes.textContent = S.sq3Err + (e && e.message ? e.message : e); sqRes.className = 'dtout err'; }
-    function sqRefresh() {
-      var r = sqDb.exec("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name");
-      var names = r.length ? r[0].values.map(function (v) { return v[0]; }) : [];
-      sqInfo.textContent = S.sq3Tables + (names.length ? names.join(', ') : S.sq3None);
-      sqDlDb.style.display = '';
-    }
-    function sqOpen(bytes) {
-      sqInfo.textContent = S.sq3Loading;
-      loadSqlJs().then(function (SQL) { if (sqDb) sqDb.close(); sqDb = bytes ? new SQL.Database(bytes) : new SQL.Database(); sqRefresh(); sqRes.textContent = ''; sqRes.className = ''; }, function (e) { sqInfo.textContent = ''; sqError(e); });
-    }
-    sqFile.addEventListener('change', function () {
-      var f = sqFile.files && sqFile.files[0]; if (!f) return;
-      var fr = new FileReader(); fr.onload = function () { try { sqOpen(new Uint8Array(fr.result)); } catch (e) { sqError(e); } }; fr.readAsArrayBuffer(f);
-    });
-    sqNew.addEventListener('click', function () { sqOpen(null); });
-    function sqRun() {
-      if (!sqDb) { sqOpen(null); setTimeout(function () { if (sqDb) sqRun(); }, 600); return; }
-      sqRes.className = ''; sqRes.textContent = ''; sqCsv.style.display = 'none'; sqLast = null;
-      try {
-        var out = sqDb.exec(sqQuery.value);
-        if (!out.length) { sqRes.textContent = S.sq3Done + sqDb.getRowsModified(); sqRefresh(); return; }
-        var r = out[out.length - 1], tbl = el('table', { class: 'dtq' }), hd = el('tr');
-        r.columns.forEach(function (c) { hd.appendChild(el('th', { text: c })); }); tbl.appendChild(hd);
-        r.values.slice(0, 1000).forEach(function (row) { var tr = el('tr'); row.forEach(function (v) { tr.appendChild(el('td', { text: v == null ? 'NULL' : (v instanceof Uint8Array ? '[blob ' + v.length + ']' : String(v)) })); }); tbl.appendChild(tr); });
-        sqRes.appendChild(tbl);
-        sqRes.appendChild(el('div', { class: 'muted', text: r.values.length + S.sq3Rows + (r.values.length > 1000 ? S.sq3Cut : '') }));
-        sqLast = r; sqCsv.style.display = ''; sqRefresh();
-      } catch (e) { sqError(e); }
-    }
-    sqCsv.addEventListener('click', function () {
-      if (!sqLast) return; var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([sqlResultCSV(sqLast.columns, sqLast.values)], { type: 'text/csv' })); a.download = 'result.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    });
-    sqDlDb.addEventListener('click', function () {
-      if (!sqDb) return; var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([sqDb.export()], { type: 'application/octet-stream' })); a.download = 'database.sqlite'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    });
-    wrap.appendChild(el('h2', { text: S.sq3 }));
-    wrap.appendChild(el('p', { class: 'muted', text: S.sq3D }));
-    wrap.appendChild(el('div', { class: 'dtrow' }, [sqFile, sqNew]));
-    wrap.appendChild(sqInfo);
-    wrap.appendChild(sqQuery);
-    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.sq3Run, onclick: sqRun }), sqCsv, sqDlDb]));
-    wrap.appendChild(sqRes);
+    var wb = window.DevBrowserWorkbench;
+    var wbSql = wb.addSql(wrap, el, S);
 
     var dbIn = el('textarea', { class: 'dt', 'aria-label': S.db, dir: 'ltr', style: 'min-height:200px' });
     dbIn.value = "Enum order_status {\n  pending\n  paid\n  shipped\n}\n\nTable users {\n  id int [pk, increment]\n  email varchar(255) [unique, not null]\n  created_at timestamp [default: `now()`]\n}\n\nTable orders {\n  id int [pk, increment]\n  user_id int [not null, ref: > users.id]\n  status order_status [default: 'pending']\n  total decimal(10,2)\n}\n\nTable order_items {\n  order_id int [ref: > orders.id]\n  sku varchar(40)\n  qty int\n}";
@@ -6057,6 +6092,8 @@
       wrap.appendChild(result);
     })();
 
+    var disposeScratch = wb.addScratch(wrap, el, S);
+
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
     var kids = Array.prototype.slice.call(wrap.children);
     var secs = [], cur = null;
@@ -6079,7 +6116,9 @@
     var clxList = el('div', { class: 'dtmenulist' }); clxList.appendChild(el('a', { href: '#calculators', text: S.clxAll }));
     clxMenu.appendChild(clxList); clxNav.appendChild(clxMenu);
     clxNav.appendChild(el('a', { href: '#chain', text: S.chn }));
-    clxNav.appendChild(el('a', { href: '#session-redactor', text: S.srTitle })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
+    clxNav.appendChild(el('a', { href: '#session-redactor', text: S.srTitle }));
+    clxNav.appendChild(el('a', { href: '#javascript', text: S.wbJs }));
+    clxNav.appendChild(el('a', { href: '#sqlite', text: S.wbSql })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
     wrap.appendChild(searchIn); wrap.appendChild(noRes);
     var secDivs = [];
     var favs = loadFavs();
@@ -6121,8 +6160,10 @@
       clxMode = m ? (one >= 0 && clxIdx.indexOf(one) >= 0 ? { kind: 'one', i: one } : { kind: 'calcs', i: -1 }) : { kind: 'all', i: -1 };
       if (/^#chain/.test(location.hash || '')) { m = true; clxMode = { kind: 'one', i: 50 }; }
       if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: 51 };
+      if (location.hash === '#javascript') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-js-input'); }) };
+      if (location.hash === '#sqlite') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-sql-input'); }) };
       var calcPage = clxMode.kind !== 'all';
-      clxHead.style.display = calcPage && location.hash !== '#session-redactor' ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
+      clxHead.style.display = calcPage && !['#session-redactor', '#javascript', '#sqlite'].includes(location.hash) ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
       clxHead.textContent = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2').firstChild.textContent : S.clxTitle;
       searchIn.style.display = calcPage ? 'none' : ''; clxMenu.removeAttribute('open');
       clxAllMenu.removeAttribute('open');
@@ -6145,6 +6186,8 @@
       if (e.key === 'Escape') { searchIn.value = ''; applyFilter(); }
     });
 
+    wrap.confirmWorkbenchReplace = wbSql.confirmReplace;
+    wrap.disposeWorkbench = function () { window.removeEventListener('hashchange', clxRoute); disposeScratch(); wbSql.dispose(); };
     return wrap;
   }
 
