@@ -3463,7 +3463,7 @@
     { search: 'css gradient generator linear radial background تدرج ألوان مولد' },
     { search: 'box shadow generator css ظل صندوق مولد' },
     { search: 'emoji picker search copy faces symbols إيموجي وجوه رموز نسخ' },
-    { search: 'cheatsheet git docker linux commands reference oramقائمة أوامر مرجع' },
+    { search: 'cheatsheet git docker linux kubectl commands reference قائمة أوامر مرجع' },
     { search: 'favicon generator pack sizes zip أيقونة موقع مفضلة توليد' },
     { search: 'passphrase diceware generator words password عبارة مرور كلمات توليد' },
     { search: 'cron describe human readable explanation كرون شرح وصف بشري' },
@@ -5396,6 +5396,36 @@
     ['export VAR=value', 'Environment variable for this shell.'],
     ['history | grep cmd', 'Find a past command; Ctrl+R searches too.']
   ];
+  var KUBECTL_CHEATS = [
+    ['kubectl get pods -A', 'All pods in every namespace.'],
+    ['kubectl get pods -o wide', 'Pods with node and IP columns.'],
+    ['kubectl describe pod name', 'Events and state for one pod.'],
+    ['kubectl logs -f pod -c container', 'Follow logs of one container.'],
+    ['kubectl logs pod --previous', 'Logs of the crashed container before restart.'],
+    ['kubectl exec -it pod -- sh', 'Shell inside a running container.'],
+    ['kubectl get deploy,svc,ingress', 'Several resource kinds at once.'],
+    ['kubectl rollout status deploy/name', 'Watch a rollout until it settles.'],
+    ['kubectl rollout undo deploy/name', 'Roll back to the previous revision.'],
+    ['kubectl rollout history deploy/name', 'Revisions of a deployment.'],
+    ['kubectl scale deploy/name --replicas=3', 'Scale a deployment.'],
+    ['kubectl set image deploy/name app=img:tag', 'Update the container image.'],
+    ['kubectl apply -f file.yaml', 'Create or update resources from a manifest.'],
+    ['kubectl diff -f file.yaml', 'Preview what apply would change.'],
+    ['kubectl delete -f file.yaml', 'Delete what a manifest defines.'],
+    ['kubectl get events --sort-by=.lastTimestamp', 'Recent cluster events, oldest first.'],
+    ['kubectl top pods -A', 'CPU and memory per pod (needs metrics-server).'],
+    ['kubectl port-forward svc/name 8080:80', 'Reach a service on localhost:8080.'],
+    ['kubectl config get-contexts', 'List clusters your kubeconfig knows.'],
+    ['kubectl config use-context name', 'Switch the active cluster.'],
+    ['kubectl get node -o wide', 'Nodes with versions and IPs.'],
+    ['kubectl drain node --ignore-daemonsets', 'Evict pods before maintenance.'],
+    ['kubectl uncordon node', 'Let the node schedule pods again.'],
+    ['kubectl create secret generic x --from-literal=k=v', 'A secret from the command line.'],
+    ['kubectl get all -n namespace', 'Everything in one namespace.'],
+    ['kubectl api-resources', 'Every resource kind the cluster serves.'],
+    ['kubectl explain pod.spec.containers', 'Field docs for a resource path.'],
+    ['kubectl debug -it pod --image=busybox', 'Attach an ephemeral debug container.']
+  ];
 
   /* Passphrase wordlist: 1152 common English words (entropy shown on the card). */
   var PPG_WORDS = ('acid acorn acre adapt admit adore agent agree ahead alarm album alert alias alien alley allow alpha altar amber ample angel anger angle ankle apple april apron area arena argue arise armor army arrow aspen asset atlas attic audio audit autumn avoid awake award aware bacon badge bagel baker ballet bamboo banana banner basic basil beach beard beast beauty beaver beetle begin berry birch bird blade blame blanket blast blend bless blind bliss block bloom blush board bonus boost booth border bottle bounty brain branch brave bread brick bridge brief brisk brook bronze brush bucket buddy budget builder bunch bunker butter button cabin cable cactus camel camera canal candle candy canoe canvas carbon career carpet carrot castle cedar celery cement chalk chance change charge charm chase cheese cherry chess chest chief child chili choice cider cinema circle citrus civic claim class clause clean clerk cliff climb clock cloth cloud clover coach coast cobra cocoa coffee coin color comet common cookie copper coral corner cotton couch county couple course cousin cover craft crane crash cream creek cricket crisp crop crown cruise crystal cubic curry curve custom cycle daily dairy dance dawn deal dear debate debut decade deep deer delay delta denim desert detail device dialog diary diner dinner direct disco ditch diver dock doctor dollar domain donor donut door dozen draft dragon dream dress drift drill drive drum dusty eagle early earth east echo edge elder elite ember emerald empty engine enjoy entry equal error essay estate ethics evening event exact exam exile exist extra fable face fact fair faith falcon fancy farm fast fault favor feast fence fern fever fiber field fierce final finch fire firm first flame flash fleet flight flint float flood floor flour flow fluid flute foam focus foggy foil folk fond force forge formal forum fossil foster found frame frank fresh friend frost fruit fudge fund funny future gadget galaxy gallon game gamma garden garlic gather gauge gentle giant ginger glacier glad glance glass glide globe glory glove glow goal goat gold goose grace grade grain grand grape graph grass gravel gravity gray great green greet grid grill groom ground group grove guard guest guide guild habit half hammer happy harbor harsh harvest hatch haven hazel heart heavy hedge hello herbal hero hidden hike hinge hint hobby honest honey honor hope horizon horse hotel house hover human humid humor hunter hurry ideal idle igloo image index indie inner input iris iron island issue ivory jacket jaguar jewel joint joker jolly jones judge juice jumbo jump jungle junior karma kayak keel keep kernel kettle khaki kidney kind king kiosk kitten kitty knife knight koala label labor ladder lagoon lake lamb lamp large laser laugh launch lava layer lazy leaf learn lease leather legal lemon lens level liberty light lilac limit linen lion liquid list little lively lizard lobby local lodge logic login lonely long loop lotus loud loyal lucky lunar lunch lyric machine magic magnet major maker mango manor maple marble march margin marine market mason match math mayor meadow medal media melon melody member memory mental menu mercy merge merit metal meter metro middle mighty mild milk mimic mind miner minor mint minus mirror mist mixed model modern modest module moist money monkey month moral morning mosaic moss motion motor mount mouse mouth movie much muddy music myth naive name nanny native nature navy near neat needle nerve never news night noble noise north notable novel number nurse nylon oasis ocean offer often olive omega onion open opera optic orbit order organ origin other otter ounce outer oval owner oxide oyster pace pack paddle page paint palm panel panic paper parcel park party pasta patch path patio pause peace peach pearl pencil penny people pepper period permit person petty phone photo piano picnic piece pilot pinch pine pink pioneer pirate pitch pixel pizza place plain plane planet plant plate play plaza plenty pliers plum poem point polar polite pond pool poplar porch port poster potato pottery pound power praise press price pride prime print prior prize probe profit prompt proof proud pulse pumpkin punch pupil purple puzzle quail quaint quality quartz queen query quest quick quiet quilt quit quite quota quote rabbit radar radio rain raise rally ranch random range rapid rare ratio raven reach ready realm rebel record reed reef refine region relay relief remote renew reply report rescue reset resort retro reward rhino rhythm ribbon ridge rifle rigid ring ripe rise river roast robin robot rocky rogue roll roof room root rope rose rough round route royal rugby ruler rumble rural rustic sacred saddle safari sage salad salmon salt sample sand scale scarf scene school scout screen script seal search season secret sector seed seek select senior sense series serve seven shade shadow shake shallow shape share sharp sheep sheet shell sheriff shield shift shine ship shirt shock shore short shout shown side siege sight sign silk silver simple sing sister site sketch skill skirt slate sleep slice slide slim slope small smart smell smile smoke snack snake snow sober soccer social soda soft soil solar solid solve sonar song soon sorry sort sound south space spare spark speak spear speed spell spice spider spiral spirit splash split sport spot spring squad square stable stage stair stamp stand star start state static steady steam steel steep stick stone stop store storm story stove straw stream street stress stride strike string stripe strong studio study stuff style sugar suit summer summit sunny super surf survey swift swing switch symbol syrup table tackle tailor talent talk tall tame tank target task taste taxi teach team temple tender tennis tent terra thanks theater theory thick thing third thorn thought three thrive throw thumb ticket tiger timber time tiny title toast today token tomato topic torch total touch tough tower town trace track trade trail train travel treat tree trend trial tribe trick trip trophy truck true trust truth tulip tumor tunnel turbo turn tutor tweet twice twist ultra uncle under union unit unity urban usage usual valid valley value vapor vault vector velvet vendor venue verb verse very vessel video view villa vinyl violet viper visit vital vivid vocal voice volt voter voyage wagon waist walk wall walnut wander warm wash watch water wave wealth wear weather weave wedge week weird whale wheat wheel where which while white whole wide wild willow wind window winner winter wire wisdom wish wolf wonder wood wool word work world worry worth wrap wrist write yard year yellow yoga young youth zebra zero zest zesty zinc zone zoom'
@@ -6844,7 +6874,7 @@
       shadBlur: 'blur', shadSpread: 'spread', shadColor: 'colour', shadAlpha: 'opacity', shadInset: 'inset',
       emo: 'Emoji picker', emoD: 'Almost a thousand common emoji with name search. Click one to copy it. Runs entirely on this page.',
       emoPh: 'search, e.g. heart or rocket', emoNone: 'Nothing found.',
-      cs2: 'Command cheatsheets', cs2D: 'The Git, Docker and Linux commands you actually reach for, each with a one-line meaning. Pick a topic and type to filter.',
+      cs2: 'Command cheatsheets', cs2D: 'The Git, Docker, Linux and kubectl commands you actually reach for, each with a one-line meaning. Pick a topic and type to filter.',
       cs2Ph: 'filter commands, e.g. log or delete', cs2None: 'Nothing found.',
       fk: 'Favicon pack generator', fkD: 'From one image it cuts a centred square crop and exports favicon-16, 32, 48, 180 (Apple touch icon), 192 and 512 PNGs plus the link tags, as a zip. Everything happens on your device.',
       fkFile: 'Choose image', fkGo: 'Make pack (.zip)', fkErr: 'Image failed: ',
@@ -7150,7 +7180,7 @@
       shadBlur: 'تمويه', shadSpread: 'انتشار', shadColor: 'اللون', shadAlpha: 'الشفافية', shadInset: 'داخلي',
       emo: 'منتقي الإيموجي', emoD: 'نحو ألف إيموجي شائع مع بحث بالاسم. انقر أي واحد لنسخه. يعمل كليًا على هذه الصفحة.',
       emoPh: 'ابحث، مثل heart أو rocket', emoNone: 'لا نتائج.',
-      cs2: 'قوائم أوامر مرجعية', cs2D: 'أوامر Git وDocker وLinux التي تحتاجها فعلًا، مع سطر شرح لكل منها. اختر الموضوع واكتب للترشيح.',
+      cs2: 'قوائم أوامر مرجعية', cs2D: 'أوامر Git وDocker وLinux وkubectl التي تحتاجها فعلًا، مع سطر شرح لكل منها. اختر الموضوع واكتب للترشيح.',
       cs2Ph: 'رشّح الأوامر، مثل log أو delete', cs2None: 'لا نتائج.',
       fk: 'مولّد حزمة أيقونة الموقع', fkD: 'من صورة واحدة يقصّ مربعًا ممركزًا ويصدّر PNG بمقاسات ١٦ و٣٢ و٤٨ و١٨٠ (أيقونة آبل) و١٩٢ و٥١٢ مع وسوم الربط، في ملف مضغوط. كل شيء يتم على جهازك.',
       fkFile: 'اختر صورة', fkGo: 'اصنع الحزمة (.zip)', fkErr: 'فشلت الصورة: ',
@@ -9721,11 +9751,11 @@
     /* ---- Command cheatsheets UI ---- */
     wrap.appendChild(el('h2', { text: S.cs2 }));
     wrap.appendChild(el('p', { class: 'muted', text: S.cs2D }));
-    var cs2Sel = el('select', { class: 'dt', 'aria-label': S.cs2 }, [['git', 'Git'], ['docker', 'Docker'], ['linux', 'Linux']].map(function (t) { return el('option', { value: t[0], text: t[1] }); }));
+    var cs2Sel = el('select', { class: 'dt', 'aria-label': S.cs2 }, [['git', 'Git'], ['docker', 'Docker'], ['linux', 'Linux'], ['kubectl', 'kubectl']].map(function (t) { return el('option', { value: t[0], text: t[1] }); }));
     var cs2In = el('input', { class: 'dt', type: 'search', placeholder: S.cs2Ph, 'aria-label': S.cs2, dir: 'ltr' });
     var cs2Out = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
     function cs2Run() {
-      var data = cs2Sel.value === 'git' ? GIT_CHEATS : cs2Sel.value === 'docker' ? DOCKER_CHEATS : LINUX_CHEATS;
+      var data = cs2Sel.value === 'git' ? GIT_CHEATS : cs2Sel.value === 'docker' ? DOCKER_CHEATS : cs2Sel.value === 'kubectl' ? KUBECTL_CHEATS : LINUX_CHEATS;
       var rows = refFilter(data, cs2In.value);
       cs2Out.textContent = rows.length ? rows.map(function (r) { return r[0] + '\n    ' + r[1]; }).join('\n') : S.cs2None;
     }
@@ -10720,7 +10750,7 @@
            ogTags: ogTags, svgOptimize: svgOptimize,
            htmlFormat: htmlFormat, htmlMinify: htmlMinify, jsonToPHP: jsonToPHP, phpToJSON: phpToJSON,
            gradientCss: gradientCss, hexToRgba: hexToRgba, shadowCss: shadowCss,
-           GIT_CHEATS: GIT_CHEATS, DOCKER_CHEATS: DOCKER_CHEATS, LINUX_CHEATS: LINUX_CHEATS,
+           GIT_CHEATS: GIT_CHEATS, DOCKER_CHEATS: DOCKER_CHEATS, LINUX_CHEATS: LINUX_CHEATS, KUBECTL_CHEATS: KUBECTL_CHEATS,
            aesEncrypt: aesEncrypt, aesDecrypt: aesDecrypt, bytesToB64: bytesToB64, b64ToBytes: b64ToBytes,
            uniInspect: uniInspect, uniBlockName: uniBlockName, mdToHtml: mdToHtml,
            semverParse: semverParse, semverCompare: semverCompare, dockerRunToCompose: dockerRunToCompose,

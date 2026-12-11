@@ -969,7 +969,7 @@
  "emoPh": "검색, 예: heart 또는 rocket",
  "emoNone": "결과 없음.",
  "cs2": "명령어 치트시트",
- "cs2D": "실제로 자주 쓰는 Git, Docker, Linux 명령과 한 줄 설명. 주제를 고르고 입력하여 필터링하세요.",
+ "cs2D": "실제로 자주 쓰는 Git, Docker, Linux, kubectl 명령과 한 줄 설명. 주제를 고르고 입력하여 필터링하세요.",
  "cs2Ph": "명령 필터, 예: log 또는 delete",
  "cs2None": "결과 없음.",
  "fk": "파비콘 팩 생성기",

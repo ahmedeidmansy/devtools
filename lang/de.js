@@ -970,7 +970,7 @@
  "emoPh": "suchen, z.B. heart oder rocket",
  "emoNone": "Nichts gefunden.",
  "cs2": "Befehls-Spickzettel",
- "cs2D": "Die Git-, Docker- und Linux-Befehle, zu denen man wirklich greift, mit je einer Zeile Erklärung. Thema wählen und zum Filtern tippen.",
+ "cs2D": "Die Git-, Docker-, Linux- und kubectl-Befehle, zu denen man wirklich greift, mit je einer Zeile Erklärung. Thema wählen und zum Filtern tippen.",
  "cs2Ph": "Befehle filtern, z.B. log oder delete",
  "cs2None": "Nichts gefunden.",
  "fk": "Favicon-Paket-Generator",

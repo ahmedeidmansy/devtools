@@ -969,7 +969,7 @@
  "emoPh": "搜索，如 heart 或 rocket",
  "emoNone": "没有结果。",
  "cs2": "命令速查表",
- "cs2D": "真正常用的 Git、Docker 和 Linux 命令，各附一行说明。选择主题并输入以过滤。",
+ "cs2D": "真正常用的 Git、Docker、Linux 和 kubectl 命令，各附一行说明。选择主题并输入以过滤。",
  "cs2Ph": "过滤命令，如 log 或 delete",
  "cs2None": "没有结果。",
  "fk": "网站图标包生成器",

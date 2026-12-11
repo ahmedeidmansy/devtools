@@ -970,7 +970,7 @@
  "emoPh": "rechercher, ex. heart ou rocket",
  "emoNone": "Aucun résultat.",
  "cs2": "Antisèches de commandes",
- "cs2D": "Les commandes Git, Docker et Linux qu'on utilise vraiment, avec une ligne d'explication chacune. Choisissez un sujet et tapez pour filtrer.",
+ "cs2D": "Les commandes Git, Docker, Linux et kubectl qu'on utilise vraiment, avec une ligne d'explication chacune. Choisissez un sujet et tapez pour filtrer.",
  "cs2Ph": "filtrer les commandes, ex. log ou delete",
  "cs2None": "Aucun résultat.",
  "fk": "Générateur de pack favicon",

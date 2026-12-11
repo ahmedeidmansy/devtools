@@ -1880,3 +1880,12 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(o.ok && o.theme === 'dark' && o.fontSize === 28 && o.lang === 'js' && o.lines.length === 2);
   console.log('wave-9 sync additions ok');
 })();
+
+// ---- kubectl cheatsheet addition ----
+(function () {
+  assert.ok(Array.isArray(D.KUBECTL_CHEATS) && D.KUBECTL_CHEATS.length >= 20);
+  D.KUBECTL_CHEATS.forEach(function (r) { assert.ok(r[0].indexOf('kubectl') === 0 && r[1].length > 10, r[0]); });
+  assert.ok(D.KUBECTL_CHEATS.some(function (r) { return r[0].indexOf('rollout undo') > 0; }));
+  assert.ok(D.KUBECTL_CHEATS.some(function (r) { return r[0].indexOf('port-forward') > 0; }));
+  console.log('kubectl cheatsheet ok');
+})();
