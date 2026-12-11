@@ -3465,6 +3465,12 @@
     { search: 'emoji picker search copy faces symbols إيموجي وجوه رموز نسخ' },
     { search: 'cheatsheet git docker linux commands reference oramقائمة أوامر مرجع' },
     { search: 'favicon generator pack sizes zip أيقونة موقع مفضلة توليد' },
+    { search: 'passphrase diceware generator words password عبارة مرور كلمات توليد' },
+    { search: 'cron describe human readable explanation كرون شرح وصف بشري' },
+    { search: 'ini env properties json converter config إعدادات تحويل ملف' },
+    { search: 'robots.txt tester parser allow disallow crawler روبوتات محركات بحث فحص' },
+    { search: 'open graph twitter card meta tags builder social preview وسوم مشاركة روابط معاينة' },
+    { search: 'svg optimizer minify compress vector تحسين ضغط رسوم' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -5359,6 +5365,189 @@
     ['history | grep cmd', 'Find a past command; Ctrl+R searches too.']
   ];
 
+  /* Passphrase wordlist: 1152 common English words (entropy shown on the card). */
+  var PPG_WORDS = ('acid acorn acre adapt admit adore agent agree ahead alarm album alert alias alien alley allow alpha altar amber ample angel anger angle ankle apple april apron area arena argue arise armor army arrow aspen asset atlas attic audio audit autumn avoid awake award aware bacon badge bagel baker ballet bamboo banana banner basic basil beach beard beast beauty beaver beetle begin berry birch bird blade blame blanket blast blend bless blind bliss block bloom blush board bonus boost booth border bottle bounty brain branch brave bread brick bridge brief brisk brook bronze brush bucket buddy budget builder bunch bunker butter button cabin cable cactus camel camera canal candle candy canoe canvas carbon career carpet carrot castle cedar celery cement chalk chance change charge charm chase cheese cherry chess chest chief child chili choice cider cinema circle citrus civic claim class clause clean clerk cliff climb clock cloth cloud clover coach coast cobra cocoa coffee coin color comet common cookie copper coral corner cotton couch county couple course cousin cover craft crane crash cream creek cricket crisp crop crown cruise crystal cubic curry curve custom cycle daily dairy dance dawn deal dear debate debut decade deep deer delay delta denim desert detail device dialog diary diner dinner direct disco ditch diver dock doctor dollar domain donor donut door dozen draft dragon dream dress drift drill drive drum dusty eagle early earth east echo edge elder elite ember emerald empty engine enjoy entry equal error essay estate ethics evening event exact exam exile exist extra fable face fact fair faith falcon fancy farm fast fault favor feast fence fern fever fiber field fierce final finch fire firm first flame flash fleet flight flint float flood floor flour flow fluid flute foam focus foggy foil folk fond force forge formal forum fossil foster found frame frank fresh friend frost fruit fudge fund funny future gadget galaxy gallon game gamma garden garlic gather gauge gentle giant ginger glacier glad glance glass glide globe glory glove glow goal goat gold goose grace grade grain grand grape graph grass gravel gravity gray great green greet grid grill groom ground group grove guard guest guide guild habit half hammer happy harbor harsh harvest hatch haven hazel heart heavy hedge hello herbal hero hidden hike hinge hint hobby honest honey honor hope horizon horse hotel house hover human humid humor hunter hurry ideal idle igloo image index indie inner input iris iron island issue ivory jacket jaguar jewel joint joker jolly jones judge juice jumbo jump jungle junior karma kayak keel keep kernel kettle khaki kidney kind king kiosk kitten kitty knife knight koala label labor ladder lagoon lake lamb lamp large laser laugh launch lava layer lazy leaf learn lease leather legal lemon lens level liberty light lilac limit linen lion liquid list little lively lizard lobby local lodge logic login lonely long loop lotus loud loyal lucky lunar lunch lyric machine magic magnet major maker mango manor maple marble march margin marine market mason match math mayor meadow medal media melon melody member memory mental menu mercy merge merit metal meter metro middle mighty mild milk mimic mind miner minor mint minus mirror mist mixed model modern modest module moist money monkey month moral morning mosaic moss motion motor mount mouse mouth movie much muddy music myth naive name nanny native nature navy near neat needle nerve never news night noble noise north notable novel number nurse nylon oasis ocean offer often olive omega onion open opera optic orbit order organ origin other otter ounce outer oval owner oxide oyster pace pack paddle page paint palm panel panic paper parcel park party pasta patch path patio pause peace peach pearl pencil penny people pepper period permit person petty phone photo piano picnic piece pilot pinch pine pink pioneer pirate pitch pixel pizza place plain plane planet plant plate play plaza plenty pliers plum poem point polar polite pond pool poplar porch port poster potato pottery pound power praise press price pride prime print prior prize probe profit prompt proof proud pulse pumpkin punch pupil purple puzzle quail quaint quality quartz queen query quest quick quiet quilt quit quite quota quote rabbit radar radio rain raise rally ranch random range rapid rare ratio raven reach ready realm rebel record reed reef refine region relay relief remote renew reply report rescue reset resort retro reward rhino rhythm ribbon ridge rifle rigid ring ripe rise river roast robin robot rocky rogue roll roof room root rope rose rough round route royal rugby ruler rumble rural rustic sacred saddle safari sage salad salmon salt sample sand scale scarf scene school scout screen script seal search season secret sector seed seek select senior sense series serve seven shade shadow shake shallow shape share sharp sheep sheet shell sheriff shield shift shine ship shirt shock shore short shout shown side siege sight sign silk silver simple sing sister site sketch skill skirt slate sleep slice slide slim slope small smart smell smile smoke snack snake snow sober soccer social soda soft soil solar solid solve sonar song soon sorry sort sound south space spare spark speak spear speed spell spice spider spiral spirit splash split sport spot spring squad square stable stage stair stamp stand star start state static steady steam steel steep stick stone stop store storm story stove straw stream street stress stride strike string stripe strong studio study stuff style sugar suit summer summit sunny super surf survey swift swing switch symbol syrup table tackle tailor talent talk tall tame tank target task taste taxi teach team temple tender tennis tent terra thanks theater theory thick thing third thorn thought three thrive throw thumb ticket tiger timber time tiny title toast today token tomato topic torch total touch tough tower town trace track trade trail train travel treat tree trend trial tribe trick trip trophy truck true trust truth tulip tumor tunnel turbo turn tutor tweet twice twist ultra uncle under union unit unity urban usage usual valid valley value vapor vault vector velvet vendor venue verb verse very vessel video view villa vinyl violet viper visit vital vivid vocal voice volt voter voyage wagon waist walk wall walnut wander warm wash watch water wave wealth wear weather weave wedge week weird whale wheat wheel where which while white whole wide wild willow wind window winner winter wire wisdom wish wolf wonder wood wool word work world worry worth wrap wrist write yard year yellow yoga young youth zebra zero zest zesty zinc zone zoom'
+  ).split(' ');
+
+  /* ---- 2026-12-11 wave 4: passphrase generator, cron describer, JSON↔INI/env,
+     robots.txt tester, Open Graph builder, SVG optimizer ---- */
+
+  /* Diceware-style passphrase from the embedded wordlist, crypto random */
+  function passPhrase(words, sep) {
+    var n = (words === undefined ? 6 : Math.floor(Number(words)));
+    if (!isFinite(n) || n < 3 || n > 12) return { ok: false, err: 'words must be 3-12' };
+    var rnd = new Uint32Array(n);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(rnd);
+    else return { ok: false, err: 'crypto unavailable' };
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(PPG_WORDS[rnd[i] % PPG_WORDS.length]);
+    return { ok: true, out: out.join(sep === undefined ? '-' : sep),
+             bits: Math.round(n * Math.log2(PPG_WORDS.length) * 10) / 10, listSize: PPG_WORDS.length };
+  }
+
+  /* Human description of a 5-field cron expression (reuses the cron field rules) */
+  var CRON_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var CRON_MONS = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function cronFieldParts(field, min, max, names, base) {
+    /* returns list of {type:'every'|'step'|'range'|'list'|'single', ...} or null on bad */
+    field = String(field).trim().toUpperCase();
+    if (names) field = field.replace(/[A-Z]{3}/g, function (m) { return String(names.indexOf(m) + (base || 0)); });
+    if (field === '*') return { type: 'every' };
+    var sm = /^\*\/(\d+)$/.exec(field);
+    if (sm) return { type: 'step', n: +sm[1] };
+    if (/^\d+-\d+\/\d+$/.test(field)) { var p = field.split(/[-/]/); return { type: 'rangestep', a: +p[0], b: +p[1], n: +p[2] }; }
+    if (/^\d+-\d+$/.test(field)) { var r = field.split('-'); return { type: 'range', a: +r[0], b: +r[1] }; }
+    if (/^(\d+,)*\d+$/.test(field)) {
+      var list = field.split(',').map(Number);
+      if (list.some(function (x) { return x < min || x > max; })) return null;
+      return list.length === 1 ? { type: 'single', v: list[0] } : { type: 'list', vals: list };
+    }
+    return null;
+  }
+  function pad2(n) { return ('0' + n).slice(-2); }
+  function cronDescribe(expr) {
+    var f = String(expr).trim().split(/\s+/);
+    if (f.length !== 5) return { ok: false, err: 'expected 5 fields: minute hour day-of-month month day-of-week' };
+    var mi = cronFieldParts(f[0], 0, 59), hr = cronFieldParts(f[1], 0, 23),
+        dm = cronFieldParts(f[2], 1, 31), mo = cronFieldParts(f[3], 1, 12, ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'], 1),
+        dw = cronFieldParts(f[4], 0, 7, ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']);
+    if (!mi || !hr || !dm || !mo || !dw) return { ok: false, err: 'unrecognised field (supports *, lists, ranges, steps, month/day names)' };
+    var time = '';
+    if (mi.type === 'single' && hr.type === 'single') time = 'At ' + pad2(hr.v) + ':' + pad2(mi.v);
+    else if (mi.type === 'single' && hr.type === 'range') time = 'At minute ' + mi.v + ' past every hour from ' + pad2(hr.a) + ':00 to ' + pad2(hr.b) + ':59';
+    else if (mi.type === 'step' && hr.type === 'every') time = 'Every ' + mi.n + ' minutes';
+    else if (mi.type === 'step' && hr.type === 'range') time = 'Every ' + mi.n + ' minutes between ' + pad2(hr.a) + ':00 and ' + pad2(hr.b) + ':59';
+    else if (mi.type === 'step' && hr.type === 'single') time = 'Every ' + mi.n + ' minutes during hour ' + pad2(hr.v) + ':00';
+    else if (mi.type === 'every' && hr.type === 'single') time = 'Every minute of hour ' + pad2(hr.v) + ':00';
+    else if (mi.type === 'every' && hr.type === 'range') time = 'Every minute from ' + pad2(hr.a) + ':00 to ' + pad2(hr.b) + ':59';
+    else if (mi.type === 'every' && hr.type === 'every') time = 'Every minute';
+    else if (mi.type === 'single' && hr.type === 'every') time = 'At minute ' + mi.v + ' of every hour';
+    else if (mi.type === 'list' && hr.type === 'single') time = 'At ' + mi.vals.map(function (m) { return pad2(hr.v) + ':' + pad2(m); }).join(', ');
+    else if (mi.type === 'list') time = 'At minutes ' + mi.vals.join(', ') + ' past' + (hr.type === 'range' ? ' hours ' + hr.a + '-' + hr.b : ' every hour');
+    else if (hr.type === 'list' && mi.type === 'single') time = 'At ' + hr.vals.map(function (h) { return pad2(h) + ':' + pad2(mi.v); }).join(', ');
+    else if (hr.type === 'list') time = 'During hours ' + hr.vals.join(', ') + (mi.type === 'every' ? ', every minute' : '');
+    else if (hr.type === 'step') time = (mi.type === 'single' ? 'At minute ' + mi.v + ' of' : 'Every minute of') + ' every ' + hr.n + ' hours';
+    else time = 'At the given minute/hour pattern';
+    var parts = [time];
+    if (dm.type === 'single') parts.push('on day ' + dm.v + ' of the month');
+    else if (dm.type === 'list') parts.push('on days ' + dm.vals.join(', ') + ' of the month');
+    else if (dm.type === 'range') parts.push('from day ' + dm.a + ' to ' + dm.b + ' of the month');
+    else if (dm.type === 'step') parts.push('every ' + dm.n + ' days of the month');
+    if (mo.type === 'single') parts.push('in ' + CRON_MONS[mo.v]);
+    else if (mo.type === 'list') parts.push('in ' + mo.vals.map(function (m) { return CRON_MONS[m]; }).join(', '));
+    else if (mo.type === 'range') parts.push('from ' + CRON_MONS[mo.a] + ' to ' + CRON_MONS[mo.b]);
+    if (dw.type === 'single') parts.push('on ' + CRON_DAYS[dw.v % 7]);
+    else if (dw.type === 'list') parts.push('on ' + dw.vals.map(function (d) { return CRON_DAYS[d % 7]; }).join(', '));
+    else if (dw.type === 'range') parts.push(dw.b - dw.a === 4 && dw.a % 7 === 1 ? 'on weekdays' : 'from ' + CRON_DAYS[dw.a % 7] + ' to ' + CRON_DAYS[dw.b % 7]);
+    else if (dw.type === 'step') parts.push('every ' + dw.n + ' days of the week');
+    if (dm.type !== 'every' && dw.type !== 'every') parts.push('(standard cron: day-of-month OR day-of-week)');
+    return { ok: true, out: parts.join(', ') + '.' };
+  }
+
+  /* JSON ↔ INI (and flat .env / .properties) */
+  function iniParse(text) {
+    var root = {}, cur = root, section = null, flat = true;
+    try {
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (ln, i) {
+      var s = ln.trim();
+      if (!s || s[0] === ';' || s[0] === '#') return;
+      var sm = /^\[([^\]]+)\]$/.exec(s);
+      if (sm) { section = sm[1].trim(); root[section] = root[section] || {}; cur = root[section]; flat = false; return; }
+      var eq = s.indexOf('='), kv;
+      if (eq < 0) { var co = s.indexOf(':'); if (co > 0) eq = co; }
+      if (eq < 0) throw new Error('line ' + (i + 1) + ': expected key=value');
+      kv = [s.slice(0, eq).trim(), s.slice(eq + 1).trim()];
+      if (!kv[0]) throw new Error('line ' + (i + 1) + ': empty key');
+      if (section === null && !flat) cur = root;
+      cur[kv[0]] = kv[1];
+    });
+    return { ok: true, obj: root };
+    } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  }
+  function jsonToINI(obj) {
+    if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return { ok: false, err: 'expected a JSON object' };
+    var lines = [], secs = [];
+    Object.keys(obj).forEach(function (k) {
+      var v = obj[k];
+      if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
+        secs.push('', '[' + k + ']');
+        Object.keys(v).forEach(function (k2) { secs.push(k2 + '=' + (v[k2] === null ? '' : String(v[k2]))); });
+      } else if (Array.isArray(v)) lines.push(k + '=' + v.join(','));
+      else lines.push(k + '=' + (v === null ? '' : String(v)));
+    });
+    return { ok: true, out: lines.concat(secs).join('\n') + '\n' };
+  }
+
+  /* robots.txt grouping and path check */
+  function robotsParse(text) {
+    var groups = [], cur = null, sitemaps = [];
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (ln, i) {
+      var s = ln.replace(/#.*$/, '').trim();
+      if (!s) return;
+      var m = /^([A-Za-z-]+)\s*:\s*(.*)$/.exec(s);
+      if (!m) return;
+      var key = m[1].toLowerCase(), val = m[2].trim();
+      if (key === 'user-agent') {
+        if (!cur || cur.rules.length || cur.agents.length === 0) { cur = { agents: [], rules: [] }; groups.push(cur); }
+        cur.agents.push(val.toLowerCase());
+      } else if (key === 'allow' || key === 'disallow') {
+        if (!cur) return;
+        cur.rules.push({ allow: key === 'allow', path: val, line: i + 1 });
+      } else if (key === 'sitemap') sitemaps.push(val);
+      else if (key === 'crawl-delay' && cur) cur.crawlDelay = val;
+    });
+    return { groups: groups, sitemaps: sitemaps };
+  }
+  function robotsCheck(parsed, ua, path) {
+    ua = String(ua || '*').toLowerCase();
+    path = String(path || '/');
+    if (path[0] !== '/') path = '/' + path;
+    var groups = parsed.groups.filter(function (g) {
+      return g.agents.some(function (a) { return a === '*' || a === ua || (a && ua.indexOf(a) === 0); });
+    });
+    if (!groups.length) return { ok: true, allowed: true, rule: null, note: 'no matching group' };
+    var best = null;
+    groups.forEach(function (g) {
+      g.rules.forEach(function (r) {
+        if (r.path === '' ) { if (!r.allow && (!best || best.len < 0)) best = { len: 0, rule: r, allow: true }; return; }
+        if (path.indexOf(r.path.replace(/\$$/, '')) === 0) {
+          if (/\$$/.test(r.path) && path !== r.path.replace(/\$$/, '')) return;
+          if (!best || r.path.length > best.len || (r.path.length === best.len && r.allow)) best = { len: r.path.length, rule: r, allow: r.allow };
+        }
+      });
+    });
+    if (!best) return { ok: true, allowed: true, rule: null, note: 'no matching rule' };
+    return { ok: true, allowed: best.allow, rule: best.rule, note: null };
+  }
+
+  /* Open Graph / Twitter card meta tag builder */
+  function ogTags(o) {
+    var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); };
+    var lines = [];
+    function prop(p, v) { if (v) lines.push('<meta property="' + p + '" content="' + esc(v) + '">'); }
+    function named(n, v) { if (v) lines.push('<meta name="' + n + '" content="' + esc(v) + '">'); }
+    prop('og:title', o.title); prop('og:description', o.desc); prop('og:url', o.url);
+    prop('og:image', o.image); prop('og:type', o.type || 'website'); prop('og:site_name', o.site);
+    named('twitter:card', o.card || 'summary_large_image');
+    named('twitter:title', o.title); named('twitter:description', o.desc); named('twitter:image', o.image);
+    if (o.twitter) named('twitter:site', o.twitter);
+    return lines.join('\n') + (lines.length ? '\n' : '');
+  }
+
+  /* SVG optimizer (conservative: comments, XML decl, DOCTYPE, metadata, editor attrs, whitespace) */
+  function svgOptimize(svg) {
+    var s = String(svg);
+    if (!/<svg[\s>]/i.test(s)) return { ok: false, err: 'no <svg> element found' };
+    var before = s.length;
+    s = s.replace(/<\?xml[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[\s\S]*?>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+    s = s.replace(/<metadata[\s\S]*?<\/metadata>/gi, '');
+    s = s.replace(/<sodipodi:[\s\S]*?<\/sodipodi:[a-z-]+>/gi, '').replace(/<sodipodi:[a-z-]+[\s\S]*?\/>/gi, '');
+    s = s.replace(/\s+(inkscape|sodipodi|serif):[a-zA-Z-]+="[^"]*"/g, '');
+    s = s.replace(/\s+xmlns:(inkscape|sodipodi|serif)="[^"]*"/g, '');
+    s = s.replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ').trim();
+    return { ok: true, out: s, saved: before - s.length, pct: before ? Math.round((1 - s.length / before) * 100) : 0 };
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -5583,6 +5772,21 @@
       fk: 'Favicon pack generator', fkD: 'From one image it cuts a centred square crop and exports favicon-16, 32, 48, 180 (Apple touch icon), 192 and 512 PNGs plus the link tags, as a zip. Everything happens on your device.',
       fkFile: 'Choose image', fkGo: 'Make pack (.zip)', fkErr: 'Image failed: ',
       fkDone: 'Saved favicon-pack.zip: {n} files inside.', fkNeed: 'Choose an image first; a square one of at least 512x512 works best.',
+      ppg: 'Passphrase generator', ppgD: 'Random words from a built-in list make a passphrase that is long but easy to type and remember. The card shows the entropy; six words is a good default. Generated on your device with crypto randomness.',
+      ppgWords: 'Words', ppgSep: 'Separator', ppgGo: 'Generate', ppgErr: 'Could not generate: ',
+      ppgBits: 'about {n} bits ({w} words in the list)',
+      crd: 'Cron expression in words', crdD: 'Reads a 5-field cron expression and says in plain words when it runs. Live as you type.',
+      crdErr: 'Cannot read it: ',
+      ini: 'JSON \u2194 INI / .env converter', iniD: 'Reads INI sections and flat .env / .properties key=value files into JSON, and writes JSON objects back as INI (nested objects become sections, arrays become comma lists).',
+      iniPh: 'INI or .env here, or a JSON object', iniToJSON: 'INI to JSON', iniToINI: 'JSON to INI', iniErr: 'Convert failed: ',
+      rbt: 'robots.txt tester', rbtD: 'Paste a robots.txt, a user-agent and a path. Shows whether the path is allowed, and the exact rule line that decides it (longest match wins; Allow wins a tie). Local check only.',
+      rbtRules: 'robots.txt content', rbtUA: 'User-agent', rbtPath: 'Path',
+      rbtAllowed: 'ALLOWED', rbtBlocked: 'BLOCKED', rbtLine: 'line',
+      og: 'Social card meta tags', ogD: 'Builds the Open Graph and Twitter card meta tags for a page. Fill the fields and copy the tags into your <head>.',
+      ogTitle: 'Title', ogDesc: 'Description', ogUrl: 'Page URL', ogImage: 'Image URL', ogSite: 'Site name', ogTwitter: 'Twitter handle',
+      svgo: 'SVG optimizer', svgoD: 'Shrinks SVG files: removes comments, the XML declaration, DOCTYPE, editor metadata (Inkscape/Sodipodi) and collapses whitespace. Conservative by design; it is not SVGO and does not rewrite paths or numbers.',
+      svgoPh: 'paste SVG markup here', svgoGo: 'Optimize', svgoErr: 'SVG problem: ',
+      svgoSaved: 'Saved {b} bytes ({p}%).',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -5807,6 +6011,21 @@
       fk: 'مولّد حزمة أيقونة الموقع', fkD: 'من صورة واحدة يقصّ مربعًا ممركزًا ويصدّر PNG بمقاسات ١٦ و٣٢ و٤٨ و١٨٠ (أيقونة آبل) و١٩٢ و٥١٢ مع وسوم الربط، في ملف مضغوط. كل شيء يتم على جهازك.',
       fkFile: 'اختر صورة', fkGo: 'اصنع الحزمة (.zip)', fkErr: 'فشلت الصورة: ',
       fkDone: 'حُفظ favicon-pack.zip: {n} ملفات بداخله.', fkNeed: 'اختر صورة أولًا؛ مربعة لا تقل عن ٥١٢×٥١٢ أفضل.',
+      ppg: 'مولّد عبارات المرور', ppgD: 'كلمات عشوائية من قائمة مدمجة تصنع عبارة طويلة لكن يسهل كتابتها وتذكّرها. البطاقة تعرض الإنتروبيا؛ ست كلمات خيار جيد. تُولّد على جهازك بعشوائية تشفيرية.',
+      ppgWords: 'الكلمات', ppgSep: 'الفاصل', ppgGo: 'ولّد', ppgErr: 'تعذّر التوليد: ',
+      ppgBits: 'نحو {n} بت ({w} كلمة في القائمة)',
+      crd: 'تعبير كرون بالكلمات', crdD: 'يقرأ تعبير كرون من خمسة حقول ويقول بكلمات بسيطة متى يعمل. مباشرة أثناء الكتابة.',
+      crdErr: 'تعذّرت القراءة: ',
+      ini: 'محوّل JSON \u2194 INI / .env', iniD: 'يقرأ أقسام INI وملفات .env و.properties المسطّحة key=value إلى JSON، ويكتب كائنات JSON كـ INI (الكائنات المتداخلة تصير أقسامًا والمصفوفات قوائم بفواصل).',
+      iniPh: 'INI أو .env هنا، أو كائن JSON', iniToJSON: 'INI إلى JSON', iniToINI: 'JSON إلى INI', iniErr: 'فشل التحويل: ',
+      rbt: 'فاحص robots.txt', rbtD: 'الصق robots.txt واسم العميل والمسار. يبيّن هل المسار مسموح، وسطر القاعدة الذي قرّر ذلك (أطول تطابق يفوز، وAllow يفوز عند التعادل). فحص محلي فقط.',
+      rbtRules: 'محتوى robots.txt', rbtUA: 'اسم العميل', rbtPath: 'المسار',
+      rbtAllowed: 'مسموح', rbtBlocked: 'محظور', rbtLine: 'سطر',
+      og: 'وسوم بطاقات المشاركة', ogD: 'يبني وسوم Open Graph وبطاقة تويتر لصفحة. املأ الحقول وانسخ الوسوم إلى <head>.',
+      ogTitle: 'العنوان', ogDesc: 'الوصف', ogUrl: 'رابط الصفحة', ogImage: 'رابط الصورة', ogSite: 'اسم الموقع', ogTwitter: 'حساب تويتر',
+      svgo: 'محسّن SVG', svgoD: 'يصغّر ملفات SVG: يزيل التعليقات وتعريف XML وDOCTYPE وبيانات المحررين (Inkscape/Sodipodi) ويطوي المسافات. محافظ عمدًا؛ ليس SVGO ولا يعيد كتابة المسارات أو الأرقام.',
+      svgoPh: 'الصق شيفرة SVG هنا', svgoGo: 'حسّن', svgoErr: 'مشكلة في SVG: ',
+      svgoSaved: 'وفّر {b} بايت ({p}%).',
     }
   };
 
@@ -8344,6 +8563,126 @@
     } })]));
     wrap.appendChild(fkInfo);
 
+    /* ---- Passphrase generator UI ---- */
+    wrap.appendChild(el('h2', { text: S.ppg }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ppgD }));
+    var ppgN = el('input', { class: 'dt', type: 'number', value: '6', min: '3', max: '12', 'aria-label': S.ppgWords, dir: 'ltr', style: 'max-width:5em' });
+    var ppgSep = el('input', { class: 'dt', type: 'text', value: '-', maxlength: '3', 'aria-label': S.ppgSep, dir: 'ltr', style: 'max-width:4em' });
+    var ppgOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('span', { class: 'muted', text: S.ppgWords }), ppgN, el('span', { class: 'muted', text: S.ppgSep }), ppgSep,
+      el('button', { type: 'button', text: S.ppgGo, onclick: function () {
+        var r = passPhrase(+ppgN.value, ppgSep.value);
+        if (!r.ok) { ppgOut.classList.add('err'); ppgOut.textContent = S.ppgErr + r.err; return; }
+        ppgOut.classList.remove('err');
+        ppgOut.textContent = r.out + '\n\n' + S.ppgBits.replace('{n}', String(r.bits)).replace('{w}', r.listSize.toLocaleString(langCode));
+      } })
+    ]));
+    wrap.appendChild(ppgOut);
+
+    /* ---- Cron describer UI ---- */
+    wrap.appendChild(el('h2', { text: S.crd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.crdD }));
+    var crdIn = el('input', { class: 'dt', type: 'text', placeholder: '*/15 9-17 * * MON-FRI', 'aria-label': S.crd, dir: 'ltr', spellcheck: 'false' });
+    var crdOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'auto' });
+    crdIn.addEventListener('input', function () {
+      if (!crdIn.value.trim()) { crdOut.textContent = ''; return; }
+      var r = cronDescribe(crdIn.value);
+      crdOut.classList.toggle('err', !r.ok);
+      crdOut.textContent = r.ok ? r.out : S.crdErr + r.err;
+    });
+    wrap.appendChild(crdIn);
+    wrap.appendChild(crdOut);
+
+    /* ---- JSON ↔ INI / env UI ---- */
+    wrap.appendChild(el('h2', { text: S.ini }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.iniD }));
+    var iniIn = el('textarea', { class: 'dt', placeholder: S.iniPh, 'aria-label': S.ini, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(iniIn);
+    var iniOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.iniToJSON, onclick: function () {
+        var r;
+        try { r = iniParse(iniIn.value); } catch (e) { r = { ok: false, err: e.message }; }
+        if (!r.ok) { iniOut.classList.add('err'); iniOut.textContent = S.iniErr + r.err; return; }
+        iniOut.classList.remove('err');
+        iniOut.textContent = JSON.stringify(r.obj, null, 2);
+      } }),
+      el('button', { type: 'button', text: S.iniToINI, onclick: function () {
+        var j; try { j = JSON.parse(iniIn.value); } catch (e) { iniOut.classList.add('err'); iniOut.textContent = S.iniErr + e.message; return; }
+        var r = jsonToINI(j);
+        iniOut.classList.toggle('err', !r.ok);
+        iniOut.textContent = r.ok ? r.out : S.iniErr + r.err;
+      } })
+    ]));
+    wrap.appendChild(iniOut);
+
+    /* ---- robots.txt tester UI ---- */
+    wrap.appendChild(el('h2', { text: S.rbt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.rbtD }));
+    var rbtRules = el('textarea', { class: 'dt', placeholder: 'User-agent: *\nDisallow: /admin', 'aria-label': S.rbtRules, dir: 'ltr', spellcheck: 'false', rows: '5' });
+    var rbtUA = el('input', { class: 'dt', type: 'text', value: 'googlebot', 'aria-label': S.rbtUA, dir: 'ltr', style: 'max-width:12em' });
+    var rbtPath = el('input', { class: 'dt', type: 'text', value: '/admin/page', 'aria-label': S.rbtPath, dir: 'ltr', style: 'max-width:12em' });
+    var rbtOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('p', { class: 'muted', text: S.rbtRules })); wrap.appendChild(rbtRules);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: S.rbtUA }), rbtUA, el('span', { class: 'muted', text: S.rbtPath }), rbtPath]));
+    function rbtRun() {
+      if (!rbtRules.value.trim()) { rbtOut.textContent = ''; return; }
+      var parsed = robotsParse(rbtRules.value);
+      var r = robotsCheck(parsed, rbtUA.value, rbtPath.value);
+      rbtOut.classList.remove('err');
+      var lines = [(r.allowed ? '✓ ' : '✗ ') + (r.allowed ? S.rbtAllowed : S.rbtBlocked) + ' ' + rbtPath.value + '  (' + rbtUA.value + ')'];
+      if (r.rule) lines.push((r.rule.allow ? 'Allow: ' : 'Disallow: ') + (r.rule.path || '(empty)') + '  · ' + S.rbtLine + ' ' + r.rule.line);
+      else lines.push('(' + r.note + ')');
+      if (parsed.sitemaps.length) lines.push('', 'Sitemap: ' + parsed.sitemaps.join(', '));
+      rbtOut.textContent = lines.join('\n');
+    }
+    [rbtRules, rbtUA, rbtPath].forEach(function (n) { n.addEventListener('input', rbtRun); });
+    rbtRun();
+    wrap.appendChild(rbtOut);
+
+    /* ---- Open Graph builder UI ---- */
+    wrap.appendChild(el('h2', { text: S.og }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ogD }));
+    function ogField(label, ph, val) {
+      var i = el('input', { class: 'dt', type: 'text', placeholder: ph, value: val || '', 'aria-label': label, dir: 'ltr' });
+      return { label: label, input: i };
+    }
+    var ogTitle = ogField(S.ogTitle, 'My page title');
+    var ogDesc = ogField(S.ogDesc, 'One or two sentences about the page');
+    var ogUrl = ogField(S.ogUrl, 'https://example.com/page');
+    var ogImg = ogField(S.ogImage, 'https://example.com/cover.png');
+    var ogSite = ogField(S.ogSite, 'My site');
+    var ogTw = ogField(S.ogTwitter, '@handle');
+    [ogTitle, ogDesc, ogUrl, ogImg, ogSite, ogTw].forEach(function (f) {
+      wrap.appendChild(el('p', { class: 'muted', text: f.label }));
+      wrap.appendChild(f.input);
+    });
+    var ogOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function ogRun() {
+      ogOut.textContent = ogTags({ title: ogTitle.input.value, desc: ogDesc.input.value, url: ogUrl.input.value, image: ogImg.input.value, site: ogSite.input.value, twitter: ogTw.input.value });
+    }
+    [ogTitle, ogDesc, ogUrl, ogImg, ogSite, ogTw].forEach(function (f) { f.input.addEventListener('input', ogRun); });
+    ogRun();
+    wrap.appendChild(ogOut);
+
+    /* ---- SVG optimizer UI ---- */
+    wrap.appendChild(el('h2', { text: S.svgo }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.svgoD }));
+    var svgoIn = el('textarea', { class: 'dt', placeholder: S.svgoPh, 'aria-label': S.svgo, dir: 'ltr', spellcheck: 'false' });
+    var svgoOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var svgoInfo = el('p', { class: 'muted', role: 'status', dir: 'ltr' });
+    wrap.appendChild(svgoIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.svgoGo, onclick: function () {
+      var r = svgOptimize(svgoIn.value);
+      if (!r.ok) { svgoOut.classList.add('err'); svgoOut.textContent = S.svgoErr + r.err; svgoInfo.textContent = ''; return; }
+      svgoOut.classList.remove('err');
+      svgoOut.textContent = r.out;
+      svgoInfo.textContent = S.svgoSaved.replace('{b}', r.saved.toLocaleString(langCode)).replace('{p}', String(r.pct));
+    } })]));
+    wrap.appendChild(svgoInfo);
+    wrap.appendChild(svgoOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -8450,6 +8789,9 @@
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
            urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
            bkEscape: bkEscape, bkUnescape: bkUnescape,
+           passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
+           iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
+           ogTags: ogTags, svgOptimize: svgOptimize,
            htmlFormat: htmlFormat, htmlMinify: htmlMinify, jsonToPHP: jsonToPHP, phpToJSON: phpToJSON,
            gradientCss: gradientCss, hexToRgba: hexToRgba, shadowCss: shadowCss,
            GIT_CHEATS: GIT_CHEATS, DOCKER_CHEATS: DOCKER_CHEATS, LINUX_CHEATS: LINUX_CHEATS,

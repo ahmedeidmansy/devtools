@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 88, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 94, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 88);
+assert.strictEqual(D.TOOLS_META.length, 94);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 88);
+assert.strictEqual(D.TOOLS_META.length, 94);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1475,4 +1475,53 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   var idx = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
   assert.ok(/emoji-data\.js/.test(idx), 'emoji data loaded by the page');
   console.log('wave-3 additions ok');
+})();
+
+// ---- 2026-12-11 wave-4 additions ----
+(function () {
+  // passphrase
+  assert.ok(D.PPG_WORDS.length >= 1000);
+  var pp = D.passPhrase(6, '-');
+  assert.ok(pp.ok && pp.out.split('-').length === 6 && pp.bits > 55 && pp.bits < 70, JSON.stringify(pp));
+  var seen = new Set(); for (var i = 0; i < 50; i++) seen.add(D.passPhrase(4).out);
+  assert.strictEqual(seen.size, 50);
+  assert.strictEqual(D.passPhrase(2).ok, false);
+  assert.ok(D.PPG_WORDS.every(function (w) { return /^[a-z]+$/.test(w); }), 'wordlist clean');
+  // cron describe
+  assert.strictEqual(D.cronDescribe('30 9 * * MON-FRI').out, 'At 09:30, on weekdays.');
+  assert.strictEqual(D.cronDescribe('*/15 9-17 * * *').out, 'Every 15 minutes between 09:00 and 17:59.');
+  assert.strictEqual(D.cronDescribe('0 0 1 * *').out, 'At 00:00, on day 1 of the month.');
+  assert.strictEqual(D.cronDescribe('0 9,17 * * *').out, 'At 09:00, 17:00.');
+  assert.strictEqual(D.cronDescribe('0 0 * JAN,JUN *').out, 'At 00:00, in January, June.');
+  assert.strictEqual(D.cronDescribe('0 0 * * 0').out, 'At 00:00, on Sunday.');
+  assert.ok(/standard cron/.test(D.cronDescribe('0 0 1 * 1').out));
+  assert.strictEqual(D.cronDescribe('* * * * *').out, 'Every minute.');
+  assert.strictEqual(D.cronDescribe('0 0').ok, false);
+  // INI / env
+  assert.deepStrictEqual(D.iniParse('[srv]\nhost = x\nport=8080\n; c\nflag=yes').obj, {srv: {host: 'x', port: '8080', flag: 'yes'}});
+  assert.deepStrictEqual(D.iniParse('KEY=value\nOTHER=1').obj, {KEY: 'value', OTHER: '1'});
+  assert.strictEqual(D.iniParse('just words').ok, false);
+  var ini2 = D.jsonToINI({app: 'x', srv: {host: 'a', port: 8080}, tags: ['a', 'b']});
+  assert.ok(/app=x/.test(ini2.out) && /\[srv\]/.test(ini2.out) && /host=a/.test(ini2.out) && /tags=a,b/.test(ini2.out));
+  assert.strictEqual(D.jsonToINI([1]).ok, false);
+  // robots
+  var rb = D.robotsParse('User-agent: *\nDisallow: /admin\nAllow: /admin/public\n\nUser-agent: Googlebot\nDisallow: /\nSitemap: https://x/s.xml');
+  assert.strictEqual(D.robotsCheck(rb, 'googlebot', '/anything').allowed, false);
+  assert.strictEqual(D.robotsCheck(rb, 'bingbot', '/admin/x').allowed, false);
+  assert.strictEqual(D.robotsCheck(rb, 'bingbot', '/admin/public/x').allowed, true);
+  assert.strictEqual(D.robotsCheck(rb, 'bingbot', '/other').allowed, true);
+  assert.strictEqual(rb.sitemaps.length, 1);
+  var rb2 = D.robotsParse('User-agent: *\nDisallow: /tmp$\n');
+  assert.strictEqual(D.robotsCheck(rb2, 'x', '/tmpfile').allowed, true);
+  assert.strictEqual(D.robotsCheck(rb2, 'x', '/tmp').allowed, false);
+  // og tags
+  var og = D.ogTags({title: 'T "q"', desc: 'D', url: 'https://x', image: 'https://x/i.png', site: 'S'});
+  assert.ok(/og:title" content="T &quot;q&quot;/.test(og) && /twitter:card/.test(og) && /og:site_name" content="S"/.test(og));
+  var ogEmpty = D.ogTags({}); assert.ok(!/og:title/.test(ogEmpty) && /og:type" content="website"/.test(ogEmpty), 'only the two standard defaults without content');
+  // svg optimize
+  var so = D.svgOptimize('<?xml version="1.0"?><!-- c --><svg xmlns:inkscape="x" inkscape:label="l"><metadata>m</metadata><g>  <rect x="1"/>  </g></svg>');
+  assert.strictEqual(so.out, '<svg><g><rect x="1"/></g></svg>');
+  assert.ok(so.saved > 0 && so.pct > 0);
+  assert.strictEqual(D.svgOptimize('no svg here').ok, false);
+  console.log('wave-4 additions ok');
 })();
