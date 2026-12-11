@@ -212,6 +212,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Java properties and JSON string-map conversion, singular gettext PO translation coverage, inclusive weekday counting, and Latin-1-to-UTF-8 mis-decoding repair.
 - Plain-text SRT/WebVTT conversion, fixed-width tables from delimited text, and simple Markdown footnote checks.
 - POSIX relative paths, local HTML fragment audit, package.json script inventory, locale plural categories, and Markdown heading tags.
+- Least-squares linear fit, numeric histogram bins, Markdown link inventory, and CSS media-range query generation.
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

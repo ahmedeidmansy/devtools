@@ -3658,6 +3658,10 @@
     { search: 'package npm scripts inventory pre post lifecycle package.json' },
     { search: 'intl plural rules categories locale ordinal cardinal examples' },
     { search: 'markdown heading to html snippets h1 h2 outline template' },
+    { search: 'least squares linear regression slope intercept r squared data fit' },
+    { search: 'numeric histogram equal width bins distribution frequency' },
+    { search: 'markdown link extract reference autolink targets unique report' },
+    { search: 'css media query range width breakpoint generator exclusive upper' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7905,6 +7909,17 @@
       w33Paths: "Base directory and target path on separate lines",
       w33Cardinal: "Cardinal",
       w33Ordinal: "Ordinal",
+      w34Fit: "Least-squares line fit",
+      w34FitD: "Fit y = mx + b to a list of x and y points. Shows slope, intercept and R² when it is defined.",
+      w34Hist: "Numeric histogram bins",
+      w34HistD: "Count values in equal-width bins. The last bin includes the maximum. Constant data yields one bin.",
+      w34Links: "Markdown link inventory",
+      w34LinksD: "List unique Markdown link destinations, including resolved reference links. Does not visit URLs.",
+      w34Media: "CSS media range query",
+      w34MediaD: "Create a width media query for an inclusive lower and exclusive upper breakpoint in CSS pixels.",
+      w34Pairs: "x and y pairs, one per line",
+      w34Bins: "Number of bins",
+      w34Widths: "Lower and upper widths",
       genBtn: 'Generate',
     },
     ar: {
@@ -8560,6 +8575,17 @@
       w33Paths: "مجلد البداية ومسار الهدف في سطرين",
       w33Cardinal: "أعداد أصلية",
       w33Ordinal: "أعداد ترتيبية",
+      w34Fit: "ملاءمة خط بالمربعات الصغرى",
+      w34FitD: "لائم y = mx + b لقائمة نقاط x وy. اعرض الميل والتقاطع وقيمة R² عند توفرها.",
+      w34Hist: "فئات المدرج العددي",
+      w34HistD: "عدّ القيم ضمن فئات متساوية العرض. الفئة الأخيرة تشمل أكبر قيمة. البيانات الثابتة تنتج فئة واحدة.",
+      w34Links: "جرد روابط Markdown",
+      w34LinksD: "اعرض وجهات الروابط الفريدة بما فيها الروابط المرجعية المحلولة. لا تفتح الأداة الروابط.",
+      w34Media: "استعلام نطاق عرض CSS",
+      w34MediaD: "أنشئ استعلام عرض بحد أدنى مشمول وحد أقصى غير مشمول ببكسلات CSS.",
+      w34Pairs: "زوج x وy في كل سطر",
+      w34Bins: "عدد الفئات",
+      w34Widths: "العرضان الأدنى والأقصى",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13674,6 +13700,11 @@
     w21Add('w33Plural', [[S.w27Locale,'ar'],[S.w27Values,'0 1 2 3 11 100 0.5']], [['cardinal',S.w33Cardinal],['ordinal',S.w33Ordinal]], function(s,m){return JSON.stringify(localePluralForms(s[1],s[0],m),null,2);});
     w21Add('w33Head', [[S.w21Markdown,'# Main heading\n\n## With **emphasis**\n\nParagraph text.']], null, function(s){return simpleHeadings(window.markdownit(),s[0]);});
 
+    w21Add('w34Fit', [[S.w34Pairs,'0 1\n1 3\n2 5\n3 7']], null, function(s){return JSON.stringify(linearFit(s[0]),null,2);});
+    w21Add('w34Hist', [[S.w27Values,'1 2 2 6 8 12'],[S.w34Bins,'3']], null, function(s){return JSON.stringify(numericHistogram(s[0],s[1].trim()),null,2);});
+    w21Add('w34Links', [[S.w21Markdown,'[Docs](https://example.org/docs)\n\n[Issue][i]\n\n[i]: https://example.org/issues/5']], null, function(s){return JSON.stringify(markdownLinks(window.markdownit(),s[0]),null,2);});
+    w21Add('w34Media', [[S.w34Widths,'480 960']], null, function(s){return cssMediaRange(s[0]);});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -16021,6 +16052,41 @@
     return out.join('\n');
   }
 
+  /* ---- Browser-local numeric and document analysis ---- */
+  function linearFit(text) {
+    if(text.length>120000)throw Error('Input is too long');
+    var pairs=text.trim().split(/\r?\n/).filter(function(l){return l.trim();}).map(function(l){var a=l.trim().split(/[\s,]+/);if(a.length!==2||!a.every(tableNumber))throw Error('Each line needs finite x and y');return a.map(Number);});
+    if(pairs.length<2||pairs.length>10000)throw Error('Enter 2–10000 points');
+    var x=0,y=0,vx=0,vy=0,c=0;
+    pairs.forEach(function(p,i){var dx=p[0]-x,dy=p[1]-y;x+=dx/(i+1);y+=dy/(i+1);vx+=dx*(p[0]-x);vy+=dy*(p[1]-y);c+=dx*(p[1]-y);});
+    if(!vx||![vx,vy,c].every(Number.isFinite))throw Error('X values need variation and a finite numeric range');
+    var slope=c/vx, intercept=y-slope*x, r2=vy>0?(c/Math.sqrt(vx)/Math.sqrt(vy))**2:null;
+    if(!Number.isFinite(slope)||!Number.isFinite(intercept))throw Error('Fit is outside finite precision');
+    return {points:pairs.length,slope:slope,intercept:intercept,rSquared:r2===null?null:Math.min(1,Math.max(0,r2))};
+  }
+  function numericHistogram(text, binsText) {
+    if(text.length>120000||!/^\d{1,2}$/.test(binsText))throw Error('Enter numeric data and 1–50 bins');
+    var n=+binsText, raw=text.trim().split(/[\s,;]+/);if(n<1||n>50||raw.length>10000||!raw.every(tableNumber))throw Error('Enter up to 10000 numbers and 1–50 bins');
+    var values=raw.map(Number),lo=Math.min.apply(null,values),hi=Math.max.apply(null,values),range=hi-lo;
+    if(!Number.isFinite(range))throw Error('Range is too large');
+    if(range===0)return [{lower:lo,upper:hi,count:values.length}];
+    var bins=Array.from({length:n},function(_,i){return {lower:lo+range*(i/n),upper:i===n-1?hi:lo+range*((i+1)/n),count:0};});
+    values.forEach(function(val){bins[Math.min(n-1,Math.floor((val-lo)/range*n))].count++;});return bins;
+  }
+  function markdownLinks(md, text) {
+    if(text.length>150000)throw Error('Input is too long');
+    var env={}, tokens=md.parse(text,env), result=[];
+    function scan(t){if(t.type==='link_open'){if(result.length>=1000)throw Error('More than 1000 links');result.push(t.attrGet('href'));}(t.children||[]).forEach(scan);}
+    tokens.forEach(scan);return {links:result.length,unique:Array.from(new Set(result))};
+  }
+  function cssMediaRange(text) {
+    var p=text.trim().split(/\s+/);if(p.length!==2||!p.every(tableNumber))throw Error('Enter two positive widths in CSS pixels');
+    var a=+p[0],b=+p[1];if(a<1||b<=a||b>10000)throw Error('Expected 1 ≤ lower < upper ≤ 10000');
+    function decimal(n){return n.toFixed(6).replace(/\.?0+$/,'');}
+    if(+decimal(a)>=+decimal(b))throw Error('Widths become equal at six decimal places');
+    return '@media ('+decimal(a)+'px <= width < '+decimal(b)+'px) {\n  /* Styles here */\n}';
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -16095,5 +16161,6 @@
            javaProperties: javaProperties, simplePoCoverage: simplePoCoverage, weekdaysBetween: weekdaysBetween, textEncodingRepair: textEncodingRepair,
            convertCaption: convertCaption, plainTable: plainTable, markdownFootnoteAudit: markdownFootnoteAudit,
            parsePathPair: parsePathPair, pageAnchorAudit: pageAnchorAudit, packageScriptInventory: packageScriptInventory, localePluralForms: localePluralForms, simpleHeadings: simpleHeadings,
+           linearFit: linearFit, numericHistogram: numericHistogram, markdownLinks: markdownLinks, cssMediaRange: cssMediaRange,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
