@@ -6896,7 +6896,7 @@
     }, function (e) { return { ok: false, err: String((e && e.message) || e) } });
   }
 
-  /* SVG to JSX component: bounded attribute transform, output as text only */
+  
   var SVG_ATTR_MAP = {
     'class': 'className', 'for': 'htmlFor', 'clip-rule': 'clipRule', 'fill-rule': 'fillRule', 'stroke-width': 'strokeWidth',
     'stroke-linecap': 'strokeLinecap', 'stroke-linejoin': 'strokeLinejoin', 'stroke-dasharray': 'strokeDasharray',
@@ -6907,14 +6907,48 @@
     'view-box': 'viewBox', 'preserve-aspect-ratio': 'preserveAspectRatio', 'xlink:href': 'href', 'xmlns:xlink': null,
     'clip-path': 'clipPath', 'flood-color': 'floodColor', 'flood-opacity': 'floodOpacity', 'color-interpolation-filters': 'colorInterpolationFilters'
   };
+  var SVG_ALLOWED_TAGS = ('svg g path rect circle ellipse line polyline polygon text tspan defs use symbol marker pattern mask ' +
+    'clipPath linearGradient radialGradient stop title desc filter feGaussianBlur feColorMatrix feMerge feMergeNode feOffset ' +
+    'feFlood feComposite feBlend feMorphology feDropShadow feTile feTurbulence feDisplacementMap feConvolveMatrix feDiffuseLighting ' +
+    'feSpecularLighting fePointLight feDistantLight feSpotLight animate animateTransform animateMotion mpath set view').split(' ')
+    .reduce(function (o, t) { o[t.toLowerCase()] = t; return o; }, {});
   function svgToJsx(svg, name) {
     var s = String(svg || '').trim();
     if (!s) return { ok: false, err: 'empty input' };
     if (s.length > 300000) return { ok: false, err: 'SVG over 300 KB' };
-    if (!/^\s*(<\?xml[^?]*\?>)?\s*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(s)) return { ok: false, err: 'no <svg> root found' };
-    if (/<script/i.test(s)) return { ok: false, err: 'script elements are refused' };
     s = s.replace(/^\s*<\?xml[^?]*\?>\s*/, '').replace(/<!DOCTYPE[^>]*>\s*/i, '');
+    if (!/^\s*<svg[\s>]/i.test(s)) return { ok: false, err: 'no <svg> root found' };
+    if (/\{|\}/.test(s)) return { ok: false, err: 'braces { } would become live JSX expressions; remove them first' };
+    if (/<script/i.test(s)) return { ok: false, err: 'script elements are refused' };
+    if (/<\s*foreignObject/i.test(s)) return { ok: false, err: 'foreignObject embeds HTML and is refused' };
+    if (/<\s*(image|iframe|video|audio|canvas|object|embed|link|style|handler|listener)\b/i.test(s))
+      return { ok: false, err: 'elements that load or style external/active content are refused' };
+    var tagRe = /<\/?([a-zA-Z][\w:-]*)\b/g, tm;
+    while ((tm = tagRe.exec(s)) !== null) {
+      var raw = tm[1], canon = SVG_ALLOWED_TAGS[raw.toLowerCase()];
+      if (!canon) return { ok: false, err: 'element <' + raw + '> is not on the SVG allowlist' };
+      if (canon !== raw) s = s.split('<' + raw).join('<' + canon).split('</' + raw).join('</' + canon);
+    }
     s = s.replace(/<!--[\s\S]*?-->/g, '');
+    // attribute audit: quoted only, no handlers, no external references
+    var attrRe = /\s([^\s=<>"]+)\s*=\s*("[^"]*"|'[^']*')/g, am;
+    while ((am = attrRe.exec(s)) !== null) {
+      var aName = am[1], aVal = am[2].slice(1, -1);
+      if (/^on/i.test(aName)) return { ok: false, err: 'event handler attribute "' + aName + '" is refused' };
+      if (/^(src|href|xlink:href)$/i.test(aName) && aVal.trim()[0] !== '#')
+        return { ok: false, err: aName + ' must be an internal #fragment, not "' + aVal.slice(0, 40) + '"' };
+      if (/(javascript|vbscript)\s*:/i.test(aVal)) return { ok: false, err: 'script URLs are refused' };
+      if (/url/i.test(aVal)) {
+        var uv = aVal.trim();
+        if (!/^url\(\s*['"]?#[\w-]+['"]?\s*\)$/.test(uv))
+          return { ok: false, err: 'url() references must be internal url(#id) only' };
+      }
+      if (/@import|expression\s*\(/i.test(aVal)) return { ok: false, err: 'style imports and expressions are refused' };
+      if (am[2][0] === "'" && aVal.indexOf('"') >= 0) return { ok: false, err: 'single-quoted values containing double quotes cannot be converted safely' };
+    }
+    var unquoted = /<\w[^>]*\s[^\s=<>"]+\s*=\s*(?![""'])[^\s>]/.exec(s);
+    if (unquoted) return { ok: false, err: 'unquoted attribute values are not valid JSX: ' + unquoted[0].slice(0, 50) };
+    // transform
     s = s.replace(/<svg([^>]*)>/i, function (m, attrs) {
       return '<svg' + attrs.replace(/\sxmlns(:\w+)?="[^"]*"/g, '') + '>';
     });
@@ -6929,12 +6963,12 @@
         }).filter(Boolean);
         return ' style={{' + pairs.join(', ') + '}}';
       }
-      var mapped = SVG_ATTR_MAP.hasOwnProperty(attr) ? SVG_ATTR_MAP[attr] : (/[-:]/.test(attr) ? attr : attr);
+      var mapped = SVG_ATTR_MAP.hasOwnProperty(attr) ? SVG_ATTR_MAP[attr] : attr;
       if (mapped === null) return '';
       if (mapped !== attr) return ' ' + mapped + '="' + val + '"';
       return m;
     });
-    s = s.replace(/<\/(svg|g|defs|symbol|marker|pattern|mask|clipPath|linearGradient|radialGradient|text|tspan|title|desc|a|switch|foreignObject)>/gi, function (m, t) { return '</' + t + '>'; });
+    s = s.replace(/='([^']*)'/g, '="$1"');
     var comp = /^[A-Za-z_$][\w$]*$/.test(name || '') ? name : 'SvgIcon';
     return { ok: true, out: 'export function ' + comp + '(props) {\n  return (\n    ' + s.split('\n').join('\n    ') + '\n  );\n}\n', name: comp };
   }

@@ -2000,3 +2000,34 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(fp.ok && fp.fp === ref, 'fingerprint matches node crypto');
   console.log('wave-11 async additions ok');
 })().catch(function (e) { console.error(e); process.exit(1); });
+
+// ---- wave-11 SVG-to-JSX injection regression ----
+(function () {
+  // JSX expression injection
+  assert.strictEqual(D.svgToJsx('<svg><text>{alert(1)}</text></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg fill="{evil}"></svg>').ok, false);
+  // active content
+  assert.strictEqual(D.svgToJsx('<svg onload="alert(1)"><rect width="1"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><a href="javascript:alert(1)"><rect width="1"/></a></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><foreignObject><body xmlns="http://www.w3.org/1999/xhtml">x</body></foreignObject></svg>').ok, false);
+  // external references
+  assert.strictEqual(D.svgToJsx('<svg><use href="https://evil.example/x.svg#i"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><use href="//evil.example/x.svg#i"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><rect fill="url(https://evil.example/x)"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><image href="data:image/png;base64,AAAA"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><rect style="background: url(&quot;https://x&quot;)"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><rect fill="url(&#40;https://evil.example/x)"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><rect fill="url&#40;https://evil.example/x)"/></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg><rect fill="url(#g) " /></svg>').ok, true);
+  // structural
+  assert.strictEqual(D.svgToJsx('<svg><div></div></svg>').ok, false);
+  assert.strictEqual(D.svgToJsx('<svg width=24><rect width="1"/></svg>').ok, false);
+  // still-convertible good cases
+  assert.ok(D.svgToJsx('<svg><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs><rect fill="url(#g)"/></svg>').ok);
+  assert.ok(D.svgToJsx('<svg><use href="#icon-a"/></svg>').ok);
+  var single = D.svgToJsx("<svg><rect fill='red' width='10'/></svg>");
+  assert.ok(single.ok && single.out.indexOf('fill="red"') >= 0, single.out);
+  var inner = D.svgToJsx('<svg viewBox="0 0 10 10"><clipPath id="c"><rect width="5" height="5"/></clipPath><rect clip-path="url(#c)" width="9" height="9"/></svg>');
+  assert.ok(inner.ok && inner.out.indexOf('clipPath="url(#c)"') >= 0);
+  console.log('wave-11 svg-jsx injection regression ok');
+})();
