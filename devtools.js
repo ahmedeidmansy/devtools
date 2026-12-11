@@ -3672,6 +3672,11 @@
     { search: 'indented outline to html nested unordered list unordered menu' },
     { search: 'http date imf-fixdate iso utc header convert string' },
     { search: 'css supports condition browser syntax feature compatibility' },
+    { search: 'csv expected schema header compare missing duplicate column data preflight' },
+    { search: 'json duplicate object key detector lexical report source offset' },
+    { search: 'chapter timestamp text to offset seconds video audio notes' },
+    { search: 'duplicate files matching SHA-256 size group local file browser' },
+    { search: 'viewport inspector device pixel ratio dark mode reduced motion local preview' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7962,6 +7967,21 @@
       w36OutlineIn: "Two-space-indented outline",
       w36Stamp: "ISO UTC or HTTP date",
       w36Condition: "CSS support condition",
+      w37Hdr: "CSV header preflight",
+      w37HdrD: "Compare a CSV header with expected columns. Reports missing, unexpected, repeated and blank names plus exact order.",
+      w37Keys: "Duplicate JSON key report",
+      w37KeysD: "Report repeated names within each object before relying on parsed output. Offsets are zero-based UTF-16 positions in the source.",
+      w37Chapters: "Chapter timestamps to seconds",
+      w37ChaptersD: "Convert timestamp-and-title lines into chapter offsets in seconds. Timestamps must increase.",
+      w37Dup: "Duplicate files by content",
+      w37DupD: "Group selected files with matching byte sizes and SHA-256 fingerprints. Local only. Nothing is deleted or moved.",
+      w37Viewport: "Viewport and media preferences",
+      w37ViewportD: "Read the current viewport, device pixel ratio and two media preferences. Values stay on this page.",
+      w37Csv: "CSV with header",
+      w37Expected: "Expected columns as one CSV row",
+      w37Times: "Timestamp and title per line",
+      w37DupGo: "Find duplicate groups",
+      w37Read: "Read current viewport",
       genBtn: 'Generate',
     },
     ar: {
@@ -8660,6 +8680,21 @@
       w36OutlineIn: "مخطط بمسافتين لكل مستوى",
       w36Stamp: "تاريخ ISO UTC أو HTTP",
       w36Condition: "شرط دعم CSS",
+      w37Hdr: "فحص رؤوس أعمدة CSV",
+      w37HdrD: "قارن ترويسة CSV بالأعمدة المتوقعة. اعرض المفقود والزائد والمكرر والفارغ وطابق الترتيب.",
+      w37Keys: "تقرير مفاتيح JSON المكررة",
+      w37KeysD: "اعرض الأسماء المكررة داخل كل كائن قبل الاعتماد على الناتج. المواضع في المصدر تبدأ من 0 بوحدات UTF-16.",
+      w37Chapters: "طوابع الفصول إلى ثوانٍ",
+      w37ChaptersD: "حوّل سطور الطابع الزمني والعنوان إلى إزاحات للفصول بالثواني. يجب أن تزيد الطوابع بالترتيب.",
+      w37Dup: "الملفات المكررة حسب المحتوى",
+      w37DupD: "اجمع الملفات المختارة ذات الحجم وبصمة SHA-256 المتطابقين. يعمل محليًا دون حذف الملفات أو نقلها.",
+      w37Viewport: "مساحة العرض وتفضيلات الوسائط",
+      w37ViewportD: "اقرأ مساحة العرض ونسبة بكسلات الجهاز وتفضيلين للوسائط. تبقى القيم في هذه الصفحة.",
+      w37Csv: "CSV بترويسة",
+      w37Expected: "الأعمدة المتوقعة في سطر CSV واحد",
+      w37Times: "طابع زمني وعنوان في كل سطر",
+      w37DupGo: "اعثر على مجموعات التكرار",
+      w37Read: "اقرأ مساحة العرض الحالية",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13792,6 +13827,22 @@
     w21Add('w36Date', [[S.w36Stamp,'2028-02-29T12:30:00Z']], null, function(s){return httpDateHeader(s[0]);});
     w21Add('w36Css', [[S.w36Condition,'(display: grid) and (gap: 1rem)']], null, function(s){if(s[0].length>2000||!s[0].trim())throw Error(S.w23Limit);return JSON.stringify({supported:CSS.supports(s[0].trim())},null,2);});
 
+    w21Add('w37Hdr', [[S.w37Csv,'id,name,total\n1,Ada,5'],[S.w37Expected,'id,name,price']], null, function(s){return JSON.stringify(csvHeaderCheck(s[0],s[1]),null,2);});
+    w21Add('w37Keys', [[S.w26Json,'{"level":1,"level":2,"nested":{"level":3}}']], null, function(s){return JSON.stringify(jsonLiteralCheck(s[0]),null,2);});
+    w21Add('w37Chapters', [[S.w37Times,'0:00 Introduction\n1:30 Setup\n12:45 Example']], null, function(s){return JSON.stringify(chapterTimestamps(s[0]),null,2);});
+    w19Add('w37Dup',{multiple:true,min:2},async function(files){
+      var result=[];
+      for(var i=0;i<files.length;i++){var f=files[i],data=await f.arrayBuffer(),digest=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+        result.push({name:f.name,bytes:f.size,sha256:Array.from(digest,function(b){return b.toString(16).padStart(2,'0');}).join('')});}
+      return {text:JSON.stringify({duplicates:localFileDuplicates(result)},null,2)};
+    });
+    (function(){
+      var out=w12out();out.dir='ltr';
+      function update(){out.textContent=JSON.stringify({viewport:{width:window.innerWidth,height:window.innerHeight,devicePixelRatio:window.devicePixelRatio},dark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches},null,2);}
+      wrap.appendChild(el('h2',{text:S.w37Viewport}));wrap.appendChild(el('p',{class:'muted',text:S.w37ViewportD}));
+      wrap.appendChild(el('button',{type:'button',text:S.w37Read,onclick:update}));wrap.appendChild(out);
+    })();
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -16250,6 +16301,41 @@
     return v.toISOString().replace('.000Z','Z');
   }
 
+  /* ---- Local authoring and data preflight ---- */
+  function csvHeaderCheck(raw, expected) {
+    var rows=tableRead(raw,','), actual=rows[0], want=tableRead(expected,',');
+    if(want.length!==1||!want[0].every(function(x){return x.trim();})||new Set(want[0]).size!==want[0].length)throw Error('Expected schema must be a single CSV row of unique nonempty column names');
+    var names=want[0], seen=new Set(), duplicate=new Set(), empty=[];
+    actual.forEach(function(k,i){if(!k.trim())empty.push(i+1);if(seen.has(k))duplicate.add(k);seen.add(k);});
+    return {rows:rows.length-1,headers:actual,missing:names.filter(function(k){return !seen.has(k);}),unexpected:Array.from(seen).filter(function(k){return !names.includes(k);}),duplicates:Array.from(duplicate),blankColumns:empty,exactOrder:actual.length===names.length&&actual.every(function(k,i){return k===names[i];})};
+  }
+  function localFileDuplicates(hashes){
+    var groups=new Map();hashes.forEach(function(row){var key=row.bytes+':'+row.sha256;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);});
+    return Array.from(groups.values()).filter(function(group){return group.length>1;}).map(function(group){return {bytes:group[0].bytes,names:group.map(function(x){return x.name;})};});
+  }
+  function jsonLiteralCheck(source){
+    if(source.length>150000)throw Error('Input is too long');
+    JSON.parse(source);
+    var match= /"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:]+/g, token, stack=[], repeats=[];
+    while((token=match.exec(source))){var t=token[0], top=stack[stack.length-1];
+      if(t==='{'||t==='['){stack.push(t==='{'?{keys:new Set(),expect:true}:null);}
+      else if(t==='}'||t===']')stack.pop();
+      else if(top&&t===',')top.expect=true;
+      else if(top&&top.expect&&t[0]==='"'){top.expect=false;var k=JSON.parse(t);if(top.keys.has(k)){if(repeats.length>=500)throw Error('More than 500 duplicate key occurrences');repeats.push({key:k,offset:token.index});}top.keys.add(k);}
+    }
+    return {duplicates:repeats};
+  }
+  function chapterTimestamps(input){
+    if(input.length>80000)throw Error('Input is too long');var rows=input.trim().split(/\r?\n/).filter(function(x){return x.trim();});
+    if(!rows.length||rows.length>200)throw Error('Enter 1–200 chapter rows');
+    var last=-1;
+    return rows.map(function(line,i){
+      var m=/^\s*(?:(\d{1,3}):)?(\d{1,3}):(\d\d)\s+(.+?)\s*$/.exec(line);if(!m||+m[3]>=60||(m[1]&&+m[2]>=60))throw Error('Invalid timestamp or missing label on line '+(i+1));
+      var s=(m[1]?+m[1]*3600:0)+(+m[2]*60)+ +m[3];if(s<=last)throw Error('Timestamps must increase on line '+(i+1));last=s;
+      return {seconds:s,label:m[4]};
+    });
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -16327,5 +16413,6 @@
            linearFit: linearFit, numericHistogram: numericHistogram, markdownLinks: markdownLinks, cssMediaRange: cssMediaRange,
            csvLookup: csvLookup, headingStructure: headingStructure, sparklineSvg: sparklineSvg, relativeLocaleTime: relativeLocaleTime, durationAudioSize: durationAudioSize,
            srtShift: srtShift, calcImageFit: calcImageFit, indentOutline: indentOutline, httpDateHeader: httpDateHeader,
+           csvHeaderCheck: csvHeaderCheck, localFileDuplicates: localFileDuplicates, jsonLiteralCheck: jsonLiteralCheck, chapterTimestamps: chapterTimestamps,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

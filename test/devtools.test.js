@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 295, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 300, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 295);
+assert.strictEqual(D.TOOLS_META.length, 300);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 295);
+assert.strictEqual(D.TOOLS_META.length, 300);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2788,4 +2788,15 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.throws(()=>D.indentOutline('A\n    B'));
   const date=D.httpDateHeader('2028-02-29T12:30:00Z');assert.strictEqual(D.httpDateHeader(date),'2028-02-29T12:30:00Z');
   assert.throws(()=>D.httpDateHeader('2027-02-29T12:30:00Z'));
+}
+
+// Final catalog tools
+{
+  assert.deepStrictEqual(D.csvHeaderCheck('id,,id\n1,,2','id,name'),{rows:1,headers:['id','','id'],missing:['name'],unexpected:[''],duplicates:['id'],blankColumns:[2],exactOrder:false});
+  assert.deepStrictEqual(D.jsonLiteralCheck('{"a":1,"a":2,"b":[{"a":3},{"a":4}]}'),{duplicates:[{key:'a',offset:7}]});
+  assert.deepStrictEqual(D.jsonLiteralCheck('{"k":1,"\\u006b":2}').duplicates.map(x=>x.key),['k']);
+  assert.throws(()=>D.jsonLiteralCheck('{a:1}'));
+  assert.deepStrictEqual(D.chapterTimestamps('0:00 Intro\n1:02:03 Lesson'),[{seconds:0,label:'Intro'},{seconds:3723,label:'Lesson'}]);
+  assert.throws(()=>D.chapterTimestamps('0:59 A\n0:10 B'));
+  assert.deepStrictEqual(D.localFileDuplicates([{bytes:4,name:'a',sha256:'x'},{bytes:4,name:'b',sha256:'x'},{bytes:4,name:'c',sha256:'y'}]),[{bytes:4,names:['a','b']}]);
 }
