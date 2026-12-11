@@ -143,6 +143,19 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - PEM and DER converter (unwrap label + hex, wrap to 64-column PEM)
 - Security headers checker (CSP, HSTS, nosniff, framing, referrer, permissions-policy, server leaks)
 - Content-Security-Policy builder
+- User-agent parser (browser, version, OS, device, engine; heuristic)
+- Well-known port numbers reference (filterable)
+- SPF record builder and checker (lookup budget, deprecated ptr, all policy)
+- DMARC record builder
+- CORS headers builder (warns on credentials + wildcard origin)
+- Cache-Control builder and parser (flags contradictions)
+- HTTP auth header builder (Basic and Bearer)
+- Set-Cookie parser and builder (Secure, HttpOnly, SameSite)
+- Sitemap.xml builder and validator
+- MongoDB ObjectId analyzer (creation timestamp, random part, counter)
+- Snowflake ID decoder (Discord and Twitter/X epochs)
+- Access log analyzer (Apache/nginx common/combined: top IPs, paths, statuses, methods)
+- JSONL / NDJSON workbench (validate with line positions, pretty-print)
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

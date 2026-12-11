@@ -3546,6 +3546,19 @@
     { search: 'pem der converter certificate base64 تحويل شهادة' },
     { search: 'security headers checker hsts csp x-frame referrer policy ترويسات أمان فحص' },
     { search: 'content security policy csp builder directives header سياسة أمان محتوى' },
+    { search: 'user agent parser browser os device engine detect وكيل مستخدم متصفح' },
+    { search: 'port numbers tcp udp reference well known منافذ أرقام مرجع' },
+    { search: 'spf record email dns txt builder checker sender سجل بريد' },
+    { search: 'dmarc record email dns policy builder سجل بريد سياسة' },
+    { search: 'cors headers access control allow origin methods credentials ترويسات' },
+    { search: 'cache control header max-age no-store no-cache immutable ترويسة تخزين مؤقت' },
+    { search: 'http authorization basic bearer header base64 مصادقة ترويسة' },
+    { search: 'set-cookie cookie parser builder samesite httponly secure كعكات' },
+    { search: 'sitemap xml generator validator urls خريطة موقع' },
+    { search: 'mongodb objectid timestamp decode معرف قاعدة بيانات' },
+    { search: 'snowflake id discord twitter decode timestamp معرف' },
+    { search: 'access log analyzer apache nginx combined common ip path status سجل وصول تحليل' },
+    { search: 'jsonl ndjson validate pretty lines سطور تحقق تنسيق' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7436,6 +7449,19 @@
       pemd: 'PEM and DER converter', pemdD: 'Unwrap a PEM block to its label and DER bytes as hex, or wrap DER hex back into a 64-column PEM block.', pemdLbl: 'PEM label', pemdUnwrap: 'PEM to DER hex', pemdWrap: 'DER hex to PEM', pemdLabel: 'Label:', pemdErr: 'Conversion failed: ',
       sech: 'Security headers checker', sechD: 'Paste HTTP response headers (one per line) and get a checklist: CSP, HSTS, X-Content-Type-Options, framing protection, Referrer-Policy, Permissions-Policy, and headers that reveal your server.', sechBtn: 'Check headers', sechScore: '{g} of {t} checks passed',
       cspb: 'Content-Security-Policy builder', cspbD: 'Fill in the directives you want (sources separated by spaces) and get a ready header. Leave a directive empty to omit it.', cspbUp: 'upgrade-insecure-requests', cspbMix: 'block-all-mixed-content', cspbBtn: 'Build header', cspbEmpty: '(no directives set)',
+      uap: 'User-agent parser', uapD: 'Breaks a user-agent string into browser, version, operating system, device type and engine. Heuristic, like every UA parser.', uapBtn: 'Parse', uapErr: 'Could not parse: ', uapBrowser: 'Browser:', uapOs: 'OS:', uapDevice: 'Device:', uapEngine: 'Engine:',
+      prt: 'Well-known port numbers', prtD: 'Common TCP/UDP ports: web, mail, databases, dev servers and more. Filter by number or name.', prtPh: 'filter, e.g. 5432 or postgres', prtBtn: 'Search', prtNone: 'Nothing found.',
+      spfb: 'SPF record builder and checker', spfbD: 'Build a v=spf1 TXT record, or check one: lookup budget (limit 10), deprecated ptr, missing or overly permissive all mechanism.', spfbInc: 'Include domains', spfbIp4: 'IPv4 addresses', spfbAll: 'Final all policy', spfbBuild: 'Build record', spfbCheck: 'Check a record', spfbOk: 'No problems found.', spfbLookups: 'DNS-lookup mechanisms:', spfbErr: 'Failed: ',
+      dmc: 'DMARC record builder', dmcD: 'Build a v=DMARC1 TXT record for your domain: policy, aggregate report address, and optional strict alignment.', dmcPol: 'Policy', dmcRua: 'Aggregate reports (mailto:)', dmcBtn: 'Build record', dmcErr: 'Failed: ',
+      corsb: 'CORS headers builder', corsbD: 'Build Access-Control-* response headers for an API. Warns when credentials meet a wildcard origin, which browsers reject.', corsbM: 'Allowed methods', corsbH: 'Allowed headers', corsbC: 'Allow credentials', corsbBtn: 'Build headers',
+      cch: 'Cache-Control helper', cchD: 'Build a Cache-Control header from the common directives, or parse one and flag contradictions (like no-store with public).', cchBuild: 'Build header', cchParse: 'Parse header', cchErr: 'Failed: ',
+      bauth: 'HTTP auth header builder', bauthD: 'Build an Authorization header: Basic (username and password, base64) or Bearer (token). Generated on your device and never sent anywhere. Basic auth is only safe over HTTPS.', bauthUser: 'Username', bauthPass: 'Password', bauthTok: 'Token', bauthBasic: 'Basic header', bauthBearer: 'Bearer header', bauthNeed: 'Enter a token.', bauthErr: 'Failed: ',
+      ck: 'Set-Cookie parser and builder', ckD: 'Parse a Set-Cookie header into its attributes, or build one from fields. Secure, HttpOnly and SameSite matter: check them before shipping a cookie.', ckParse: 'Parse', ckBuild: 'Build', ckName: 'Name', ckVal: 'Value', ckErr: 'Failed: ',
+      smp: 'Sitemap.xml tools', smpD: 'Build a sitemap.xml from a list of URLs (one per line), or check an existing sitemap: counts URLs and flags non-absolute or oversized files.', smpBuild: 'Build sitemap', smpCheck: 'Check sitemap', smpNeed: 'Paste at least one URL.', smpFound: '{n} URLs found', smpErr: 'Failed: ',
+      obid: 'MongoDB ObjectId analyzer', obidD: 'Extracts the creation timestamp, random part and counter from a 24-hex-character ObjectId.', obidBtn: 'Analyze', obidErr: 'Not an ObjectId: ', obidCreated: 'Created (UTC):', obidRand: 'Random part:', obidCtr: 'Counter:',
+      snowf: 'Snowflake ID decoder', snowfD: 'Decodes Discord and Twitter/X snowflake IDs into their UTC creation time, worker, process and increment.', snowfEpoch: 'Platform', snowfBtn: 'Decode', snowfErr: 'Not a snowflake: ', snowfCreated: 'Created (UTC):',
+      alog: 'Access log analyzer', alogD: 'Paste Apache/nginx access log lines (common or combined format). Counts requests by IP, path, status and method, all on your device.', alogBtn: 'Analyze', alogTotal: '{n} requests parsed · {b} unreadable lines', alogIps: 'Top IPs', alogPaths: 'Top paths', alogStatus: 'Status codes', alogMethods: 'Methods',
+      jlw: 'JSONL / NDJSON workbench', jlwD: 'One JSON value per line: validate every line with exact error positions, or pretty-print each valid line.', jlwBtn: 'Validate', jlwPretty: 'Pretty-print', jlwRes: '{v} valid lines · {e} errors', jlwLine: 'line', jlwNone: '(no valid lines)',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -7733,6 +7759,19 @@
       pemd: 'محوّل PEM وDER', pemdD: 'فكّ كتلة PEM إلى تسميتها وبايتات DER كهيكس، أو لفّ هيكس DER إلى كتلة PEM بأعمدة ٦٤.', pemdLbl: 'تسمية PEM', pemdUnwrap: 'PEM إلى هيكس DER', pemdWrap: 'هيكس DER إلى PEM', pemdLabel: 'التسمية:', pemdErr: 'فشل التحويل: ',
       sech: 'مدقّق ترويسات الأمان', sechD: 'الصق ترويسات استجابة HTTP (واحدة في كل سطر) واحصل على قائمة تحقق: CSP وHSTS وX-Content-Type-Options وحماية التأطير وReferrer-Policy وPermissions-Policy، والترويسات التي تكشف خادمك.', sechBtn: 'افحص الترويسات', sechScore: '{g} من {t} فحوص ناجحة',
       cspb: 'منشئ Content-Security-Policy', cspbD: 'املأ التوجيهات التي تريدها (المصادر مفصولة بمسافات) واحصل على ترويسة جاهزة. اترك التوجيه فارغًا لحذفه.', cspbUp: 'upgrade-insecure-requests', cspbMix: 'block-all-mixed-content', cspbBtn: 'ابنِ الترويسة', cspbEmpty: '(لا توجيهات مضبوطة)',
+      uap: 'محلّل User-Agent', uapD: 'يفكك سلسلة user-agent إلى متصفح وإصدار ونظام تشغيل ونوع جهاز ومحرك. تقريبي مثل كل محللات UA.', uapBtn: 'حلّل', uapErr: 'تعذّر التحليل: ', uapBrowser: 'المتصفح:', uapOs: 'النظام:', uapDevice: 'الجهاز:', uapEngine: 'المحرك:',
+      prt: 'أرقام المنافذ المعروفة', prtD: 'منافذ TCP/UDP شائعة: ويب وبريد وقواعد بيانات وخوادم تطوير وغيرها. صفِّ بالرقم أو الاسم.', prtPh: 'صفِّ، مثل 5432 أو postgres', prtBtn: 'ابحث', prtNone: 'لا نتائج.',
+      spfb: 'منشئ ومدقّق سجل SPF', spfbD: 'ابنِ سجل v=spf1 TXT، أو افحص واحدًا: موازنة الاستعلامات (الحد 10)، وptr المهمل، وآلية all المفقودة أو المتساهلة.', spfbInc: 'نطاقات include', spfbIp4: 'عناوين IPv4', spfbAll: 'سياسة all النهائية', spfbBuild: 'ابنِ السجل', spfbCheck: 'افحص سجلًا', spfbOk: 'لا مشاكل.', spfbLookups: 'آليات تستدعي استعلام DNS:', spfbErr: 'فشل: ',
+      dmc: 'منشئ سجل DMARC', dmcD: 'ابنِ سجل v=DMARC1 TXT لنطاقك: السياسة وعنوان التقارير المجمعة والمحاذاة الصارمة الاختيارية.', dmcPol: 'السياسة', dmcRua: 'التقارير المجمعة (mailto:)', dmcBtn: 'ابنِ السجل', dmcErr: 'فشل: ',
+      corsb: 'منشئ ترويسات CORS', corsbD: 'ابنِ ترويسات Access-Control-* لواجهة برمجية. يحذّر عند اجتماع بيانات الاعتماد مع أصل wildcard، وهو ما ترفضه المتصفحات.', corsbM: 'الأساليب المسموحة', corsbH: 'الترويسات المسموحة', corsbC: 'السماح ببيانات الاعتماد', corsbBtn: 'ابنِ الترويسات',
+      cch: 'مساعد Cache-Control', cchD: 'ابنِ ترويسة Cache-Control من التوجيهات الشائعة، أو حلّل واحدة واكشف التناقضات (مثل no-store مع public).', cchBuild: 'ابنِ الترويسة', cchParse: 'حلّل ترويسة', cchErr: 'فشل: ',
+      bauth: 'منشئ ترويسة المصادقة HTTP', bauthD: 'ابنِ ترويسة Authorization: أساسية (اسم مستخدم وكلمة مرور، base64) أو Bearer (رمز). تُولَّد على جهازك ولا تُرسل لأي جهة. المصادقة الأساسية آمنة فقط عبر HTTPS.', bauthUser: 'اسم المستخدم', bauthPass: 'كلمة المرور', bauthTok: 'الرمز', bauthBasic: 'ترويسة Basic', bauthBearer: 'ترويسة Bearer', bauthNeed: 'أدخل رمزًا.', bauthErr: 'فشل: ',
+      ck: 'محلّل ومنشئ Set-Cookie', ckD: 'حلّل ترويسة Set-Cookie إلى سماتها، أو ابنِ واحدة من الحقول. سمات Secure وHttpOnly وSameSite مهمة: راجعها قبل نشر كعكة.', ckParse: 'حلّل', ckBuild: 'ابنِ', ckName: 'الاسم', ckVal: 'القيمة', ckErr: 'فشل: ',
+      smp: 'أدوات Sitemap.xml', smpD: 'ابنِ sitemap.xml من قائمة روابط (واحد في كل سطر)، أو افحص خريطة موجودة: يعدّ الروابط ويكشف غير المطلقة أو المتجاوزة للحد.', smpBuild: 'ابنِ الخريطة', smpCheck: 'افحص خريطة', smpNeed: 'الصق رابطًا واحدًا على الأقل.', smpFound: 'وُجد {n} رابطًا', smpErr: 'فشل: ',
+      obid: 'محلّل MongoDB ObjectId', obidD: 'يستخرج طابع الإنشاء والجزء العشوائي والعدّاد من ObjectId مكوّن من ٢٤ حرفًا ست عشريًا.', obidBtn: 'حلّل', obidErr: 'ليس ObjectId: ', obidCreated: 'أُنشئ (UTC):', obidRand: 'الجزء العشوائي:', obidCtr: 'العدّاد:',
+      snowf: 'مفكّك معرّفات Snowflake', snowfD: 'يفكك معرّفات snowflake من Discord وTwitter/X إلى وقت الإنشاء UTC والعامل والعملية والترقيم.', snowfEpoch: 'المنصة', snowfBtn: 'فكّك', snowfErr: 'ليس snowflake: ', snowfCreated: 'أُنشئ (UTC):',
+      alog: 'محلّل سجلات الوصول', alogD: 'الصق أسطر سجل وصول Apache/nginx (بالصيغة العادية أو المدمجة). يعدّ الطلبات حسب IP والمسار والحالة والأسلوب، كل ذلك على جهازك.', alogBtn: 'حلّل', alogTotal: '{n} طلبًا مفككًا · {b} أسطر غير مقروءة', alogIps: 'أكثر عناوين IP', alogPaths: 'أكثر المسارات', alogStatus: 'رموز الحالة', alogMethods: 'الأساليب',
+      jlw: 'ورشة JSONL / NDJSON', jlwD: 'قيمة JSON واحدة في كل سطر: تحقق من كل سطر بمواضع الأخطاء الدقيقة، أو نسّق كل سطر صالح.', jlwBtn: 'تحقق', jlwPretty: 'نسّق', jlwRes: '{v} أسطر صالحة · {e} أخطاء', jlwLine: 'سطر', jlwNone: '(لا أسطر صالحة)',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
@@ -11717,6 +11756,140 @@
     ]));
     wrap.appendChild(cspOut);
 
+    /* ---- wave-15 cards ---- */
+    var uapIn = el('input', { class: 'dt', type: 'text', placeholder: 'Mozilla/5.0 ...', 'aria-label': S.uap, dir: 'ltr' });
+    var uapOut = w12out();
+    wrap.appendChild(el('h2', { text: S.uap }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.uapD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [uapIn, el('button', { onclick: function () { var r = uaParse(uapIn.value); uapOut.classList.toggle('err', !r.ok); uapOut.textContent = r.ok ? (S.uapBrowser + ' ' + r.browser + (r.version ? ' ' + r.version : '') + '\n' + S.uapOs + ' ' + r.os + '\n' + S.uapDevice + ' ' + r.device + '\n' + S.uapEngine + ' ' + r.engine) : S.uapErr + r.err; }, text: S.uapBtn })]));
+    wrap.appendChild(uapOut);
+
+    var prtIn = el('input', { class: 'dt', type: 'text', placeholder: S.prtPh, 'aria-label': S.prt, dir: 'ltr' });
+    var prtOut = w12out();
+    wrap.appendChild(el('h2', { text: S.prt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.prtD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [prtIn, el('button', { onclick: function () { var r = portFilter(prtIn.value); prtOut.classList.remove('err'); prtOut.textContent = r.rows.length ? r.rows.map(function (p) { return p[0] + '\t' + p[1]; }).join('\n') : S.prtNone; }, text: S.prtBtn })]));
+    wrap.appendChild(prtOut);
+
+    var spfInc = el('input', { class: 'dt', type: 'text', placeholder: 'include domains, e.g. _spf.google.com', 'aria-label': S.spfbInc, dir: 'ltr' });
+    var spfIp4 = el('input', { class: 'dt', type: 'text', placeholder: 'IPv4 addresses, space separated', 'aria-label': S.spfbIp4, dir: 'ltr' });
+    var spfMx = w12chk('mx', true), spfA = w12chk('a', false);
+    var spfAll = el('select', { class: 'dt', 'aria-label': S.spfbAll }, [el('option', { value: '-', text: '-all (fail)' }), el('option', { value: '~', text: '~all (softfail)' }), el('option', { value: '?', text: '?all (neutral)' })]);
+    var spfChk = w12ta(S.spfb), spfOut = w12out();
+    wrap.appendChild(el('h2', { text: S.spfb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.spfbD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [spfInc, spfIp4, spfMx.node, spfA.node, spfAll]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var r = spfBuild({ includes: spfInc.value.trim().split(/\s+/).filter(Boolean), ip4: spfIp4.value.trim().split(/\s+/).filter(Boolean), mx: spfMx.cb.checked, a: spfA.cb.checked, allPolicy: spfAll.value }); show(spfOut, r, S.spfbErr); }, text: S.spfbBuild }),
+      el('button', { onclick: function () { var r = spfCheck(spfChk.value); spfOut.classList.remove('err'); spfOut.textContent = (r.issues.length ? r.issues.join('\n') : S.spfbOk) + '\n' + S.spfbLookups + ' ' + r.lookups + ' / 10'; }, text: S.spfbCheck })
+    ]));
+    wrap.appendChild(spfChk);
+    wrap.appendChild(spfOut);
+
+    var dmcP = el('select', { class: 'dt', 'aria-label': S.dmcPol }, ['none', 'quarantine', 'reject'].map(function (p) { return el('option', { value: p, text: p }); }));
+    var dmcRua = el('input', { class: 'dt', type: 'text', placeholder: 'mailto:dmarc@example.com', 'aria-label': S.dmcRua, dir: 'ltr' });
+    var dmcOut = w12out();
+    wrap.appendChild(el('h2', { text: S.dmc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.dmcD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [dmcP, dmcRua, el('button', { onclick: function () { var r = dmarcBuild({ policy: dmcP.value, rua: dmcRua.value.trim() }); show(dmcOut, r, S.dmcErr); }, text: S.dmcBtn })]));
+    wrap.appendChild(dmcOut);
+
+    var corsO = el('input', { class: 'dt', type: 'text', value: '*', 'aria-label': 'origin', dir: 'ltr', style: 'max-width:14em' });
+    var corsM = el('input', { class: 'dt', type: 'text', placeholder: 'GET, POST', 'aria-label': S.corsbM, dir: 'ltr' });
+    var corsH = el('input', { class: 'dt', type: 'text', placeholder: 'Content-Type, Authorization', 'aria-label': S.corsbH, dir: 'ltr' });
+    var corsC = w12chk(S.corsbC, false);
+    var corsOut = w12out();
+    wrap.appendChild(el('h2', { text: S.corsb }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.corsbD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [corsO, corsM, corsH, corsC.node]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = corsBuild({ origin: corsO.value.trim(), methods: corsM.value.trim(), headers: corsH.value.trim(), credentials: corsC.cb.checked }); corsOut.classList.remove('err'); corsOut.textContent = r.out + (r.warn ? '\n\u26a0 ' + r.warn : ''); }, text: S.corsbBtn })]));
+    wrap.appendChild(corsOut);
+
+    var cchMax = el('input', { class: 'dt', type: 'number', placeholder: 'max-age (s)', 'aria-label': 'max-age', dir: 'ltr', style: 'max-width:9em' });
+    var cchBoxes = {};
+    var cchRow = el('div', { class: 'dtrow', style: 'flex-wrap:wrap' });
+    ['no-cache', 'no-store', 'public', 'private', 'immutable', 'must-revalidate'].forEach(function (d) { var w = w12chk(d, false); cchBoxes[d] = w.cb; cchRow.appendChild(w.node); });
+    var cchParseIn = el('input', { class: 'dt', type: 'text', placeholder: 'no-cache, max-age=3600', 'aria-label': S.cch, dir: 'ltr' });
+    var cchOut = w12out();
+    wrap.appendChild(el('h2', { text: S.cch }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cchD }));
+    wrap.appendChild(cchRow);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cchMax,
+      el('button', { onclick: function () { var o = { maxAge: cchMax.value }; Object.keys(cchBoxes).forEach(function (k) { o[k] = cchBoxes[k].checked; }); show(cchOut, ccBuild(o), S.cchErr); }, text: S.cchBuild })
+    ]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cchParseIn,
+      el('button', { onclick: function () { var r = ccParse(cchParseIn.value); cchOut.classList.remove('err'); cchOut.textContent = r.directives.join('\n') + (r.issues.length ? '\n\u26a0 ' + r.issues.join('\n\u26a0 ') : ''); }, text: S.cchParse })
+    ]));
+    wrap.appendChild(cchOut);
+
+    var baU = el('input', { class: 'dt', type: 'text', placeholder: S.bauthUser, 'aria-label': S.bauthUser, dir: 'ltr', style: 'max-width:12em' });
+    var baP = el('input', { class: 'dt', type: 'password', placeholder: S.bauthPass, 'aria-label': S.bauthPass, dir: 'ltr', style: 'max-width:12em' });
+    var baT = el('input', { class: 'dt', type: 'text', placeholder: S.bauthTok, 'aria-label': S.bauthTok, dir: 'ltr' });
+    var baOut = w12out();
+    wrap.appendChild(el('h2', { text: S.bauth }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.bauthD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [baU, baP, el('button', { onclick: function () { show(baOut, basicAuthHeader(baU.value, baP.value), S.bauthErr); }, text: S.bauthBasic })]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [baT, el('button', { onclick: function () { baOut.classList.remove('err'); baOut.textContent = baT.value.trim() ? 'Authorization: Bearer ' + baT.value.trim() : S.bauthNeed; }, text: S.bauthBearer })]));
+    wrap.appendChild(baOut);
+
+    var ckIn = el('input', { class: 'dt', type: 'text', placeholder: 'sid=abc; Path=/; HttpOnly', 'aria-label': S.ck, dir: 'ltr' });
+    var ckName = el('input', { class: 'dt', type: 'text', placeholder: S.ckName, 'aria-label': S.ckName, dir: 'ltr', style: 'max-width:9em' });
+    var ckVal = el('input', { class: 'dt', type: 'text', placeholder: S.ckVal, 'aria-label': S.ckVal, dir: 'ltr', style: 'max-width:9em' });
+    var ckPath = el('input', { class: 'dt', type: 'text', placeholder: '/ ', 'aria-label': 'Path', dir: 'ltr', style: 'max-width:7em' });
+    var ckS = w12chk('Secure', true), ckH = w12chk('HttpOnly', true);
+    var ckSS = el('select', { class: 'dt', 'aria-label': 'SameSite' }, ['', 'Strict', 'Lax', 'None'].map(function (x) { return el('option', { value: x, text: x ? 'SameSite=' + x : 'SameSite: off' }); }));
+    var ckOut = w12out();
+    wrap.appendChild(el('h2', { text: S.ck }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ckD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ckIn, el('button', { onclick: function () { var r = cookieParse(ckIn.value); if (!r.ok) { show(ckOut, r, S.ckErr); return; } ckOut.classList.remove('err'); ckOut.textContent = r.name + ' = ' + r.value + '\n' + Object.keys(r.attrs).map(function (k) { return k + (r.attrs[k] === true ? '' : ' = ' + r.attrs[k]); }).join('\n'); }, text: S.ckParse })]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ckName, ckVal, ckPath, ckS.node, ckH.node, ckSS,
+      el('button', { onclick: function () { show(ckOut, cookieBuild({ name: ckName.value.trim(), value: ckVal.value, path: ckPath.value.trim(), secure: ckS.cb.checked, httpOnly: ckH.cb.checked, sameSite: ckSS.value }), S.ckErr); }, text: S.ckBuild })
+    ]));
+    wrap.appendChild(ckOut);
+
+    var smpIn = w12ta(S.smp), smpOut = w12out();
+    wrap.appendChild(el('h2', { text: S.smp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.smpD }));
+    wrap.appendChild(smpIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var urls = smpIn.value.split(/\r?\n/).map(function (u) { return { loc: u.trim() }; }).filter(function (u) { return u.loc; }); if (!urls.length) { smpOut.classList.add('err'); smpOut.textContent = S.smpNeed; return; } show(smpOut, sitemapBuild(urls), S.smpErr); }, text: S.smpBuild }),
+      el('button', { onclick: function () { var r = sitemapParse(smpIn.value); smpOut.classList.remove('err'); smpOut.textContent = S.smpFound.replace('{n}', r.count) + (r.issues.length ? '\n\u26a0 ' + r.issues.join('\n\u26a0 ') : '\n' + r.urls.slice(0, 50).join('\n')); }, text: S.smpCheck })
+    ]));
+    wrap.appendChild(smpOut);
+
+    var obiIn = el('input', { class: 'dt', type: 'text', placeholder: '5f9b2e3c4d5e6f7890abcdef', 'aria-label': S.obid, dir: 'ltr' });
+    var obiOut = w12out();
+    wrap.appendChild(el('h2', { text: S.obid }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.obidD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [obiIn, el('button', { onclick: function () { var r = objIdParse(obiIn.value); show(obiOut, r.ok ? { ok: true, out: S.obidCreated + ' ' + r.date + '\n' + S.obidRand + ' ' + r.random + '\n' + S.obidCtr + ' ' + r.counter } : r, S.obidErr); }, text: S.obidBtn })]));
+    wrap.appendChild(obiOut);
+
+    var snIn = el('input', { class: 'dt', type: 'text', placeholder: '175928847299117063', 'aria-label': S.snowf, dir: 'ltr' });
+    var snEp = el('select', { class: 'dt', 'aria-label': S.snowfEpoch }, [el('option', { value: 'discord', text: 'Discord' }), el('option', { value: 'twitter', text: 'Twitter/X' })]);
+    var snOut = w12out();
+    wrap.appendChild(el('h2', { text: S.snowf }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.snowfD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [snIn, snEp, el('button', { onclick: function () { var r = snowDecode(snIn.value, snEp.value); show(snOut, r.ok ? { ok: true, out: S.snowfCreated + ' ' + r.date + '\nworker ' + r.worker + ' \u00b7 process ' + r.process + ' \u00b7 increment ' + r.increment } : r, S.snowfErr); }, text: S.snowfBtn })]));
+    wrap.appendChild(snOut);
+
+    var alogIn = w12ta(S.alog), alogOut = w12out();
+    wrap.appendChild(el('h2', { text: S.alog }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.alogD }));
+    wrap.appendChild(alogIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = alogAnalyze(alogIn.value); alogOut.classList.remove('err'); function fmt(t) { return t.map(function (x) { return '  ' + x[1] + '\t' + x[0]; }).join('\n'); }
+      alogOut.textContent = S.alogTotal.replace('{n}', r.total).replace('{b}', r.bad) + '\n' + S.alogIps + '\n' + fmt(r.topIps) + '\n' + S.alogPaths + '\n' + fmt(r.topPaths) + '\n' + S.alogStatus + '\n' + fmt(r.statuses) + '\n' + S.alogMethods + '\n' + fmt(r.methods); }, text: S.alogBtn })]));
+    wrap.appendChild(alogOut);
+
+    var jlwIn = w12ta(S.jlw), jlwOut = w12out();
+    wrap.appendChild(el('h2', { text: S.jlw }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jlwD }));
+    wrap.appendChild(jlwIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var r = jsonlValidate(jlwIn.value); jlwOut.classList.remove('err'); jlwOut.textContent = S.jlwRes.replace('{v}', r.valid).replace('{e}', r.errors.length) + (r.errors.length ? '\n' + r.errors.map(function (x) { return S.jlwLine + ' ' + x.line + ': ' + x.msg; }).join('\n') : ''); }, text: S.jlwBtn }),
+      el('button', { onclick: function () { var r = jsonlValidate(jlwIn.value); jlwOut.classList.remove('err'); jlwOut.textContent = r.pretty || S.jlwNone; }, text: S.jlwPretty })
+    ]));
+    wrap.appendChild(jlwOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -12496,6 +12669,208 @@
     return { ok: true, out: parts.join('; ') };
   }
 
+  /* ---- wave-15: user-agent parser ---- */
+  function uaParse(ua) {
+    var s = String(ua || '').trim();
+    if (!s) return { ok: false, err: 'Empty user agent' };
+    var browser = 'Unknown', ver = '', os = 'Unknown', device = 'Desktop', engine = 'Unknown', m;
+    if ((m = /Edg(?:e|A|iOS)?\/([\d.]+)/.exec(s))) { browser = 'Edge'; ver = m[1]; }
+    else if ((m = /OPR\/([\d.]+)/.exec(s))) { browser = 'Opera'; ver = m[1]; }
+    else if ((m = /Chrome\/([\d.]+)/.exec(s)) && !/Chromium/.test(s)) { browser = 'Chrome'; ver = m[1]; }
+    else if ((m = /Chromium\/([\d.]+)/.exec(s))) { browser = 'Chromium'; ver = m[1]; }
+    else if ((m = /Firefox\/([\d.]+)/.exec(s))) { browser = 'Firefox'; ver = m[1]; }
+    else if ((m = /Version\/([\d.]+).*Safari/.exec(s))) { browser = 'Safari'; ver = m[1]; }
+    else if ((m = /MSIE ([\d.]+)/.exec(s)) || (m = /rv:([\d.]+).*Trident/.exec(s))) { browser = 'Internet Explorer'; ver = m[1]; }
+    else if ((m = /curl\/([\d.]+)/.exec(s))) { browser = 'curl'; ver = m[1]; }
+    else if ((m = /(python-requests|axios|node-fetch|wget|PostmanRuntime|Go-http-client|okhttp|Java)\/?([\d.]*)/.exec(s))) { browser = m[1]; ver = m[2]; }
+    if (/Windows NT 10/.test(s)) os = 'Windows 10/11';
+    else if (/Windows NT 6\.3/.test(s)) os = 'Windows 8.1';
+    else if (/Windows NT 6\.1/.test(s)) os = 'Windows 7';
+    else if (/Windows/.test(s)) os = 'Windows';
+    else if (/Android ([\d.]+)/.test(s)) os = 'Android ' + /Android ([\d.]+)/.exec(s)[1];
+    else if (/iPhone|iPod/.test(s)) os = 'iOS (iPhone)';
+    else if (/iPad/.test(s)) os = 'iPadOS';
+    else if (/Mac OS X ([\d_]+)/.test(s)) os = 'macOS ' + /Mac OS X ([\d_]+)/.exec(s)[1].replace(/_/g, '.');
+    else if (/CrOS/.test(s)) os = 'ChromeOS';
+    else if (/Linux/.test(s)) os = 'Linux';
+    if (/Mobile|iPhone|Android/.test(s) && !/iPad/.test(s)) device = 'Mobile';
+    else if (/iPad|Tablet/.test(s)) device = 'Tablet';
+    if (/bot|crawler|spider|Googlebot|bingbot|Slurp/i.test(s)) device = 'Bot/crawler';
+    if (/Gecko\//.test(s) && /like Gecko/.test(s) === false && /Firefox/.test(s)) engine = 'Gecko';
+    if (/AppleWebKit/.test(s)) engine = /Chrome|Chromium|Edg|OPR/.test(s) ? 'Blink (WebKit lineage)' : 'WebKit';
+    else if (/Trident/.test(s)) engine = 'Trident';
+    else if (/Gecko\//.test(s)) engine = 'Gecko';
+    return { ok: true, browser: browser, version: ver, os: os, device: device, engine: engine };
+  }
+  /* ---- wave-15: well-known ports ---- */
+  var PORTS = [[20, 'FTP data'], [21, 'FTP control'], [22, 'SSH / SFTP'], [23, 'Telnet'], [25, 'SMTP'], [53, 'DNS'], [67, 'DHCP server'], [68, 'DHCP client'], [69, 'TFTP'], [80, 'HTTP'], [110, 'POP3'], [123, 'NTP'], [143, 'IMAP'], [161, 'SNMP'], [389, 'LDAP'], [443, 'HTTPS'], [445, 'SMB'], [465, 'SMTPS (implicit TLS)'], [514, 'Syslog'], [587, 'SMTP submission'], [636, 'LDAPS'], [993, 'IMAPS'], [995, 'POP3S'], [1080, 'SOCKS proxy'], [1194, 'OpenVPN'], [1433, 'MSSQL'], [1521, 'Oracle DB'], [2049, 'NFS'], [2375, 'Docker (plain)'], [2376, 'Docker (TLS)'], [3000, 'Dev servers (common)'], [3306, 'MySQL/MariaDB'], [3389, 'RDP'], [4200, 'Angular dev'], [5000, 'Flask/dev'], [5173, 'Vite dev'], [5432, 'PostgreSQL'], [5672, 'AMQP (RabbitMQ)'], [5900, 'VNC'], [6379, 'Redis'], [6443, 'Kubernetes API'], [8000, 'HTTP dev (common)'], [8080, 'HTTP alternate / proxy'], [8443, 'HTTPS alternate'], [9000, 'PHP-FPM / Portainer'], [9092, 'Kafka'], [9200, 'Elasticsearch'], [11211, 'Memcached'], [27017, 'MongoDB'], [25565, 'Minecraft']];
+  function portFilter(q) {
+    q = String(q || '').toLowerCase().trim();
+    if (!q) return { ok: true, rows: PORTS };
+    return { ok: true, rows: PORTS.filter(function (p) { return String(p[0]).indexOf(q) >= 0 || p[1].toLowerCase().indexOf(q) >= 0; }) };
+  }
+  /* ---- wave-15: SPF builder/checker ---- */
+  function spfBuild(o) {
+    var parts = ['v=spf1'];
+    (o.includes || []).forEach(function (d) { if (d) parts.push('include:' + d); });
+    if (o.a) parts.push('a');
+    if (o.mx) parts.push('mx');
+    (o.ip4 || []).forEach(function (x) { if (x) parts.push('ip4:' + x); });
+    (o.ip6 || []).forEach(function (x) { if (x) parts.push('ip6:' + x); });
+    parts.push((o.allPolicy || '~') + 'all');
+    return { ok: true, out: parts.join(' ') };
+  }
+  function spfCheck(rec) {
+    var t = String(rec).trim(), issues = [];
+    if (!/^v=spf1\b/.test(t)) issues.push('must start with v=spf1');
+    var mechs = t.split(/\s+/).slice(1);
+    var lookups = 0;
+    mechs.forEach(function (m2) {
+      var bare = m2.replace(/^[+~?-]/, '');
+      if (/^(include:|exists:|redirect=|a$|a[:/]|mx$|mx[:/]|ptr$|ptr[:/])/.test(bare)) lookups++;
+      if (/^(\+|-|~|\?)?ptr[:\s]/.test(m2) || /(^|[+~?-])ptr$/.test(m2)) issues.push('ptr mechanism is deprecated (RFC 7208)');
+      if (m2 && !/^[+~?-]?(all|a|mx|ptr|ip4|ip6|include|exists|redirect|exp)([:=]|$)/.test(m2)) issues.push('unknown mechanism: ' + m2);
+    });
+    if (lookups > 10) issues.push('DNS lookup budget exceeded: ' + lookups + ' mechanisms cause lookups (limit 10)');
+    if (!/[+~?-]?all\b/.test(t)) issues.push('no all mechanism at the end');
+    if (/\ball\b/.test(t) && !/-all/.test(t)) issues.push('consider -all (fail) or ~all (softfail) instead of allowing everything');
+    return { ok: true, issues: issues, lookups: lookups };
+  }
+  /* ---- wave-15: DMARC builder ---- */
+  function dmarcBuild(o) {
+    var parts = ['v=DMARC1', 'p=' + (o.policy || 'none')];
+    if (o.rua) parts.push('rua=' + o.rua);
+    if (o.ruf) parts.push('ruf=' + o.ruf);
+    if (o.sp && o.sp !== o.policy) parts.push('sp=' + o.sp);
+    if (o.pct && o.pct !== 100) parts.push('pct=' + o.pct);
+    if (o.adkim && o.adkim !== 'r') parts.push('adkim=' + o.adkim);
+    if (o.aspf && o.aspf !== 'r') parts.push('aspf=' + o.aspf);
+    if (o.fo) parts.push('fo=' + o.fo);
+    return { ok: true, out: parts.join('; ') };
+  }
+  /* ---- wave-15: CORS builder ---- */
+  function corsBuild(o) {
+    var out = [];
+    out.push('Access-Control-Allow-Origin: ' + (o.origin || '*'));
+    if (o.methods) out.push('Access-Control-Allow-Methods: ' + o.methods);
+    if (o.headers) out.push('Access-Control-Allow-Headers: ' + o.headers);
+    if (o.credentials) out.push('Access-Control-Allow-Credentials: true');
+    if (o.maxAge) out.push('Access-Control-Max-Age: ' + o.maxAge);
+    if (o.expose) out.push('Access-Control-Expose-Headers: ' + o.expose);
+    var warn = (o.credentials && (o.origin === '*' || !o.origin)) ? 'Credentials cannot be combined with origin *' : '';
+    return { ok: true, out: out.join('\n'), warn: warn };
+  }
+  /* ---- wave-15: Cache-Control ---- */
+  var CC_DIRS = ['no-cache', 'no-store', 'public', 'private', 'must-revalidate', 'no-transform', 'immutable', 'stale-while-revalidate', 'stale-if-error'];
+  function ccBuild(o) {
+    var parts = [];
+    CC_DIRS.forEach(function (d) { if (o[d]) parts.push(d); });
+    if (o.maxAge !== '' && o.maxAge != null) parts.push('max-age=' + o.maxAge);
+    if (o.sMaxAge) parts.push('s-maxage=' + o.sMaxAge);
+    return { ok: true, out: parts.join(', ') || '(empty)' };
+  }
+  function ccParse(s) {
+    var out = [];
+    String(s).split(',').forEach(function (p) { p = p.trim(); if (p) out.push(p); });
+    var issues = [];
+    if (out.indexOf('no-store') >= 0 && out.indexOf('public') >= 0) issues.push('no-store contradicts public');
+    if (out.some(function (p) { return /^max-age=0$/.test(p); }) && out.indexOf('immutable') >= 0) issues.push('max-age=0 contradicts immutable');
+    return { ok: true, directives: out, issues: issues };
+  }
+  /* ---- wave-15: HTTP auth header ---- */
+  function basicAuthHeader(user, pass) {
+    return { ok: true, out: 'Authorization: Basic ' + btoa(unescape(encodeURIComponent(user + ':' + pass))) };
+  }
+  /* ---- wave-15: Set-Cookie parse/build ---- */
+  function cookieParse(h) {
+    var parts = String(h).split(';').map(function (p) { return p.trim(); });
+    var eq = parts[0].indexOf('=');
+    if (eq <= 0) return { ok: false, err: 'First part must be name=value' };
+    var c = { ok: true, name: parts[0].slice(0, eq), value: parts[0].slice(eq + 1), attrs: {} };
+    parts.slice(1).forEach(function (p) {
+      var i = p.indexOf('='), k = (i > 0 ? p.slice(0, i) : p).toLowerCase(), v = i > 0 ? p.slice(i + 1) : true;
+      c.attrs[k] = v;
+    });
+    return c;
+  }
+  function cookieBuild(o) {
+    if (!o.name) return { ok: false, err: 'Name is required' };
+    var s = o.name + '=' + (o.value || '');
+    if (o.expires) s += '; Expires=' + o.expires;
+    if (o.maxAge) s += '; Max-Age=' + o.maxAge;
+    if (o.domain) s += '; Domain=' + o.domain;
+    if (o.path) s += '; Path=' + o.path;
+    if (o.secure) s += '; Secure';
+    if (o.httpOnly) s += '; HttpOnly';
+    if (o.sameSite) s += '; SameSite=' + o.sameSite;
+    return { ok: true, out: s };
+  }
+  /* ---- wave-15: sitemap ---- */
+  function sitemapBuild(urls) {
+    var body = urls.map(function (u) {
+      var x = '  <url>\n    <loc>' + u.loc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</loc>\n';
+      if (u.lastmod) x += '    <lastmod>' + u.lastmod + '</lastmod>\n';
+      if (u.changefreq) x += '    <changefreq>' + u.changefreq + '</changefreq>\n';
+      if (u.priority) x += '    <priority>' + u.priority + '</priority>\n';
+      return x + '  </url>';
+    }).join('\n');
+    return { ok: true, out: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + '\n</urlset>' };
+  }
+  function sitemapParse(xml) {
+    var locs = [], re = /<loc>([^<]+)<\/loc>/g, m;
+    while ((m = re.exec(xml))) locs.push(m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+    var issues = [];
+    if (!/<urlset|<sitemapindex/.test(xml)) issues.push('no <urlset> or <sitemapindex> root');
+    if (locs.length === 0) issues.push('no <loc> entries');
+    locs.forEach(function (u) { if (!/^https?:\/\//.test(u)) issues.push('not an absolute URL: ' + u.slice(0, 60)); });
+    if (locs.length > 50000) issues.push('over 50,000 URLs (sitemap limit)');
+    return { ok: true, urls: locs, count: locs.length, issues: issues };
+  }
+  /* ---- wave-15: Mongo ObjectId ---- */
+  function objIdParse(s) {
+    var t = String(s).trim();
+    if (!/^[0-9a-fA-F]{24}$/.test(t)) return { ok: false, err: 'An ObjectId is 24 hex characters' };
+    var ts = parseInt(t.slice(0, 8), 16);
+    return { ok: true, timestamp: ts, date: new Date(ts * 1000).toISOString(), random: t.slice(8, 18), counter: parseInt(t.slice(18, 24), 16) };
+  }
+  /* ---- wave-15: Snowflake IDs ---- */
+  var SNOW_EPOCHS = { discord: 1420070400000, twitter: 1288834974657 };
+  function snowDecode(id, epochName) {
+    if (!/^\d{5,25}$/.test(String(id).trim())) return { ok: false, err: 'A snowflake is a decimal number' };
+    var v = BigInt(id.trim());
+    var epoch = BigInt(SNOW_EPOCHS[epochName] || 0);
+    var ms = Number((v >> 22n) + epoch);
+    return { ok: true, date: new Date(ms).toISOString(), worker: Number((v >> 17n) & 31n), process: Number((v >> 12n) & 31n), increment: Number(v & 4095n) };
+  }
+  /* ---- wave-15: access log analyzer (CLF / combined) ---- */
+  function alogAnalyze(text) {
+    var lines = String(text).split(/\r?\n/), total = 0, bad = 0;
+    var ips = {}, paths = {}, statuses = {}, methods = {};
+    var re = /^(\S+)\s+\S+\s+\S+\s+\[([^\]]+)\]\s+"(\S+)\s+(\S+)[^"]*"\s+(\d{3})\s+(\S+)/;
+    lines.forEach(function (l) {
+      if (!l.trim()) return;
+      var m = re.exec(l);
+      if (!m) { bad++; return; }
+      total++;
+      ips[m[1]] = (ips[m[1]] || 0) + 1;
+      paths[m[4]] = (paths[m[4]] || 0) + 1;
+      statuses[m[5]] = (statuses[m[5]] || 0) + 1;
+      methods[m[3]] = (methods[m[3]] || 0) + 1;
+    });
+    function top(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 10); }
+    return { ok: true, total: total, bad: bad, topIps: top(ips), topPaths: top(paths), statuses: top(statuses, 50), methods: top(methods, 20) };
+  }
+  /* ---- wave-15: JSONL workbench ---- */
+  function jsonlValidate(text) {
+    var lines = String(text).split(/\r?\n/), ok = 0, errs = [], pretty = [];
+    lines.forEach(function (l, i) {
+      if (!l.trim()) return;
+      try { var v = JSON.parse(l); ok++; pretty.push(JSON.stringify(v, null, 2)); }
+      catch (e) { errs.push({ line: i + 1, msg: String(e.message || e).slice(0, 120) }); }
+    });
+    return { ok: true, valid: ok, errors: errs, pretty: pretty.join('\n\n') };
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -12551,5 +12926,6 @@
            wsInspect: wsInspect, wsConvert: wsConvert, wsVisible: wsVisible, rrReplace: rrReplace, linesToComma: linesToComma, commaToLines: commaToLines, pfxLines: pfxLines, wordFreq: wordFreq, stripDiacritics: stripDiacritics, smartToStraight: smartToStraight, straightToSmart: straightToSmart, invisScan: invisScan, invisStrip: invisStrip, fwToHw: fwToHw, hwToFw: hwToFw, digitsConvert: digitsConvert, textToHex: textToHex, hexToText: hexToText, textToBin: textToBin, binToText: binToText, caesar: caesar, qpEncode: qpEncode, qpDecode: qpDecode,
            UNITS: UNITS, unitDims: unitDims, unitList: unitList, unitConvert: unitConvert, fmtDuration: fmtDuration, transferTime: transferTime, pctCalc: pctCalc, isPrime: isPrime, factorize: factorize, gcdBig: gcdBig, lcmBig: lcmBig, toRoman: toRoman, fromRoman: fromRoman, numberToWords: numberToWords, isoDurParse: isoDurParse, isoDurFormat: isoDurFormat, weekInfo: weekInfo, dfmtFormat: dfmtFormat, ascii85Encode: ascii85Encode, ascii85Decode: ascii85Decode, crc32Bytes: crc32Bytes, adler32Bytes: adler32Bytes, checksumText: checksumText,
            md5Hex: md5Hex, sha3Hex: sha3Hex, xxh32: xxh32, xxh64: xxh64, jwtSignHs256: jwtSignHs256, pkceGenerate: pkceGenerate, sriHash: sriHash, whsigCheck: whsigCheck, timingSafeEq: timingSafeEq, pemUnwrap: pemUnwrap, pemWrap64: pemWrap64, sechCheck: sechCheck, CSP_DIRECTIVES: CSP_DIRECTIVES, cspBuild: cspBuild,
+           uaParse: uaParse, PORTS: PORTS, portFilter: portFilter, spfBuild: spfBuild, spfCheck: spfCheck, dmarcBuild: dmarcBuild, corsBuild: corsBuild, CC_DIRS: CC_DIRS, ccBuild: ccBuild, ccParse: ccParse, basicAuthHeader: basicAuthHeader, cookieParse: cookieParse, cookieBuild: cookieBuild, sitemapBuild: sitemapBuild, sitemapParse: sitemapParse, objIdParse: objIdParse, SNOW_EPOCHS: SNOW_EPOCHS, snowDecode: snowDecode, alogAnalyze: alogAnalyze, jsonlValidate: jsonlValidate,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

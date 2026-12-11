@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 169, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 182, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 169);
+assert.strictEqual(D.TOOLS_META.length, 182);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 169);
+assert.strictEqual(D.TOOLS_META.length, 182);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2354,3 +2354,57 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   });
   console.log('wave-14 additions ok');
 })().catch(function (e) { console.error(e); process.exit(1); });
+
+// ---- wave-15 additions ----
+{
+  let u = D.uaParse('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+  assert.deepStrictEqual([u.browser, u.os, u.device], ['Chrome', 'Windows 10/11', 'Desktop']);
+  u = D.uaParse('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+  assert.deepStrictEqual([u.browser, u.device], ['Safari', 'Mobile']);
+  assert.strictEqual(D.uaParse('curl/8.4.0').browser, 'curl');
+  assert.strictEqual(D.uaParse('').ok, false);
+  assert.ok(D.portFilter('postgres').rows[0][0] === 5432);
+  assert.ok(D.portFilter('').rows.length > 40);
+  const spf = D.spfBuild({ includes: ['_spf.google.com'], mx: true, ip4: ['192.0.2.1'], allPolicy: '~' });
+  assert.strictEqual(spf.out, 'v=spf1 include:_spf.google.com mx ip4:192.0.2.1 ~all');
+  const spc = D.spfCheck('v=spf1 include:a.com include:b.com mx ptr ~all');
+  assert.strictEqual(spc.lookups, 4);
+  assert.ok(spc.issues.some(i => i.includes('ptr')));
+  assert.ok(D.spfCheck('v=spf1 +all').issues.length > 0);
+  assert.ok(D.spfCheck('mx include:a.com').issues.some(i => i.includes('v=spf1')));
+  const dm = D.dmarcBuild({ policy: 'quarantine', rua: 'mailto:d@example.com' });
+  assert.strictEqual(dm.out, 'v=DMARC1; p=quarantine; rua=mailto:d@example.com');
+  const cb = D.corsBuild({ origin: '*', methods: 'GET, POST' });
+  assert.ok(cb.out.includes('Access-Control-Allow-Origin: *'));
+  assert.ok(D.corsBuild({ origin: '*', credentials: true }).warn.length > 0);
+  assert.strictEqual(D.ccBuild({ 'no-cache': true, maxAge: '3600' }).out, 'no-cache, max-age=3600');
+  assert.ok(D.ccParse('no-store, public').issues.length > 0);
+  assert.strictEqual(D.basicAuthHeader('user', 'pass').out, 'Authorization: Basic dXNlcjpwYXNz');
+  const ck = D.cookieParse('sid=abc; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600');
+  assert.deepStrictEqual([ck.name, ck.value, ck.attrs.httponly, ck.attrs.samesite], ['sid', 'abc', true, 'Lax']);
+  const ck2 = D.cookieBuild({ name: 'sid', value: 'abc', path: '/', httpOnly: true, sameSite: 'Lax' });
+  assert.strictEqual(ck2.out, 'sid=abc; Path=/; HttpOnly; SameSite=Lax');
+  assert.strictEqual(D.cookieBuild({ name: '', value: 'x' }).ok, false);
+  const sm = D.sitemapBuild([{ loc: 'https://example.com/', lastmod: '2026-12-11' }]);
+  assert.ok(sm.out.includes('<loc>https://example.com/</loc>') && sm.out.includes('urlset'));
+  const sp = D.sitemapParse(sm.out);
+  assert.strictEqual(sp.count, 1); assert.strictEqual(sp.issues.length, 0);
+  assert.ok(D.sitemapParse('<loc>x</loc>').issues.length > 0);
+  const ob = D.objIdParse('5f9b2e3c4d5e6f7890abcdef');
+  assert.strictEqual(ob.date, '2020-10-29T21:03:56.000Z');
+  assert.strictEqual(D.objIdParse('xyz').ok, false);
+  const sn = D.snowDecode('175928847299117063', 'discord');
+  assert.strictEqual(sn.date, '2016-04-30T11:18:25.796Z');
+  assert.strictEqual(D.snowDecode('abc', 'discord').ok, false);
+  const lg = D.alogAnalyze('127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] "GET /index.html HTTP/1.0" 200 2326\n127.0.0.1 - - [10/Oct/2000:13:56:36 -0700] "GET /x HTTP/1.0" 404 12\n10.0.0.2 - - [10/Oct/2000:13:57:36 -0700] "POST /index.html HTTP/1.0" 200 5\nbad line');
+  assert.strictEqual(lg.total, 3); assert.strictEqual(lg.bad, 1);
+  assert.strictEqual(lg.topIps[0][0], '127.0.0.1'); assert.strictEqual(lg.topPaths[0][0], '/index.html');
+  const jl = D.jsonlValidate('{"a":1}\n{bad}\n{"b":2}');
+  assert.strictEqual(jl.valid, 2); assert.strictEqual(jl.errors[0].line, 2);
+  assert.ok(jl.pretty.includes('"a": 1'));
+  ['uap','prt','spfb','dmc','corsb','cch','bauth','ck','smp','obid','snowf','alog','jlw'].forEach(function (k) {
+    assert.ok(typeof D.STR.en[k] === 'string' && D.STR.en[k].length > 3, 'en.' + k);
+    assert.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
+  });
+  console.log('wave-15 additions ok');
+}
