@@ -206,6 +206,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Email header analyzer: Received hops with delays, SPF/DKIM/DMARC results
 - Morse code translator (ITU letters, digits, punctuation)
 - Keyboard event inspector (key, code, keyCode, modifiers, codepoint)
+- Local raster image tools: crop by pixel coordinates, rotate/flip, apply filters, redact with opaque boxes, add a text watermark, or export ASCII art. Image exports are PNG stills; check redacted exports before sharing. Cropped images can go directly to redaction without a download/re-upload.
 - Colour palette from an image (dominant colours with shares, on-device canvas)
 - Colour shade scale generator (one colour to an 11-stop 50-950 scale; CSS variables or Tailwind snippet)
 - Cubic-bezier easing editor with presets and live preview

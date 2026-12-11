@@ -3597,6 +3597,12 @@
     { search: 'pdf extract split select page range استخراج صفحات' },
     { search: 'base64 binary file encode decode download ترميز ملفات' },
     { search: 'file metadata header magic bytes mime hex ascii inspect معلومات ملف' },
+    { search: 'image crop pixels png screenshot cut قص صورة' },
+    { search: 'image rotate flip mirror 90 180 تدوير قلب صورة' },
+    { search: 'image filter grayscale sepia invert photo رمادي مرشح صورة' },
+    { search: 'image redaction opaque black boxes hide personal data screenshot حجب تنقيح صورة' },
+    { search: 'image text watermark photo copyright label علامة مائية صورة' },
+    { search: 'image to ASCII art text terminal فن نصي صورة' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7572,6 +7578,49 @@
       w19Unknown: "Unknown",
       w19Timeout: "Time limit reached.",
       w19ErrorWorker: "The file worker could not start.",
+      w20Crop: "Crop image",
+      w20CropD: "Drag a rectangle or enter pixel coordinates to crop. Exports a PNG still image.",
+      w20Turn: "Rotate or flip image",
+      w20TurnD: "Turn a picture by 90 or 180 degrees, or mirror it horizontally or vertically.",
+      w20Filter: "Apply image filters",
+      w20FilterD: "Apply grayscale, sepia, or inversion at a chosen strength to the image itself.",
+      w20Redact: "Redact image with solid boxes",
+      w20RedactD: "Draw or enter rectangles, then add each box. Check the exported PNG before sharing. Original file is unchanged.",
+      w20Mark: "Add an image watermark",
+      w20MarkD: "Place a text watermark on a local image and save a PNG copy.",
+      w20AsciiArt: "Image to ASCII art",
+      w20AsciiArtD: "Convert a picture into fixed-width characters and download a text file.",
+      w20Preview: "Image preview",
+      w20Save: "Download",
+      w20Run: "Generate output",
+      w20Width: "Width",
+      w20Height: "Height",
+      w20Add: "Add box",
+      w20Undo: "Undo last box",
+      w20Transform: "Transform",
+      w20Cw: "90° clockwise",
+      w20Ccw: "90° counterclockwise",
+      w20FlipX: "Flip horizontally",
+      w20FlipY: "Flip vertically",
+      w20Effect: "Effect",
+      w20Grey: "Grayscale",
+      w20Sepia: "Sepia",
+      w20Invert: "Invert",
+      w20Strength: "Strength (%)",
+      w20Text: "Watermark text",
+      w20Position: "Position",
+      w20Bottom: "Bottom",
+      w20Top: "Top",
+      w20Center: "Center",
+      w20Color: "Text colour",
+      w20Columns: "Columns",
+      w20Normal: "Normal",
+      w20Values: "Check the entered values.",
+      w20Unsupported: "This image or effect is not supported by this browser.",
+      w20TooBig: "Image exceeds 18 megapixels or 12000 pixels per side.",
+      w20Count: "Boxes added: {n}",
+      w20Confirm: "Add at least one box and clear any unfinished selection before exporting.",
+      w20Replace: "Replace the current redaction image and discard its boxes?",
       genBtn: 'Generate',
     },
     ar: {
@@ -7955,6 +8004,49 @@
       w19Unknown: "غير معروف",
       w19Timeout: "انتهت المهلة.",
       w19ErrorWorker: "تعذّر تشغيل معالج الملفات.",
+      w20Crop: "اقتصاص صورة",
+      w20CropD: "اسحب مستطيلاً أو أدخل إحداثيات البكسل للاقتصاص. الناتج صورة PNG ثابتة.",
+      w20Turn: "تدوير صورة أو قلبها",
+      w20TurnD: "دوّر الصورة 90 أو 180 درجة أو اقلبها أفقيًا أو رأسيًا.",
+      w20Filter: "تطبيق مرشحات على الصورة",
+      w20FilterD: "طبّق تدرج الرمادي أو السيبيا أو عكس الألوان بالقوة التي تختارها.",
+      w20Redact: "حجب أجزاء من صورة بمربعات معتمة",
+      w20RedactD: "ارسم المستطيلات أو أدخل إحداثياتها ثم أضف كل مربع. راجع ملف PNG الناتج قبل مشاركته. الأصل لا يتغيّر.",
+      w20Mark: "إضافة علامة مائية إلى صورة",
+      w20MarkD: "أضف نصًا كعلامة مائية إلى صورة محلية واحفظ نسخة PNG.",
+      w20AsciiArt: "تحويل صورة إلى فن ASCII",
+      w20AsciiArtD: "حوّل الصورة إلى حروف بعرض ثابت ونزّلها كملف نصي.",
+      w20Preview: "معاينة الصورة",
+      w20Save: "تنزيل",
+      w20Run: "أنشئ الناتج",
+      w20Width: "العرض",
+      w20Height: "الارتفاع",
+      w20Add: "أضف مربعًا",
+      w20Undo: "تراجع عن آخر مربع",
+      w20Transform: "التحويل",
+      w20Cw: "90° مع عقارب الساعة",
+      w20Ccw: "90° عكس عقارب الساعة",
+      w20FlipX: "قلب أفقي",
+      w20FlipY: "قلب رأسي",
+      w20Effect: "التأثير",
+      w20Grey: "تدرّج الرمادي",
+      w20Sepia: "سيبيا",
+      w20Invert: "عكس الألوان",
+      w20Strength: "القوة (%)",
+      w20Text: "نص العلامة المائية",
+      w20Position: "الموضع",
+      w20Bottom: "أسفل",
+      w20Top: "أعلى",
+      w20Center: "الوسط",
+      w20Color: "لون النص",
+      w20Columns: "الأعمدة",
+      w20Normal: "عادي",
+      w20Values: "تحقّق من القيم المدخلة.",
+      w20Unsupported: "الصورة أو التأثير غير مدعوم في هذا المتصفح.",
+      w20TooBig: "تتجاوز الصورة 18 ميغابكسل أو 12000 بكسل لأحد الأبعاد.",
+      w20Count: "عدد المربعات المضافة: {n}",
+      w20Confirm: "أضف مربعًا واحدًا على الأقل وأكمل التحديد المعلّق قبل التصدير.",
+      w20Replace: "هل تريد استبدال صورة الحجب الحالية وحذف مربعاتها؟",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -12609,6 +12701,189 @@
       return { text: [f.name, S.w19Size + ': ' + f.size + ' B', 'MIME: ' + (f.type || S.w19Unknown), S.w19Modified + ': ' + new Date(f.lastModified).toISOString(), S.w19Signature + ': ' + (info.signature || S.w19Unknown), 'Hex: ' + info.hex, 'ASCII: ' + info.ascii].join('\n') };
     });
 
+    /* ---- Local image cards ---- */
+    var w20ReceiveRedact;
+    function w20Card(key, kind) {
+      var pick = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif', 'aria-label': S[key] });
+      var status = el('p', { class: 'muted', 'aria-live': 'polite' });
+      var output = w12out(), picture = el('canvas', { hidden: '', style: 'max-width:100%;height:auto;touch-action:none', 'aria-label': S.w20Preview });
+      var download = el('a', { hidden: '', text: S.w20Save });
+      var redactNext = kind === 'crop' ? el('button', { type: 'button', hidden: '', text: S.w20Redact }) : null;
+      var controls = [], source = null, gen = 0, fileGen = 0, url = '', start = null, rect = null, regions = [];
+      var btn = el('button', { text: S.w20Run, type: 'button', onclick: run });
+      var fields = [];
+      function numeric(label, value, low, high) {
+        var n = el('input', { class: 'dt', type: 'number', value: value, min: low, max: high, step: '1', dir: 'ltr', style: 'width:6em' });
+        controls.push(el('label', {}, [document.createTextNode(label + ' '), n])); return n;
+      }
+      function menu(label, options) {
+        var n = el('select', { class: 'dt' }, options.map(function (pair) { return el('option', { value: pair[0], text: pair[1] }); }));
+        controls.push(el('label', {}, [document.createTextNode(label + ' '), n])); return n;
+      }
+      function textField(label, attrs) {
+        var n = el('input', attrs); controls.push(el('label', {}, [document.createTextNode(label + ' '), n])); return n;
+      }
+      var selection = kind === 'crop' || kind === 'redact';
+      var menuIn, textIn, colorIn, sizeIn, undo, added;
+      if (selection) {
+        fields = [numeric('X', 0, 0, 12000), numeric('Y', 0, 0, 12000), numeric(S.w20Width, 0, 1, 12000), numeric(S.w20Height, 0, 1, 12000)];
+        fields.forEach(function (n) { n.addEventListener('input', function () { if (!source) return; rect = getRect(); dirty(); preview(); }); });
+        if (kind === 'redact') {
+          added = el('button', { text: S.w20Add, type: 'button', onclick: add });
+          undo = el('button', { text: S.w20Undo, type: 'button', onclick: function () { if (regions.pop()) { dirty(); preview(); } } });
+          controls.push(added, undo);
+        }
+      }
+      if (kind === 'turn') menuIn = menu(S.w20Transform, [['cw', S.w20Cw], ['ccw', S.w20Ccw], ['half', '180°'], ['flipX', S.w20FlipX], ['flipY', S.w20FlipY]]);
+      if (kind === 'filter') {
+        menuIn = menu(S.w20Effect, [['grayscale', S.w20Grey], ['sepia', S.w20Sepia], ['invert', S.w20Invert]]);
+        sizeIn = numeric(S.w20Strength, 100, 0, 100);
+      }
+      if (kind === 'mark') {
+        textIn = textField(S.w20Text, { class: 'dt', type: 'text', maxlength: '120', dir: 'auto' });
+        menuIn = menu(S.w20Position, [['bottom', S.w20Bottom], ['top', S.w20Top], ['center', S.w20Center]]);
+        colorIn = textField(S.w20Color, { type: 'color', value: '#ffffff' });
+        sizeIn = numeric(S.w20Strength, 75, 5, 100);
+      }
+      if (kind === 'ascii') {
+        sizeIn = numeric(S.w20Columns, 64, 10, 160);
+        menuIn = menu(S.w20Effect, [['normal', S.w20Normal], ['invert', S.w20Invert]]);
+        output.dir = 'ltr'; output.style.whiteSpace = 'pre'; output.style.overflowX = 'auto';
+      } else output.hidden = true;
+      [menuIn, sizeIn, textIn, colorIn].filter(Boolean).forEach(function (n) { n.addEventListener('input', function () { dirty(); preview(); }); });
+      function getRect() {
+        if (fields.some(function (f) { return f.value === ''; })) return null;
+        return rasterRect(+fields[0].value, +fields[1].value, +fields[2].value, +fields[3].value, source.width, source.height);
+      }
+      function setRect(r) {
+        rect = r;
+        if (r) [r.x, r.y, r.w, r.h].forEach(function (v, i) { fields[i].value = v; });
+      }
+      function dirty() {
+        gen++; if (url) URL.revokeObjectURL(url); url = '';
+        download.hidden = true; download.removeAttribute('href'); output.textContent = '';
+        if (redactNext) { redactNext.hidden = true; redactNext.onclick = null; }
+        if (source) status.textContent = source.width + ' × ' + source.height + (kind === 'redact' ? ' · ' + S.w20Count.replace('{n}', regions.length) : '');
+      }
+      function cleanup() { fileGen++; if (source) source.close(); source = null; dirty(); picture.width = picture.height = 1; picture.hidden = true; }
+      function number(p, min, max) {
+        var val = p.value === '' ? NaN : Number(p.value);
+        if (!Number.isInteger(val) || val < min || val > max) throw Error(S.w20Values);
+        return val;
+      }
+      function paint(target, thumbnail) {
+        var w = source.width, h = source.height, turn, cut;
+        if (kind === 'turn') { turn = rasterTurn(w, h, menuIn.value); w = turn.w; h = turn.h; }
+        if (kind === 'crop' && !thumbnail) { cut = getRect(); if (!cut) throw Error(S.w20Values); w = cut.w; h = cut.h; }
+        var scale = thumbnail ? Math.min(1, 650 / w, 450 / h) : 1;
+        target.width = Math.max(1, Math.round(w * scale)); target.height = Math.max(1, Math.round(h * scale));
+        var ctx = target.getContext('2d'); ctx.scale(target.width / w, target.height / h);
+        if (turn) ctx.transform.apply(ctx, turn.matrix);
+        if (kind === 'filter') {
+          if (typeof ctx.filter !== 'string') throw Error(S.w20Unsupported);
+          ctx.filter = menuIn.value + '(' + number(sizeIn, 0, 100) + '%)';
+        }
+        if (cut) ctx.drawImage(source, cut.x, cut.y, cut.w, cut.h, 0, 0, w, h); else ctx.drawImage(source, 0, 0);
+        if (selection) {
+          ctx.fillStyle = '#000000';
+          regions.forEach(function (r) { ctx.fillRect(r.x, r.y, r.w, r.h); });
+          if (thumbnail && rect) {
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 / scale; ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+            ctx.strokeStyle = '#1174d3'; ctx.setLineDash([5 / scale, 4 / scale]); ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+          }
+        }
+        if (kind === 'mark') {
+          var size = Math.max(8, Math.round(Math.min(w, h) * .065));
+          ctx.font = 'bold ' + size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = colorIn.value; ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(1, size / 12); ctx.lineJoin = 'round';
+          ctx.globalAlpha = number(sizeIn, 5, 100) / 100;
+          var y = menuIn.value === 'top' ? Math.min(size, h / 2) : menuIn.value === 'center' ? h / 2 : Math.max(h - size, h / 2);
+          if (textIn.value.trim()) { ctx.strokeText(textIn.value, w / 2, y, w * .92); ctx.fillText(textIn.value, w / 2, y, w * .92); }
+        }
+      }
+      function preview() {
+        if (!source) return;
+        try { paint(picture, true); picture.hidden = false; }
+        catch (e) { status.textContent = e.message; }
+      }
+      function add() {
+        if (!source) return;
+        var r = getRect();
+        if (!r || regions.length >= 50) { status.textContent = S.w20Values; return; }
+        regions.push(r); fields.forEach(function (n) { n.value = ''; }); rect = null; dirty(); preview();
+      }
+      function pointer(e) {
+        var b = picture.getBoundingClientRect();
+        return { x: (e.clientX - b.left) * source.width / b.width, y: (e.clientY - b.top) * source.height / b.height };
+      }
+      if (selection) {
+        picture.addEventListener('pointerdown', function (e) { if (source && e.isPrimary) { e.preventDefault(); dirty(); start = pointer(e); picture.setPointerCapture(e.pointerId); } });
+        picture.addEventListener('pointermove', function (e) { if (start && source && e.isPrimary) { setRect(rasterDragRect(start, pointer(e), source.width, source.height)); preview(); } });
+        picture.addEventListener('pointerup', function (e) { if (start && source && e.isPrimary) { var r = rasterDragRect(start, pointer(e), source.width, source.height); start = null; if (r) { setRect(r); dirty(); } preview(); } });
+        picture.addEventListener('pointercancel', function () { start = null; });
+      }
+      async function loadRaster(f) {
+        cleanup(); start = null; rect = null; regions = []; status.textContent = '';
+        if (!f) return; var token = fileGen;
+        try {
+          if (f.size > FILE_TOOL_CAP) throw Error(S.w19Limit);
+          if (!/^image\/(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.type) && (f.type || !/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name))) throw Error(S.w20Unsupported);
+          var img = await createImageBitmap(f);
+          if (token !== fileGen) { img.close(); return; }
+          if (img.width * img.height > 18000000 || img.width > 12000 || img.height > 12000) { img.close(); throw Error(S.w20TooBig); }
+          source = img;
+          if (kind === 'crop') setRect(rasterRect(0, 0, img.width, img.height, img.width, img.height));
+          if (kind === 'redact') fields.forEach(function (n) { n.value = ''; });
+          dirty(); preview();
+        } catch (e) { if (token === fileGen) status.textContent = S.w19Error + e.message; }
+      }
+      pick.addEventListener('change', function () { loadRaster(pick.files[0]); });
+      if (kind === 'redact') w20ReceiveRedact = function (file) {
+        if ((regions.length || rect || start) && !window.confirm(S.w20Replace)) return;
+        var transfer = new DataTransfer(); transfer.items.add(file); pick.files = transfer.files; loadRaster(file);
+        var section = pick.closest('.dtsec');
+        if (section && section.style.display === 'none') { var search = wrap.querySelector('input[type=search]'); if (search) { search.value = ''; search.dispatchEvent(new Event('input', { bubbles: true })); } }
+        pick.scrollIntoView({ block: 'center' }); pick.focus({ preventScroll: true });
+      };
+      async function run() {
+        if (!source) { status.textContent = S.w19Select; return; }
+        dirty(); var token = gen;
+        try {
+          if (kind === 'redact' && (!regions.length || start || fields.some(function (f) { return f.value !== ''; }))) throw Error(S.w20Confirm);
+          if (kind === 'mark' && !textIn.value.trim()) throw Error(S.w20Values);
+          var c = document.createElement('canvas'), blob, name;
+          if (kind === 'ascii') {
+            c.width = number(sizeIn, 10, 160); c.height = Math.max(1, Math.min(160, Math.round(c.width * source.height / source.width * .48)));
+            var context = c.getContext('2d'); context.drawImage(source, 0, 0, c.width, c.height);
+            var art = rasterAscii(context.getImageData(0, 0, c.width, c.height).data, c.width, c.height, menuIn.value === 'invert');
+            output.textContent = art; blob = new Blob([art], { type: 'text/plain;charset=utf-8' }); name = 'ascii-art.txt';
+          } else {
+            paint(c, false);
+            blob = await new Promise(function (resolve) { c.toBlob(resolve, 'image/png'); });
+            name = kind + '.png'; c.width = c.height = 1;
+          }
+          if (token !== gen) return;
+          if (!blob) throw Error(S.w20Unsupported);
+          url = URL.createObjectURL(blob); download.href = url; download.download = name; download.hidden = false;
+          if (redactNext) { redactNext.hidden = false; redactNext.onclick = function () { w20ReceiveRedact(new File([blob], name, { type: 'image/png' })); }; }
+          status.textContent = S.w19Ready;
+        } catch (e) { if (token === gen) status.textContent = S.w19Error + e.message; }
+      }
+      w19Disposers.push(cleanup);
+      wrap.appendChild(el('h2', { text: S[key] }));
+      wrap.appendChild(el('p', { class: 'muted', text: S[key + 'D'] }));
+      wrap.appendChild(el('div', { class: 'dtrow' }, [pick].concat(controls)));
+      wrap.appendChild(picture); wrap.appendChild(status);
+      if (kind === 'ascii') wrap.appendChild(output);
+      wrap.appendChild(el('div', { class: 'dtrow' }, redactNext ? [btn, download, redactNext] : [btn, download]));
+    }
+    w20Card('w20Crop', 'crop');
+    w20Card('w20Turn', 'turn');
+    w20Card('w20Filter', 'filter');
+    w20Card('w20Redact', 'redact');
+    w20Card('w20Mark', 'mark');
+    w20Card('w20AsciiArt', 'ascii');
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -14211,6 +14486,40 @@
     return { hex: hex, ascii: Array.from(bytes, function (v) { return v >= 32 && v < 127 ? String.fromCharCode(v) : '.'; }).join(''), signature: match ? match[1] : '' };
   }
 
+  /* ---- Raster image transforms ---- */
+  function rasterRect(x, y, w, h, fullW, fullH) {
+    if (![x, y, w, h, fullW, fullH].every(Number.isSafeInteger) || x < 0 || y < 0 || w < 1 || h < 1 || x + w > fullW || y + h > fullH) return null;
+    return { x: x, y: y, w: w, h: h };
+  }
+  function rasterDragRect(a, b, w, h) {
+    function clip(n, max) { return Math.max(0, Math.min(max, n)); }
+    if (!a || !b || ![a.x, a.y, b.x, b.y, w, h].every(Number.isFinite)) return null;
+    var x = clip(Math.floor(Math.min(a.x, b.x)), w), y = clip(Math.floor(Math.min(a.y, b.y)), h);
+    return rasterRect(x, y, clip(Math.ceil(Math.max(a.x, b.x)), w) - x, clip(Math.ceil(Math.max(a.y, b.y)), h) - y, w, h);
+  }
+  function rasterTurn(w, h, choice) {
+    if (choice === 'cw') return { w: h, h: w, matrix: [0, 1, -1, 0, h, 0] };
+    if (choice === 'ccw') return { w: h, h: w, matrix: [0, -1, 1, 0, 0, w] };
+    if (choice === 'half') return { w: w, h: h, matrix: [-1, 0, 0, -1, w, h] };
+    if (choice === 'flipX') return { w: w, h: h, matrix: [-1, 0, 0, 1, w, 0] };
+    if (choice === 'flipY') return { w: w, h: h, matrix: [1, 0, 0, -1, 0, h] };
+    return null;
+  }
+  function rasterAscii(rgba, w, h, invert) {
+    var scale = '@%#*+=-:. ', rows = [];
+    for (var y = 0; y < h; y++) {
+      var row = '';
+      for (var x = 0; x < w; x++) {
+        var i = (y * w + x) * 4, alpha = rgba[i + 3] / 255;
+        var lum = alpha * (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]) + (1 - alpha) * 255;
+        var level = Math.round((scale.length - 1) * lum / 255);
+        row += scale.charAt(invert ? scale.length - 1 - level : level);
+      }
+      rows.push(row);
+    }
+    return rows.join('\n');
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -14271,5 +14580,6 @@
            glassCss: glassCss, neumCss: neumCss, gridCss: gridCss, flexCss: flexCss, xfrmCss: xfrmCss, kfCss: kfCss, KF_PRESETS: KF_PRESETS, filterCss: filterCss, spinnerCss: spinnerCss, buttonCss: buttonCss, scrollbarCss: scrollbarCss, clampCalc: clampCalc, FONT_STACKS: FONT_STACKS, specificityCalc: specificityCalc,
            harmColors: harmColors, CVD_MATRICES: CVD_MATRICES, cvdSimulate: cvdSimulate, NAMED_COLORS: NAMED_COLORS, namedColorFilter: namedColorFilter, rgbToCmyk: rgbToCmyk, cmykToRgb: cmykToRgb, rgbToHsv: rgbToHsv, hsvToRgb: hsvToRgb, rgbToHwb: rgbToHwb, hwbToRgb: hwbToRgb, colorAll: colorAll,
            fileToolZip: fileToolZip, fileToolZipList: fileToolZipList, fileToolZipExtract: fileToolZipExtract, fileToolPages: fileToolPages, fileToolPdf: fileToolPdf, fileToolInspect: fileToolInspect,
+           rasterRect: rasterRect, rasterDragRect: rasterDragRect, rasterTurn: rasterTurn, rasterAscii: rasterAscii,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
