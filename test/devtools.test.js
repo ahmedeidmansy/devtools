@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 231, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 236, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 231);
+assert.strictEqual(D.TOOLS_META.length, 236);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 231);
+assert.strictEqual(D.TOOLS_META.length, 236);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2578,4 +2578,29 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.responsiveSrcset('a.png 1x\nb.png 2x','density'),'a.png 1x,\nb.png 2x');
   assert.throws(()=>D.responsiveSrcset('a.png 1x\nb.png 1.0x','density'));
   assert.throws(()=>D.responsiveSrcset('a.png 0w','width'));
+}
+
+// Local calendar, contact and reference helpers
+{
+  const event = {kind:'all', start:'2028-02-29', end:'2028-03-01', title:'A; B, C\r\nD', note:'ع'.repeat(100)};
+  const ics = D.localIcs(event, new Date('2026-01-01T09:22:44Z'), 'test-id');
+  assert.ok(ics.includes('DTSTART;VALUE=DATE:20280229\r\nDTEND;VALUE=DATE:20280301\r\n'));
+  assert.ok(ics.includes('SUMMARY:A\\; B\\, C\\nD\r\n'));
+  assert.ok(ics.includes('DTSTAMP:20260101T092244Z'));
+  assert.ok(ics.split('\r\n').every(s=>Buffer.byteLength(s)<=75));
+  assert.throws(()=>D.localIcs({...event,start:'2027-02-29'},new Date(),'x'));
+  assert.throws(()=>D.localIcs({...event,end:event.start},new Date(),'x'));
+  const time = D.localIcs({kind:'utc',title:'Example',start:'2028-02-29T18:30',end:'2028-02-29T20:10'},new Date(),'x');
+  assert.ok(time.includes('DTSTART:20280229T183000Z\r\nDTEND:20280229T201000Z'));
+  const card = D.localVcard({first:'A;B',last:'C,D',note:'line1\nline2'});
+  assert.ok(card.includes('N:C\\,D;A\\;B;;;\r\n'));
+  assert.ok(card.includes('NOTE:line1\\nline2\r\n'));
+  assert.strictEqual(D.localUtm('https://example.org/?utm_medium=email#anchor',{source:'a b'}),'https://example.org/?utm_medium=email&utm_source=a+b#anchor');
+  assert.throws(()=>D.localUtm('javascript:void(0)',{}));
+  assert.deepStrictEqual(D.isbnCheck('0-306-40615-2'), {kind:'ISBN-10',value:'0306406152',valid:true,isbn13:'9780306406157'});
+  assert.strictEqual(D.isbnCheck('9780306406151').valid,false);
+  assert.throws(()=>D.isbnCheck('9000306406157'));
+  assert.ok(Math.abs(D.geoDistance(0,0,0,1)-111.195)<.002);
+  assert.strictEqual(D.geoDistance(0,0,0,0),0);
+  assert.throws(()=>D.geoDistance(91,0,0,0));
 }

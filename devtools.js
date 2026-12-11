@@ -3608,6 +3608,11 @@
     { search: 'markdown outline table contents toc headings anchors جدول محتويات عناوين' },
     { search: 'git remote url parser scp ssh https عنوان مستودع' },
     { search: 'responsive image srcset width density descriptor attribute صور متجاوبة' },
+    { search: 'ics iCalendar calendar event utc all day export file تقويم حدث' },
+    { search: 'vcard vcf contact card export mobile phone local جهة اتصال' },
+    { search: 'utm url campaign builder source medium term analytics parameters رابط حملة' },
+    { search: 'isbn check digit book 10 isbn13 checksum رقم كتاب تحقق' },
+    { search: 'haversine great circle geographic distance latitude longitude coordinates مسافة إحداثيات' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7649,6 +7654,39 @@
       w21Width: "Width (w)",
       w21Density: "Pixel density (x)",
       w21Run: "Generate",
+      w22Cal: "Calendar event file (ICS)",
+      w22CalD: "Make a local ICS file without sending an invitation. Timed inputs are UTC. For all-day events, the end date is the first day not included.",
+      w22Card: "Contact card (vCard)",
+      w22CardD: "Save one contact as a local vCard 3.0 file. Nothing is sent or added to your contacts.",
+      w22Utm: "UTM URL builder",
+      w22UtmD: "Add or replace campaign parameters on an HTTP(S) URL. Blank fields preserve existing values. This tool does not visit the URL.",
+      w22Isbn: "ISBN checksum checker",
+      w22IsbnD: "Check ISBN-10 and ISBN-13 check digits, and convert a valid ISBN-10 to ISBN-13. Does not look up books.",
+      w22Geo: "Distance between coordinates",
+      w22GeoD: "Estimate great-circle distance in kilometres and miles. Enter decimal degrees. This is not road distance.",
+      w22Timed: "Timed (UTC)",
+      w22All: "All day",
+      w22StartUtc: "Start (UTC)",
+      w22EndUtc: "End (UTC)",
+      w22StartDay: "First day",
+      w22EndDay: "End date (excluded)",
+      w22Title: "Event title",
+      w22Place: "Location",
+      w22Note: "Notes",
+      w22First: "Given name",
+      w22Last: "Family name",
+      w22Org: "Organization",
+      w22Email: "Email",
+      w22Phone: "Phone",
+      w22Source: "Source",
+      w22Medium: "Medium",
+      w22Campaign: "Campaign",
+      w22Term: "Term",
+      w22Content: "Content",
+      w22Valid: "Valid checksum",
+      w22Invalid: "Invalid checksum",
+      w22Lat: "Latitude",
+      w22Lon: "Longitude",
       genBtn: 'Generate',
     },
     ar: {
@@ -8098,6 +8136,39 @@
       w21Width: "العرض (w)",
       w21Density: "كثافة البكسل (x)",
       w21Run: "ولّد",
+      w22Cal: "ملف حدث تقويم (ICS)",
+      w22CalD: "أنشئ ملف ICS محليًا دون إرسال دعوة. الأوقات بتوقيت UTC. للحدث طوال اليوم، تاريخ النهاية هو أول يوم غير مشمول.",
+      w22Card: "بطاقة جهة اتصال (vCard)",
+      w22CardD: "احفظ جهة اتصال واحدة بصيغة vCard 3.0 محليًا. لا يُرسل شيء ولا يُضاف إلى جهات اتصالك.",
+      w22Utm: "إنشاء رابط بمعلمات UTM",
+      w22UtmD: "أضف معلمات الحملة إلى رابط HTTP(S) أو استبدلها. الحقول الفارغة تبقي القيم الموجودة. لا تفتح الأداة الرابط.",
+      w22Isbn: "فحص رقم التحقق في ISBN",
+      w22IsbnD: "افحص رقم التحقق في ISBN-10 وISBN-13 وحوّل ISBN-10 الصحيح إلى ISBN-13. لا تبحث الأداة عن الكتب.",
+      w22Geo: "المسافة بين إحداثيين",
+      w22GeoD: "قدّر أقصر مسافة على سطح الكرة بالكيلومترات والأميال. أدخل الدرجات العشرية. ليست مسافة الطريق.",
+      w22Timed: "بوقت محدد (UTC)",
+      w22All: "طوال اليوم",
+      w22StartUtc: "البداية (UTC)",
+      w22EndUtc: "النهاية (UTC)",
+      w22StartDay: "اليوم الأول",
+      w22EndDay: "تاريخ النهاية (غير مشمول)",
+      w22Title: "عنوان الحدث",
+      w22Place: "الموقع",
+      w22Note: "ملاحظات",
+      w22First: "الاسم الأول",
+      w22Last: "اسم العائلة",
+      w22Org: "المؤسسة",
+      w22Email: "البريد الإلكتروني",
+      w22Phone: "الهاتف",
+      w22Source: "المصدر",
+      w22Medium: "الوسيط",
+      w22Campaign: "الحملة",
+      w22Term: "المصطلح",
+      w22Content: "المحتوى",
+      w22Valid: "رقم التحقق صحيح",
+      w22Invalid: "رقم التحقق غير صحيح",
+      w22Lat: "خط العرض",
+      w22Lon: "خط الطول",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -12966,6 +13037,71 @@
     w21Add('w21Git', [[S.w21Remote, 'git@example.org:group/project.git']], null, function (s) { return JSON.stringify(gitRemoteParts(s[0]), null, 2); });
     w21Add('w21Src', [[S.w21SrcIn, 'thumbnail.webp 480w\nlarge.webp 960w']], [['width', S.w21Width], ['density', S.w21Density]], function (s, mode) { return responsiveSrcset(s[0], mode); });
 
+    /* ---- Local calendar, contact and reference cards ---- */
+    function w22Add(key, spec, convert, file) {
+      var controls = {}, fileUrl = '', output = w12out();
+      output.dir = 'ltr';
+      var download = el('a', { hidden: '', text: S.w20Save });
+      function clear() {
+        if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = ''; }
+        download.hidden = true; download.removeAttribute('href'); output.textContent = ''; output.classList.remove('err');
+      }
+      wrap.appendChild(el('h2', { text: S[key] }));
+      wrap.appendChild(el('p', { class: 'muted', text: S[key + 'D'] }));
+      var labels = {};
+      var rows = spec.map(function (field) {
+        var code = field[0], label = field[1], type = field[2] || 'text', input;
+        if (Array.isArray(type)) input = el('select', { class: 'dt' }, type.map(function (pair) { return el('option', { value: pair[0], text: pair[1] }); }));
+        else if (type === 'textarea') input = el('textarea', { class: 'dt', maxlength: 2048, dir: 'auto', rows: 2 });
+        else input = el('input', { class: 'dt', type: type, dir: 'ltr', maxlength: 2048, step: 'any', placeholder: field[3] || '' });
+        if (!Array.isArray(type)) input.value = field[4] || '';
+        controls[code] = input;
+        var caption = el('span', { text: label + ' ' });
+        labels[code] = caption;
+        input.addEventListener('input', clear); input.addEventListener('change', clear);
+        return el('label', {}, [caption, input]);
+      });
+      if (controls.kind) {
+        function adjust() {
+          var all = controls.kind.value === 'all';
+          controls.start.type = controls.end.type = all ? 'date' : 'datetime-local';
+          controls.start.value = controls.end.value = '';
+          labels.start.textContent = (all ? S.w22StartDay : S.w22StartUtc) + ' ';
+          labels.end.textContent = (all ? S.w22EndDay : S.w22EndUtc) + ' ';
+          clear();
+        }
+        controls.kind.addEventListener('change', adjust); adjust();
+      }
+      wrap.appendChild(el('div', { class: 'dtrow' }, rows));
+      wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { type: 'button', text: S.w21Run, onclick: function () {
+        clear();
+        try {
+          var values = {};
+          Object.keys(controls).forEach(function (name) { values[name] = controls[name].value; });
+          var text = convert(values);
+          output.textContent = text;
+          if (file) {
+            fileUrl = URL.createObjectURL(new Blob([text], { type: file[1] }));
+            download.href = fileUrl; download.download = file[0]; download.hidden = false;
+          }
+        } catch (e) { output.classList.add('err'); output.textContent = S.w19Error + e.message; }
+      } }), download]));
+      wrap.appendChild(output);
+      w19Disposers.push(clear);
+    }
+    w22Add('w22Cal', [['kind', S.w19Mode, [['utc', S.w22Timed], ['all', S.w22All]]], ['start', S.w22StartUtc, 'datetime-local'], ['end', S.w22EndUtc, 'datetime-local'], ['title', S.w22Title], ['location', S.w22Place], ['note', S.w22Note, 'textarea']], function (v) { return localIcs(v, new Date(), uuid4()); }, ['event.ics', 'text/calendar;charset=utf-8']);
+    w22Add('w22Card', [['first', S.w22First], ['last', S.w22Last], ['org', S.w22Org], ['email', S.w22Email, 'email'], ['phone', S.w22Phone, 'tel'], ['note', S.w22Note, 'textarea']], localVcard, ['contact.vcf', 'text/vcard;charset=utf-8']);
+    w22Add('w22Utm', [['url', 'URL', 'url', 'https://example.org/article'], ['source', S.w22Source], ['medium', S.w22Medium], ['campaign', S.w22Campaign], ['term', S.w22Term], ['content', S.w22Content]], function (v) { return localUtm(v.url, v); });
+    w22Add('w22Isbn', [['value', 'ISBN', 'text', '0-306-40615-2']], function (v) {
+      var result = isbnCheck(v.value);
+      return result.kind + ': ' + result.value + '\n' + (result.valid ? S.w22Valid : S.w22Invalid) + (result.isbn13 ? '\nISBN-13: ' + result.isbn13 : '');
+    });
+    w22Add('w22Geo', [['aLat', S.w22Lat + ' A', 'number'], ['aLon', S.w22Lon + ' A', 'number'], ['bLat', S.w22Lat + ' B', 'number'], ['bLon', S.w22Lon + ' B', 'number']], function (v) {
+      function angle(x) { return x === '' ? NaN : +x; }
+      var km = geoDistance(angle(v.aLat), angle(v.aLon), angle(v.bLat), angle(v.bLon));
+      return km.toFixed(2) + ' km\n' + (km / 1.609344).toFixed(2) + ' mi';
+    });
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -14676,6 +14812,66 @@
     }).join(',\n');
   }
 
+  /* ---- Local interchange and reference helpers ---- */
+  function interchangeEscape(value) {
+    return String(value || '').replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/[,;]/g,'\\$&').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
+  }
+  function interchangeLines(lines) {
+    var enc = new TextEncoder();
+    return lines.map(function (line) {
+      var out = '', len = 0;
+      for (var ch of line) { var n = enc.encode(ch).length; if (len + n > 75) { out += '\r\n '; len = 1; } out += ch; len += n; }
+      return out;
+    }).join('\r\n') + '\r\n';
+  }
+  function localVcard(values) {
+    var first = String(values.first || '').trim(), last = String(values.last || '').trim();
+    if (!first && !last) throw Error('Enter a given or family name');
+    var lines = ['BEGIN:VCARD','VERSION:3.0','N:' + interchangeEscape(last) + ';' + interchangeEscape(first) + ';;;','FN:' + interchangeEscape([first,last].filter(Boolean).join(' '))];
+    if (values.org) lines.push('ORG:' + interchangeEscape(values.org));
+    if (values.email) lines.push('EMAIL;TYPE=INTERNET:' + interchangeEscape(values.email));
+    if (values.phone) lines.push('TEL;TYPE=VOICE:' + interchangeEscape(values.phone));
+    if (values.note) lines.push('NOTE:' + interchangeEscape(values.note));
+    lines.push('END:VCARD'); return interchangeLines(lines);
+  }
+  function localIcs(values, now, uuid) {
+    var all = values.kind === 'all', norm = function (s) {
+      if (!(all ? /^\d{4}-\d\d-\d\d$/ : /^\d{4}-\d\d-\d\dT\d\d:\d\d$/).test(s)) throw Error('Invalid date or time');
+      var date = new Date(s + (all ? 'T00:00Z' : 'Z'));
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, all ? 10 : 16) !== s) throw Error('Invalid date or time');
+      return { stamp: date.toISOString().slice(0, all ? 10 : 19).replace(/[-:]/g,'') + (all ? '' : 'Z'), at: date.getTime() };
+    };
+    if (!String(values.title || '').trim()) throw Error('Enter an event title');
+    var a = norm(values.start), b = norm(values.end);
+    if (b.at <= a.at) throw Error('End must be after start');
+    var prop = all ? ';VALUE=DATE:' : ':';
+    return interchangeLines(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DevTools//Local Calendar File//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:' + uuid,'DTSTAMP:' + now.toISOString().slice(0,19).replace(/[-:]/g,'') + 'Z','DTSTART' + prop + a.stamp,'DTEND' + prop + b.stamp,'SUMMARY:' + interchangeEscape(values.title),'LOCATION:' + interchangeEscape(values.location),'DESCRIPTION:' + interchangeEscape(values.note),'END:VEVENT','END:VCALENDAR']);
+  }
+  function localUtm(value, fields) {
+    var u = new URL(value.trim());
+    if (!/^https?:$/.test(u.protocol) || u.username || u.password) throw Error('Use an HTTP(S) URL without credentials');
+    ['source','medium','campaign','term','content'].forEach(function (k) {
+      var val = String(fields[k] || '').trim();
+      if (val) u.searchParams.set('utm_' + k, val);
+    });
+    return u.href;
+  }
+  function isbnCheck(value) {
+    var s = String(value).replace(/[\s-]/g,'').toUpperCase();
+    function check13(s12) { return (10 - Array.from(s12).reduce(function (sum,c,i) { return sum + +c * (i % 2 ? 3 : 1); },0) % 10) % 10; }
+    if (/^\d{9}[0-9X]$/.test(s)) {
+      var valid = Array.from(s).reduce(function (sum, c, i) { return sum + (c === 'X' ? 10 : +c) * (10 - i); },0) % 11 === 0;
+      var root = '978' + s.slice(0,9); return { kind:'ISBN-10', value:s, valid:valid, isbn13:valid ? root + check13(root) : '' };
+    }
+    if (/^(978|979)\d{10}$/.test(s)) return { kind:'ISBN-13', value:s, valid:+s[12] === check13(s.slice(0,12)), isbn13:'' };
+    throw Error('Enter a 10-digit ISBN (X permitted at the end) or a 13-digit ISBN starting with 978 or 979');
+  }
+  function geoDistance(lat1, lon1, lat2, lon2) {
+    if (![lat1,lon1,lat2,lon2].every(Number.isFinite) || Math.abs(lat1)>90 || Math.abs(lat2)>90 || Math.abs(lon1)>180 || Math.abs(lon2)>180) throw Error('Latitude must be −90 to 90; longitude −180 to 180');
+    var d = Math.PI / 180, a = Math.sin((lat2-lat1)*d/2)**2 + Math.cos(lat1*d)*Math.cos(lat2*d)*Math.sin((lon2-lon1)*d/2)**2;
+    return 6371.0088 * 2 * Math.asin(Math.sqrt(Math.min(1,Math.max(0,a))));
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -14738,5 +14934,6 @@
            fileToolZip: fileToolZip, fileToolZipList: fileToolZipList, fileToolZipExtract: fileToolZipExtract, fileToolPages: fileToolPages, fileToolPdf: fileToolPdf, fileToolInspect: fileToolInspect,
            rasterRect: rasterRect, rasterDragRect: rasterDragRect, rasterTurn: rasterTurn, rasterAscii: rasterAscii,
            fillPromptTemplate: fillPromptTemplate, chatTextFormat: chatTextFormat, markdownOutline: markdownOutline, gitRemoteParts: gitRemoteParts, responsiveSrcset: responsiveSrcset,
+           localVcard: localVcard, localIcs: localIcs, localUtm: localUtm, isbnCheck: isbnCheck, geoDistance: geoDistance,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
