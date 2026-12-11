@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 197, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 210, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 197);
+assert.strictEqual(D.TOOLS_META.length, 210);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 197);
+assert.strictEqual(D.TOOLS_META.length, 210);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2466,4 +2466,34 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
     A.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
   });
   console.log('wave-16 additions ok');
+}
+
+// ---- wave-17 additions ----
+{
+  const A = assert;
+  A.ok(D.glassCss({ opacity: .25, blur: 12, saturate: 160, border: .4, radius: 16 }).includes('backdrop-filter: blur(12px) saturate(160%)'));
+  let n = D.neumCss({ radius: 24, distance: 8, blur: 16, intensity: 30, color: '#e0e5ec' });
+  A.ok(n.includes('border-radius: 24px') && /box-shadow: 8px 8px 16px #[0-9a-f]{6}, -8px -8px 16px #[0-9a-f]{6};/.test(n));
+  A.strictEqual(D.gridCss({ cols: 3, rows: 2, gap: 12, unit: '1fr', rowUnit: 'auto' }), 'display: grid;\ngrid-template-columns: repeat(3, 1fr);\ngrid-template-rows: repeat(2, auto);\ngap: 12px;');
+  A.ok(D.flexCss({ direction: 'row', justify: 'space-between', align: 'center', wrap: 'wrap', gap: 8 }).includes('justify-content: space-between'));
+  A.strictEqual(D.xfrmCss({ tx: 10, ty: 0, rotate: 45, skewX: 0, skewY: 0, scaleX: 1.2, scaleY: 1.2 }), 'transform: translate(10px, 0px) rotate(45deg) scale(1.2, 1.2);');
+  A.strictEqual(D.xfrmCss({ scaleX: 1, scaleY: 1 }), 'transform: none;');
+  A.ok(D.kfCss('pulse', D.KF_PRESETS.pulse).includes('@keyframes pulse'));
+  A.ok(D.filterCss({ blur: 4, brightness: 100, contrast: 120, grayscale: 0, saturate: 100 }).includes('blur(4px)'));
+  A.ok(D.spinnerCss('ring', 40, '#000').css.includes('@keyframes'));
+  A.ok(D.buttonCss({ bg: '#7c5cff', fg: '#fff', radius: 8, padX: 24, padY: 12, fs: 16, border: false, shadow: true }).includes('box-shadow'));
+  A.ok(D.scrollbarCss({ width: 10, track: '#eee', thumb: '#888', hover: '#555', radius: 8 }).includes('::-webkit-scrollbar-thumb'));
+  let cc = D.clampCalc({ minSize: 16, maxSize: 24, minVw: 400, maxVw: 1200 });
+  A.strictEqual(cc.out, 'clamp(16px, 12px + 1vw, 24px)');
+  A.strictEqual(D.clampCalc({ minSize: 16, maxSize: 24, minVw: 1200, maxVw: 400 }).ok, false);
+  A.ok(Object.keys(D.FONT_STACKS).length >= 8);
+  let sp = D.specificityCalc('div'); A.deepStrictEqual([sp.a, sp.b, sp.c], [0, 0, 1]);
+  sp = D.specificityCalc('#nav .item:hover'); A.deepStrictEqual([sp.a, sp.b, sp.c], [1, 2, 0]);
+  sp = D.specificityCalc('ul li a'); A.deepStrictEqual([sp.a, sp.b, sp.c], [0, 0, 3]);
+  sp = D.specificityCalc('input[type="text"]'); A.deepStrictEqual([sp.a, sp.b, sp.c], [0, 1, 1]);
+  ['gla','neu','grd','flx','xfm','kf','flt','spn','btn','scr','clp','fst','spc'].forEach(function (k) {
+    A.ok(typeof D.STR.en[k] === 'string' && D.STR.en[k].length > 3, 'en.' + k);
+    A.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
+  });
+  console.log('wave-17 additions ok');
 }

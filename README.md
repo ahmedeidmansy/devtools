@@ -171,6 +171,19 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - JSON paths lister (every path with type and preview, up to 500)
 - JSON Schema generator from a sample document (draft 2020-12)
 - JSONC / JSON5 to strict JSON (comments, single quotes, unquoted keys, trailing commas)
+- Glassmorphism generator (backdrop blur, live preview)
+- Neumorphism generator (paired soft shadows)
+- CSS grid generator (columns, rows, gap, live preview)
+- Flexbox generator (direction, justify, align, wrap, gap, live preview)
+- CSS transform generator (translate, rotate, skew, scale)
+- Keyframe animation generator (fade, slide, spin, pulse, bounce presets)
+- CSS filter generator (blur, brightness, contrast, grayscale, hue, saturate, sepia)
+- Loading spinner generator (pure CSS: ring, dots, dashed)
+- Button generator (hover and active states)
+- Scrollbar styling generator (::-webkit-scrollbar)
+- clamp() fluid size calculator
+- Font stack builder (curated cross-platform stacks, preview incl. Arabic)
+- CSS specificity calculator
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

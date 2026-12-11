@@ -3574,6 +3574,19 @@
     { search: 'json paths lister keys types explorer مسارات مفاتيح' },
     { search: 'json schema generator infer draft مخطط توليد' },
     { search: 'jsonc json5 strip comments trailing commas strict تحويل جيسون' },
+    { search: 'glassmorphism glass card blur backdrop generator زجاجية ضبابية' },
+    { search: 'neumorphism soft shadow generator نيومورفية ظل' },
+    { search: 'css grid generator columns rows gap شبكة' },
+    { search: 'flexbox generator layout direction justify align فلكس تخطيط' },
+    { search: 'css transform rotate scale skew translate تحويلات' },
+    { search: 'keyframes animation generator css keyframes حركة' },
+    { search: 'css filter blur brightness contrast grayscale مرشحات' },
+    { search: 'loading spinner css generator مؤشر تحميل' },
+    { search: 'button generator css hover active زر أزرار' },
+    { search: 'scrollbar styling webkit generator شريط تمرير' },
+    { search: 'clamp fluid typography calculator responsive حاسبة مرن' },
+    { search: 'font stack system fonts css خطوط حزم' },
+    { search: 'css specificity calculator selector weight خصوصية محدد' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7492,6 +7505,20 @@
       jpt: 'JSON paths lister', jptD: 'Lists every path in a JSON document with its type and a short preview. Up to 500 paths.', jptBtn: 'List paths', jptTrunc: '... truncated at 500 paths',
       jsg: 'JSON Schema generator', jsgD: 'Infer a JSON Schema (draft 2020-12) from a sample document. Arrays of objects are merged: a key is required only when every item has it. Review the result; inference from samples is a starting point.', jsgBtn: 'Generate schema', jsgErr: 'Failed: ',
       jc: 'JSONC / JSON5 to strict JSON', jcD: 'Turns loose JSONC or JSON5 into valid strict JSON: strips line and block comments, converts single-quoted strings, quotes unquoted identifier keys, drops trailing commas.', jcBtn: 'Convert', jcErr: 'Could not convert: ',
+      gla: 'Glassmorphism generator', glaD: 'Frosted-glass panels: backdrop blur, saturation, translucency and a light border. Preview and copy the CSS.',
+      neu: 'Neumorphism generator', neuD: 'Soft extruded panels from a single colour: paired shadows, one darker, one lighter. Preview and copy the CSS.',
+      grd: 'CSS grid generator', grdD: 'Pick columns, rows and gap; see the grid and copy the CSS.', grdCols: 'columns', grdRows: 'rows',
+      flx: 'Flexbox generator', flxD: 'Direction, justification, alignment, wrapping and gap; see the layout and copy the CSS.',
+      xfm: 'CSS transform generator', xfmD: 'Translate, rotate, skew and scale, combined into one transform rule with a live preview.',
+      kf: 'Keyframe animation generator', kfD: 'Common animations (fade, slide, spin, pulse, bounce) as ready @keyframes rules. Name it, set a duration, preview and copy.', kfUse: 'Use: animation: {n} {d}s infinite;',
+      flt: 'CSS filter generator', fltD: 'Blur, brightness, contrast, grayscale, hue-rotate, saturate and sepia in one filter rule, with a live preview.',
+      spn: 'Loading spinner generator', spnD: 'CSS-only spinners: ring, bouncing dots or dashed ring. No images, no JavaScript.',
+      btn: 'Button generator', btnD: 'A button with hover and active states, optional border and shadow. Preview and copy the CSS.', btnShadow: 'Shadow', btnBorder: 'Border', btnDemo: 'Click me',
+      scr: 'Scrollbar styling generator', scrD: '::-webkit-scrollbar rules for Chromium, Edge, Opera and Safari. Firefox uses the scrollbar-width / scrollbar-color properties instead, not generated here.',
+      clp: 'clamp() fluid size calculator', clpD: 'Fluid sizing between two viewport widths: computes the slope and intercept so the value grows linearly from min size to max size.', clpMinS: 'min size (px)', clpMaxS: 'max size (px)', clpMinV: 'from viewport (px)', clpMaxV: 'to viewport (px)', clpBtn: 'Calculate', clpErr: 'Check the numbers: ',
+      fst: 'Font stack builder', fstD: 'Curated cross-platform font stacks (system UI, serif, monospace, humanist, Arabic UI) with a live preview of the sample text.', fstBtn: 'Preview', fstSample: 'The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم',
+      spc: 'CSS specificity calculator', spcD: 'The (ID, class, type) specificity of a selector, per the cascade rules. :where() counts as zero; :not()/:is()/:has() count their argument.', spcBtn: 'Calculate', spcErr: 'Failed: ', spcIds: 'IDs', spcCls: 'classes/attrs/pseudo-classes', spcTags: 'types/pseudo-elements',
+      genBtn: 'Generate',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -7817,6 +7844,20 @@
       jpt: 'مستعرض مسارات JSON', jptD: 'يعرض كل مسار في وثيقة JSON مع نوعه ومعاينة قصيرة. حتى ٥٠٠ مسار.', jptBtn: 'اعرض المسارات', jptTrunc: '... قُصّ عند ٥٠٠ مسار',
       jsg: 'مولّد JSON Schema', jsgD: 'استنتج مخطط JSON (draft 2020-12) من مستند نموذجي. مصفوفات الكائنات تُدمج: المفتاح مطلوب فقط إن وُجد في كل عنصر. راجِع الناتج؛ الاستنتاج من العينات نقطة بداية.', jsgBtn: 'ولّد المخطط', jsgErr: 'فشل: ',
       jc: 'JSONC / JSON5 إلى JSON صارم', jcD: 'يحوّل JSONC أو JSON5 المرن إلى JSON صارم صالح: يزيل تعليقات الأسطر والكتل، ويحوّل السلاسل أحادية الاقتباس، ويقتبس المفاتيح غير المقتبسة، ويزيل الفواصل الزائدة.', jcBtn: 'حوّل', jcErr: 'تعذّر التحويل: ',
+      gla: 'مولّد الزجاجية (Glassmorphism)', glaD: 'لوحات زجاجية مصنفرة: ضبابية الخلفية والتشبع والشفافية وحدّ فاتح. عاين وانسخ CSS.',
+      neu: 'مولّد النيومورفية (Neumorphism)', neuD: 'لوحات ناعمة بارزة من لون واحد: ظلان مزدوجان، أحدهما أغمق والآخر أفتح. عاين وانسخ CSS.',
+      grd: 'مولّد شبكة CSS', grdD: 'اختر الأعمدة والصفوف والفجوة؛ شاهد الشبكة وانسخ CSS.', grdCols: 'الأعمدة', grdRows: 'الصفوف',
+      flx: 'مولّد Flexbox', flxD: 'الاتجاه والتوزيع والمحاذاة والالتفاف والفجوة؛ شاهد التخطيط وانسخ CSS.',
+      xfm: 'مولّد تحويلات CSS', xfmD: 'إزاحة وتدوير وانحراف وتكبير، مدمجة في قاعدة transform واحدة مع معاينة حية.',
+      kf: 'مولّد حركات Keyframe', kfD: 'حركات شائعة (تلاشٍ وانزلاق ودوران ونبض وارتداد) كقواعد @keyframes جاهزة. سمّها واضبط المدة وعاين وانسخ.', kfUse: 'الاستخدام: animation: {n} {d}s infinite;',
+      flt: 'مولّد مرشحات CSS', fltD: 'ضبابية وسطوع وتباين وتدرّج رمادي وتدوير لون وتشبع وسيبيا في قاعدة filter واحدة، مع معاينة حية.',
+      spn: 'مولّد مؤشرات التحميل', spnD: 'مؤشرات CSS خالصة: حلقة أو نقاط نطاطة أو حلقة متقطعة. بلا صور وبلا JavaScript.',
+      btn: 'مولّد الأزرار', btnD: 'زر بحالتي hover وactive، مع حدود وظل اختياريين. عاين وانسخ CSS.', btnShadow: 'ظل', btnBorder: 'حدود', btnDemo: 'اضغطني',
+      scr: 'مولّد تنسيق شريط التمرير', scrD: 'قواعد ::-webkit-scrollbar لمتصفحات Chromium وEdge وOpera وSafari. يستخدم Firefox خاصيتي scrollbar-width / scrollbar-color بدلًا منها، ولا تُولَّدان هنا.',
+      clp: 'حاسبة clamp() للمقاسات المرنة', clpD: 'تحجيم مرن بين عرضَي شاشة: يحسب الميل والمقطع ليكبر المقاس خطيًا من الحد الأدنى إلى الأقصى.', clpMinS: 'أصغر مقاس (px)', clpMaxS: 'أكبر مقاس (px)', clpMinV: 'من عرض شاشة (px)', clpMaxV: 'إلى عرض شاشة (px)', clpBtn: 'احسب', clpErr: 'تحقق من الأرقام: ',
+      fst: 'منشئ حزم الخطوط', fstD: 'حزم خطوط منتقاة تعمل عبر المنصات (واجهة النظام وserif وmonospace وhumanist وواجهة عربية) مع معاينة حية لنص تجريبي.', fstBtn: 'عاين', fstSample: 'The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم',
+      spc: 'حاسبة خصوصية CSS', spcD: 'خصوصية (ID، class، نوع) لمحدد CSS وفق قواعد الكاسكيد. ‎:where()‎ تُحسب صفرًا؛ و:not() و:is() و:has() تُحسب وسيطتها.', spcBtn: 'احسب', spcErr: 'فشل: ', spcIds: 'محددات ID', spcCls: 'أصناف/سمات/أشباه أصناف', spcTags: 'أنواع/أشباه عناصر',
+      genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
@@ -12060,6 +12101,192 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { show(jcOut, jsoncStrip(jcIn.value), S.jcErr); }, text: S.jcBtn })]));
     wrap.appendChild(jcOut);
 
+    /* ---- wave-17 cards ---- */
+    function w17num(aria, val) { return el('input', { class: 'dt', type: 'number', value: String(val), 'aria-label': aria, dir: 'ltr', style: 'max-width:6em' }); }
+    function w17col(aria, val) { return el('input', { type: 'color', value: val, 'aria-label': aria, dir: 'ltr' }); }
+    function w17preview(style) { return el('div', { style: 'margin:.5em 0;min-height:70px;display:flex;align-items:center;justify-content:center;' + (style || '') }); }
+
+    var glaBlur = w17num('blur', 12), glaOp = w17num('opacity %', 25), glaSat = w17num('saturate %', 160), glaRad = w17num('radius', 16), glaBor = w17num('border %', 40);
+    var glaPrev = w17preview('background:linear-gradient(135deg,#667eea,#764ba2);');
+    var glaCard = el('div', { style: 'padding:1.2em;max-width:70%' });
+    glaCard.appendChild(el('span', { text: 'Glass' }));
+    glaPrev.appendChild(glaCard);
+    var glaOut = w12out();
+    function glaGo() { var o = { blur: +glaBlur.value || 0, opacity: (+glaOp.value || 0) / 100, saturate: +glaSat.value || 100, radius: +glaRad.value || 0, border: (+glaBor.value || 0) / 100 }; var css = glassCss(o); glaCard.setAttribute('style', css); glaOut.textContent = css; }
+    wrap.appendChild(el('h2', { text: S.gla }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.glaD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: 'blur' }), glaBlur, el('span', { class: 'muted', text: 'opacity %' }), glaOp, el('span', { class: 'muted', text: 'saturate %' }), glaSat, el('span', { class: 'muted', text: 'radius' }), glaRad, el('span', { class: 'muted', text: 'border %' }), glaBor]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: glaGo, text: S.genBtn })]));
+    wrap.appendChild(glaPrev); wrap.appendChild(glaOut);
+
+    var neuCol = w17col('color', '#e0e5ec'), neuRad = w17num('radius', 24), neuDist = w17num('distance', 8), neuBlur = w17num('blur', 16), neuInt = w17num('intensity', 30);
+    var neuPrev = w17preview('background:#e0e5ec;');
+    var neuCard = el('div', { style: 'width:90px;height:70px' });
+    neuPrev.appendChild(neuCard);
+    var neuOut = w12out();
+    function neuGo() { var css = neumCss({ radius: +neuRad.value || 0, distance: +neuDist.value || 0, blur: +neuBlur.value || 0, intensity: +neuInt.value || 20, color: neuCol.value }); neuCard.setAttribute('style', css + ';width:90px;height:70px'); neuPrev.style.background = neuCol.value; neuOut.textContent = css; }
+    wrap.appendChild(el('h2', { text: S.neu }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.neuD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [neuCol, el('span', { class: 'muted', text: 'radius' }), neuRad, el('span', { class: 'muted', text: 'dist' }), neuDist, el('span', { class: 'muted', text: 'blur' }), neuBlur, el('span', { class: 'muted', text: '±' }), neuInt]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: neuGo, text: S.genBtn })]));
+    wrap.appendChild(neuPrev); wrap.appendChild(neuOut);
+
+    var grdCols = w17num('columns', 3), grdRows = w17num('rows', 2), grdGap = w17num('gap', 12);
+    var grdPrev = el('div', { style: 'margin:.5em 0;' });
+    var grdOut = w12out();
+    function grdGo() {
+      var o = { cols: Math.max(1, Math.min(12, +grdCols.value || 1)), rows: Math.max(1, Math.min(12, +grdRows.value || 1)), gap: +grdGap.value || 0, unit: '1fr', rowUnit: 'auto' };
+      var css = gridCss(o);
+      grdPrev.innerHTML = '';
+      var box = el('div', { style: css + ';background:#f4f4f8;padding:8px;direction:ltr' });
+      for (var i = 0; i < o.cols * o.rows; i++) box.appendChild(el('div', { style: 'background:#7c5cff;color:#fff;padding:.7em;text-align:center;border-radius:6px', text: String(i + 1) }));
+      grdPrev.appendChild(box);
+      grdOut.textContent = css;
+    }
+    wrap.appendChild(el('h2', { text: S.grd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.grdD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: S.grdCols }), grdCols, el('span', { class: 'muted', text: S.grdRows }), grdRows, el('span', { class: 'muted', text: 'gap' }), grdGap, el('button', { onclick: grdGo, text: S.genBtn })]));
+    wrap.appendChild(grdPrev); wrap.appendChild(grdOut);
+
+    var flxDir = w13sel('direction', ['row', 'row-reverse', 'column', 'column-reverse'], 'row');
+    var flxJ = w13sel('justify', ['flex-start', 'center', 'flex-end', 'space-between', 'space-around', 'space-evenly'], 'center');
+    var flxA = w13sel('align', ['stretch', 'flex-start', 'center', 'flex-end', 'baseline'], 'center');
+    var flxW = w13sel('wrap', ['nowrap', 'wrap', 'wrap-reverse'], 'wrap');
+    var flxGap = w17num('gap', 8);
+    var flxPrev = el('div', { style: 'margin:.5em 0;' });
+    var flxOut = w12out();
+    function flxGo() {
+      var o = { direction: flxDir.value, justify: flxJ.value, align: flxA.value, wrap: flxW.value, gap: +flxGap.value || 0 };
+      var css = flexCss(o);
+      flxPrev.innerHTML = '';
+      var box = el('div', { style: css + ';background:#f4f4f8;padding:8px;min-height:80px;direction:ltr' });
+      for (var i = 0; i < 5; i++) box.appendChild(el('div', { style: 'background:#7c5cff;color:#fff;padding:.5em .9em;border-radius:6px', text: String(i + 1) }));
+      flxPrev.appendChild(box);
+      flxOut.textContent = css;
+    }
+    wrap.appendChild(el('h2', { text: S.flx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.flxD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [flxDir, flxJ, flxA, flxW, flxGap, el('button', { onclick: flxGo, text: S.genBtn })]));
+    wrap.appendChild(flxPrev); wrap.appendChild(flxOut);
+
+    var xfmTx = w17num('translateX', 0), xfmTy = w17num('translateY', 0), xfmRot = w17num('rotate', 30), xfmSkx = w17num('skewX', 0), xfmSky = w17num('skewY', 0), xfmSc = w17num('scale', 1.2);
+    var xfmPrev = w17preview('background:#f4f4f8;');
+    var xfmCard = el('div', { style: 'background:#7c5cff;color:#fff;padding:1em;border-radius:8px', text: 'Box' });
+    xfmPrev.appendChild(xfmCard);
+    var xfmOut = w12out();
+    function xfmGo() { var o = { tx: +xfmTx.value || 0, ty: +xfmTy.value || 0, rotate: +xfmRot.value || 0, skewX: +xfmSkx.value || 0, skewY: +xfmSky.value || 0, scaleX: +xfmSc.value || 1, scaleY: +xfmSc.value || 1 }; var css = xfrmCss(o); xfmCard.style.transform = css.replace('transform: ', '').replace(/;$/, ''); xfmOut.textContent = css; }
+    wrap.appendChild(el('h2', { text: S.xfm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.xfmD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: 'tx' }), xfmTx, el('span', { class: 'muted', text: 'ty' }), xfmTy, el('span', { class: 'muted', text: 'rotate' }), xfmRot, el('span', { class: 'muted', text: 'skewX' }), xfmSkx, el('span', { class: 'muted', text: 'skewY' }), xfmSky, el('span', { class: 'muted', text: 'scale' }), xfmSc]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: xfmGo, text: S.genBtn })]));
+    wrap.appendChild(xfmPrev); wrap.appendChild(xfmOut);
+
+    var kfName = el('input', { class: 'dt', type: 'text', value: 'fade-in', 'aria-label': 'name', dir: 'ltr', style: 'max-width:10em' });
+    var kfPreset = el('select', { class: 'dt', 'aria-label': 'preset' }, Object.keys(KF_PRESETS).map(function (k) { return el('option', { value: k, text: k }); }));
+    var kfDur = w17num('duration (s)', 1);
+    var kfPrev = w17preview('background:#f4f4f8;');
+    var kfOut = w12out();
+    kfPreset.addEventListener('change', function () { kfName.value = kfPreset.value; });
+    function kfGo() {
+      var name = (kfName.value.trim() || 'fade-in').replace(/[^A-Za-z0-9_-]/g, '');
+      var frames = KF_PRESETS[kfPreset.value] || KF_PRESETS['fade-in'];
+      var css = kfCss(name, frames);
+      var st = document.createElement('style');
+      st.textContent = css;
+      document.head.appendChild(st);
+      kfPrev.innerHTML = '';
+      var box = el('div', { style: 'background:#7c5cff;color:#fff;padding:.6em 1.2em;border-radius:8px;animation:' + name + ' ' + (+kfDur.value || 1) + 's infinite', text: 'Demo' });
+      kfPrev.appendChild(box);
+      setTimeout(function () { try { document.head.removeChild(st); } catch (e) {} }, 300000);
+      kfOut.textContent = css + '\n\n' + S.kfUse.replace('{n}', name).replace('{d}', kfDur.value || '1');
+    }
+    wrap.appendChild(el('h2', { text: S.kf }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.kfD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [kfPreset, kfName, kfDur, el('button', { onclick: kfGo, text: S.genBtn })]));
+    wrap.appendChild(kfPrev); wrap.appendChild(kfOut);
+
+    var fltBlur = w17num('blur', 0), fltBri = w17num('brightness %', 100), fltCon = w17num('contrast %', 100), fltGry = w17num('grayscale %', 0), fltHue = w17num('hue-rotate', 0), fltSat = w17num('saturate %', 100), fltSep = w17num('sepia %', 0);
+    var fltPrev = w17preview('background:linear-gradient(135deg,#f6d365,#fda085);color:#333;font-weight:600');
+    fltPrev.textContent = 'Preview';
+    var fltOut = w12out();
+    function fltGo() { var o = { blur: +fltBlur.value || 0, brightness: +fltBri.value || 0, contrast: +fltCon.value || 0, grayscale: +fltGry.value || 0, hue: +fltHue.value || 0, saturate: +fltSat.value || 0, sepia: +fltSep.value || 0, invert: 0 }; var css = filterCss(o); fltPrev.style.filter = css.replace('filter: ', '').replace(/;$/, ''); fltOut.textContent = css; }
+    wrap.appendChild(el('h2', { text: S.flt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fltD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: 'blur' }), fltBlur, el('span', { class: 'muted', text: 'bright%' }), fltBri, el('span', { class: 'muted', text: 'contrast%' }), fltCon, el('span', { class: 'muted', text: 'gray%' }), fltGry, el('span', { class: 'muted', text: 'hue' }), fltHue, el('span', { class: 'muted', text: 'sat%' }), fltSat, el('span', { class: 'muted', text: 'sepia%' }), fltSep]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: fltGo, text: S.genBtn })]));
+    wrap.appendChild(fltPrev); wrap.appendChild(fltOut);
+
+    var spnKind = w13sel('kind', ['ring', 'dots', 'dashed'], 'ring');
+    var spnSize = w17num('size', 40), spnCol = w17col('color', '#7c5cff');
+    var spnPrev = el('div', { style: 'margin:.5em 0;min-height:60px;display:flex;align-items:center' });
+    var spnOut = w12out();
+    function spnGo() {
+      var r = spinnerCss(spnKind.value, +spnSize.value || 40, spnCol.value);
+      var st = document.createElement('style');
+      st.textContent = r.css;
+      document.head.appendChild(st);
+      spnPrev.innerHTML = r.html;
+      setTimeout(function () { try { document.head.removeChild(st); } catch (e) {} }, 300000);
+      spnOut.textContent = r.css + '\n\n<!-- HTML -->\n' + r.html;
+    }
+    wrap.appendChild(el('h2', { text: S.spn }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.spnD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [spnKind, spnSize, spnCol, el('button', { onclick: spnGo, text: S.genBtn })]));
+    wrap.appendChild(spnPrev); wrap.appendChild(spnOut);
+
+    var btnBg = w17col('background', '#7c5cff'), btnFg = w17col('text', '#ffffff'), btnRad = w17num('radius', 8), btnPadX = w17num('pad X', 24), btnPadY = w17num('pad Y', 12), btnFs = w17num('font size', 16);
+    var btnSh = w12chk(S.btnShadow, true), btnBr = w12chk(S.btnBorder, false);
+    var btnPrev = el('div', { style: 'margin:.5em 0' });
+    var btnOut = w12out();
+    function btnGo() {
+      var o = { bg: btnBg.value, fg: btnFg.value, radius: +btnRad.value || 0, padX: +btnPadX.value || 0, padY: +btnPadY.value || 0, fs: +btnFs.value || 16, border: btnBr.cb.checked, shadow: btnSh.cb.checked };
+      var css = buttonCss(o);
+      var st = document.createElement('style');
+      st.textContent = css;
+      document.head.appendChild(st);
+      btnPrev.innerHTML = '';
+      btnPrev.appendChild(el('button', { class: 'btn', text: S.btnDemo }));
+      setTimeout(function () { try { document.head.removeChild(st); } catch (e) {} }, 300000);
+      btnOut.textContent = css;
+    }
+    wrap.appendChild(el('h2', { text: S.btn }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.btnD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [btnBg, btnFg, el('span', { class: 'muted', text: 'radius' }), btnRad, el('span', { class: 'muted', text: 'padX' }), btnPadX, el('span', { class: 'muted', text: 'padY' }), btnPadY, el('span', { class: 'muted', text: 'px' }), btnFs, btnSh.node, btnBr.node]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: btnGo, text: S.genBtn })]));
+    wrap.appendChild(btnPrev); wrap.appendChild(btnOut);
+
+    var scrW = w17num('width', 10), scrTrack = w17col('track', '#eeeeee'), scrThumb = w17col('thumb', '#888888'), scrHover = w17col('hover', '#555555'), scrRad = w17num('radius', 8);
+    var scrOut = w12out();
+    wrap.appendChild(el('h2', { text: S.scr }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.scrD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: 'width' }), scrW, scrTrack, scrThumb, scrHover, el('span', { class: 'muted', text: 'radius' }), scrRad, el('button', { onclick: function () { scrOut.textContent = scrollbarCss({ width: +scrW.value || 10, track: scrTrack.value, thumb: scrThumb.value, hover: scrHover.value, radius: +scrRad.value || 0 }); }, text: S.genBtn })]));
+    wrap.appendChild(scrOut);
+
+    var clpMin = w17num('min size px', 16), clpMax = w17num('max size px', 24), clpMinVw = w17num('min viewport px', 400), clpMaxVw = w17num('max viewport px', 1200);
+    var clpOut = w12out();
+    wrap.appendChild(el('h2', { text: S.clp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.clpD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('span', { class: 'muted', text: S.clpMinS }), clpMin, el('span', { class: 'muted', text: S.clpMaxS }), clpMax, el('span', { class: 'muted', text: S.clpMinV }), clpMinVw, el('span', { class: 'muted', text: S.clpMaxV }), clpMaxVw]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { var r = clampCalc({ minSize: +clpMin.value, maxSize: +clpMax.value, minVw: +clpMinVw.value, maxVw: +clpMaxVw.value }); show(clpOut, r.ok ? { ok: true, out: r.out } : r, S.clpErr); }, text: S.clpBtn })]));
+    wrap.appendChild(clpOut);
+
+    var fstSel = el('select', { class: 'dt', 'aria-label': S.fst }, Object.keys(FONT_STACKS).map(function (k) { return el('option', { value: k, text: k }); }));
+    var fstPrev = el('p', { style: 'margin:.5em 0;font-size:1.2em' });
+    var fstOut = w12out();
+    function fstGo() { var stack = FONT_STACKS[fstSel.value]; fstPrev.style.fontFamily = stack; fstPrev.textContent = S.fstSample; fstOut.textContent = 'font-family: ' + stack + ';'; }
+    fstSel.addEventListener('change', fstGo);
+    wrap.appendChild(el('h2', { text: S.fst }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fstD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [fstSel, el('button', { onclick: fstGo, text: S.fstBtn })]));
+    wrap.appendChild(fstPrev); wrap.appendChild(fstOut);
+
+    var spcIn = el('input', { class: 'dt', type: 'text', placeholder: '#nav .item:hover', 'aria-label': S.spc, dir: 'ltr' });
+    var spcOut = w12out();
+    wrap.appendChild(el('h2', { text: S.spc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.spcD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [spcIn, el('button', { onclick: function () { var r = specificityCalc(spcIn.value); show(spcOut, r.ok ? { ok: true, out: r.text + '  —  ' + S.spcIds + ' ' + r.a + ' · ' + S.spcCls + ' ' + r.b + ' · ' + S.spcTags + ' ' + r.c } : r, S.spcErr); }, text: S.spcBtn })]));
+    wrap.appendChild(spcOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -13409,6 +13636,121 @@
     catch (e) { return { ok: false, err: String(e.message || e) }; }
   }
 
+  /* ---- wave-17: CSS generators ---- */
+  function glassCss(o) {
+    return 'background: rgba(255, 255, 255, ' + o.opacity + ');\nbackdrop-filter: blur(' + o.blur + 'px) saturate(' + o.saturate + '%);\n-webkit-backdrop-filter: blur(' + o.blur + 'px) saturate(' + o.saturate + '%);\nborder-radius: ' + o.radius + 'px;\nborder: 1px solid rgba(255, 255, 255, ' + o.border + ');';
+  }
+  function neumCss(o) {
+    function shift(hex, amt) {
+      var n = parseInt(hex.replace('#', ''), 16);
+      var r = Math.max(0, Math.min(255, (n >> 16) + amt)), g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt)), b = Math.max(0, Math.min(255, (n & 255) + amt));
+      return '#' + [r, g, b].map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    }
+    var d = o.distance, bl = o.blur;
+    return 'border-radius: ' + o.radius + 'px;\nbackground: ' + o.color + ';\nbox-shadow: ' + d + 'px ' + d + 'px ' + bl + 'px ' + shift(o.color, -o.intensity) + ', -' + d + 'px -' + d + 'px ' + bl + 'px ' + shift(o.color, o.intensity) + ';';
+  }
+  function gridCss(o) {
+    return 'display: grid;\ngrid-template-columns: repeat(' + o.cols + ', ' + (o.unit || '1fr') + ');\ngrid-template-rows: repeat(' + o.rows + ', ' + (o.rowUnit || 'auto') + ');\ngap: ' + o.gap + 'px;';
+  }
+  function flexCss(o) {
+    return 'display: flex;\nflex-direction: ' + o.direction + ';\njustify-content: ' + o.justify + ';\nalign-items: ' + o.align + ';\nflex-wrap: ' + o.wrap + ';\ngap: ' + o.gap + 'px;';
+  }
+  function xfrmCss(o) {
+    var parts = [];
+    if (o.tx || o.ty) parts.push('translate(' + (o.tx || 0) + 'px, ' + (o.ty || 0) + 'px)');
+    if (o.rotate) parts.push('rotate(' + o.rotate + 'deg)');
+    if (o.skewX || o.skewY) parts.push('skew(' + (o.skewX || 0) + 'deg, ' + (o.skewY || 0) + 'deg)');
+    if (o.scaleX !== 1 || o.scaleY !== 1) parts.push('scale(' + o.scaleX + ', ' + o.scaleY + ')');
+    return 'transform: ' + (parts.join(' ') || 'none') + ';';
+  }
+  function kfCss(name, frames) {
+    var body = frames.map(function (f) {
+      return '  ' + f.at + ' { ' + Object.keys(f.props).map(function (k) { return k + ': ' + f.props[k]; }).join('; ') + '; }';
+    }).join('\n');
+    return '@keyframes ' + name + ' {\n' + body + '\n}';
+  }
+  var KF_PRESETS = {
+    'fade-in': [{ at: 'from', props: { opacity: '0' } }, { at: 'to', props: { opacity: '1' } }],
+    'slide-in-left': [{ at: 'from', props: { transform: 'translateX(-100%)' } }, { at: 'to', props: { transform: 'translateX(0)' } }],
+    'spin': [{ at: 'from', props: { transform: 'rotate(0deg)' } }, { at: 'to', props: { transform: 'rotate(360deg)' } }],
+    'pulse': [{ at: '0%', props: { transform: 'scale(1)' } }, { at: '50%', props: { transform: 'scale(1.08)' } }, { at: '100%', props: { transform: 'scale(1)' } }],
+    'bounce': [{ at: '0%, 100%', props: { transform: 'translateY(0)' } }, { at: '50%', props: { transform: 'translateY(-20px)' } }]
+  };
+  function filterCss(o) {
+    var parts = [];
+    if (o.blur) parts.push('blur(' + o.blur + 'px)');
+    if (o.brightness !== 100) parts.push('brightness(' + o.brightness + '%)');
+    if (o.contrast !== 100) parts.push('contrast(' + o.contrast + '%)');
+    if (o.grayscale) parts.push('grayscale(' + o.grayscale + '%)');
+    if (o.hue) parts.push('hue-rotate(' + o.hue + 'deg)');
+    if (o.invert) parts.push('invert(' + o.invert + '%)');
+    if (o.saturate !== 100) parts.push('saturate(' + o.saturate + '%)');
+    if (o.sepia) parts.push('sepia(' + o.sepia + '%)');
+    if (o.dsBlur || o.dsColor) parts.push('drop-shadow(' + (o.dsX || 0) + 'px ' + (o.dsY || 4) + 'px ' + (o.dsBlur || 8) + 'px ' + (o.dsColor || 'rgba(0,0,0,.4)') + ')');
+    return 'filter: ' + (parts.join(' ') || 'none') + ';';
+  }
+  function spinnerCss(kind, size, color) {
+    size = size || 40; color = color || '#7c5cff';
+    if (kind === 'ring') return { html: '<div class="sp"></div>', css: '.sp {\n  width: ' + size + 'px; height: ' + size + 'px;\n  border: ' + Math.max(3, size / 10) + 'px solid ' + color + '33;\n  border-top-color: ' + color + ';\n  border-radius: 50%;\n  animation: sp-rot 1s linear infinite;\n}\n@keyframes sp-rot { to { transform: rotate(360deg); } }' };
+    if (kind === 'dots') return { html: '<div class="sp"><span></span><span></span><span></span></div>', css: '.sp { display: flex; gap: ' + size / 6 + 'px; }\n.sp span {\n  width: ' + size / 4 + 'px; height: ' + size / 4 + 'px;\n  background: ' + color + '; border-radius: 50%;\n  animation: sp-b 1s infinite ease-in-out;\n}\n.sp span:nth-child(2) { animation-delay: .15s; }\n.sp span:nth-child(3) { animation-delay: .3s; }\n@keyframes sp-b { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-' + size / 3 + 'px); } }' };
+    return { html: '<div class="sp"></div>', css: '.sp {\n  width: ' + size + 'px; height: ' + size + 'px;\n  border: ' + Math.max(3, size / 10) + 'px dashed ' + color + ';\n  border-radius: 50%;\n  animation: sp-rot 4s linear infinite;\n}\n@keyframes sp-rot { to { transform: rotate(360deg); } }' };
+  }
+  function buttonCss(o) {
+    function shade(hex, f) {
+      var n = parseInt(hex.replace('#', ''), 16);
+      var r = Math.max(0, Math.min(255, Math.round((n >> 16) * f))), g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * f))), b = Math.max(0, Math.min(255, Math.round((n & 255) * f)));
+      return '#' + [r, g, b].map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    }
+    var out = '.btn {\n  background: ' + o.bg + ';\n  color: ' + o.fg + ';\n  border: ' + (o.border ? '2px solid ' + shade(o.bg, 0.75) : 'none') + ';\n  border-radius: ' + o.radius + 'px;\n  padding: ' + o.padY + 'px ' + o.padX + 'px;\n  font-size: ' + o.fs + 'px;\n  cursor: pointer;\n  transition: background .15s;';
+    if (o.shadow) out += '\n  box-shadow: 0 2px 6px rgba(0,0,0,.25);';
+    out += '\n}\n.btn:hover {\n  background: ' + shade(o.bg, 0.88) + ';\n}\n.btn:active {\n  transform: translateY(1px);\n}';
+    return out;
+  }
+  function scrollbarCss(o) {
+    return '::-webkit-scrollbar {\n  width: ' + o.width + 'px;\n  height: ' + o.width + 'px;\n}\n::-webkit-scrollbar-track {\n  background: ' + o.track + ';\n}\n::-webkit-scrollbar-thumb {\n  background: ' + o.thumb + ';\n  border-radius: ' + o.radius + 'px;\n}\n::-webkit-scrollbar-thumb:hover {\n  background: ' + o.hover + ';\n}';
+  }
+  function clampCalc(o) {
+    var minVw = o.minVw, maxVw = o.maxVw, minSize = o.minSize, maxSize = o.maxSize;
+    if (!(maxVw > minVw) || !(minSize > 0) || !(maxSize > 0)) return { ok: false, err: 'Need min < max viewport and positive sizes' };
+    var slope = (maxSize - minSize) / (maxVw - minVw);
+    var intercept = minSize - slope * minVw;
+    var css = 'clamp(' + minSize + 'px, ' + (+intercept.toFixed(4)) + 'px + ' + +(slope * 100).toFixed(4) + 'vw, ' + maxSize + 'px)';
+    return { ok: true, out: css, slope: slope, intercept: intercept };
+  }
+  var FONT_STACKS = {
+    'System UI': 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    'Serif (transitional)': 'Charter, "Bitstream Charter", Cambria, "Times New Roman", serif',
+    'Serif (old style)': '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+    'Monospace': 'ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace',
+    'Humanist sans': 'Seravek, "Gill Sans Nova", Calibri, "Myriad Pro", sans-serif',
+    'Geometric sans': 'Avenir, Montserrat, Corbel, "Century Gothic", sans-serif',
+    'Rounded': 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif',
+    'Arabic UI': '"Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif'
+  };
+  /* ---- wave-17: CSS specificity ---- */
+  function specificityCalc(sel) {
+    var s = String(sel).trim();
+    if (!s) return { ok: false, err: 'Empty selector' };
+    s = s.replace(/::?[a-z-]+\([^)]*\)/gi, function (m) {
+      if (/^:(not|is|where|has)\(/i.test(m)) {
+        var inner = m.slice(m.indexOf('(') + 1, -1);
+        if (/^:where\(/i.test(m)) return '';
+        return ' ' + inner + ' ';
+      }
+      return ' ' + m.replace(/[()]/g, '') + ' ';
+    });
+    var a = (s.match(/#[A-Za-z][\w-]*/g) || []).length;
+    var s2 = s.replace(/#[A-Za-z][\w-]*/g, ' ');
+    var b = (s2.match(/\.[A-Za-z][\w-]*/g) || []).length
+      + (s2.match(/\[[^\]]*\]/g) || []).length
+      + (s2.match(/:[a-z-]+/gi) || []).filter(function (x) { return !/^::/.test(x); }).length;
+    var s3 = s2.replace(/\.[A-Za-z][\w-]*/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/::?[a-z-]+/gi, function (m) { return m[1] === ':' ? ' 0ELEM ' : ' '; });
+    var c = (s3.match(/\b0ELEM\b/g) || []).length;
+    var s4 = s3.replace(/\b0ELEM\b/g, ' ');
+    (s4.match(/(^|[\s>+~*])([a-z][a-z0-9]*)(?![\w-])/g) || []).forEach(function (m) { var t = m.replace(/[\s>+~*]/g, ''); if (t && t !== '0ELEM') c++; });
+    return { ok: true, a: a, b: b, c: c, text: '(' + a + ', ' + b + ', ' + c + ')' };
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -13466,5 +13808,6 @@
            md5Hex: md5Hex, sha3Hex: sha3Hex, xxh32: xxh32, xxh64: xxh64, jwtSignHs256: jwtSignHs256, pkceGenerate: pkceGenerate, sriHash: sriHash, whsigCheck: whsigCheck, timingSafeEq: timingSafeEq, pemUnwrap: pemUnwrap, pemWrap64: pemWrap64, sechCheck: sechCheck, CSP_DIRECTIVES: CSP_DIRECTIVES, cspBuild: cspBuild,
            uaParse: uaParse, PORTS: PORTS, portFilter: portFilter, spfBuild: spfBuild, spfCheck: spfCheck, dmarcBuild: dmarcBuild, corsBuild: corsBuild, CC_DIRS: CC_DIRS, ccBuild: ccBuild, ccParse: ccParse, basicAuthHeader: basicAuthHeader, cookieParse: cookieParse, cookieBuild: cookieBuild, sitemapBuild: sitemapBuild, sitemapParse: sitemapParse, objIdParse: objIdParse, SNOW_EPOCHS: SNOW_EPOCHS, snowDecode: snowDecode, alogAnalyze: alogAnalyze, jsonlValidate: jsonlValidate,
            globToRegExp: globToRegExp, globMatch: globMatch, globTestAll: globTestAll, todoExtract: todoExtract, LOC_LANGS: LOC_LANGS, locCount: locCount, CC_TYPES: CC_TYPES, ccParseLine: ccParseLine, changelogGen: changelogGen, ccLint: ccLint, htmlToJsx: htmlToJsx, h2jStyle: h2jStyle, patchApply: patchApply, merge3Texts: merge3Texts, jsonToDDL: jsonToDDL, rowsToInsert: rowsToInsert, jsonFlatten: jsonFlatten, jsonUnflatten: jsonUnflatten, jsonDeepMerge: jsonDeepMerge, jsonPaths: jsonPaths, jsSchemaGen: jsSchemaGen, jsSchemaMerge: jsSchemaMerge, jsoncStrip: jsoncStrip,
+           glassCss: glassCss, neumCss: neumCss, gridCss: gridCss, flexCss: flexCss, xfrmCss: xfrmCss, kfCss: kfCss, KF_PRESETS: KF_PRESETS, filterCss: filterCss, spinnerCss: spinnerCss, buttonCss: buttonCss, scrollbarCss: scrollbarCss, clampCalc: clampCalc, FONT_STACKS: FONT_STACKS, specificityCalc: specificityCalc,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
