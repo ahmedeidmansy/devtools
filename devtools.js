@@ -3662,6 +3662,11 @@
     { search: 'numeric histogram equal width bins distribution frequency' },
     { search: 'markdown link extract reference autolink targets unique report' },
     { search: 'css media query range width breakpoint generator exclusive upper' },
+    { search: 'csv left join lookup key tables enrich match' },
+    { search: 'html headings hierarchy skipped levels accessible empty heading' },
+    { search: 'sparkline svg small chart ordered sequence data' },
+    { search: 'relative time text Intl yesterday tomorrow ago locale' },
+    { search: 'PCM uncompressed audio size sample rate bit depth channel duration' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7920,6 +7925,23 @@
       w34Pairs: "x and y pairs, one per line",
       w34Bins: "Number of bins",
       w34Widths: "Lower and upper widths",
+      w35Join: "CSV lookup join",
+      w35JoinD: "Keep every row from the left CSV and look up extra columns by a shared header in the right CSV. Right-side key values must be unique.",
+      w35Head: "HTML heading structure",
+      w35HeadD: "List heading levels and flag empty headings or skipped levels in markup. This is a structural check, not a full accessibility audit.",
+      w35Spark: "SVG sparkline",
+      w35SparkD: "Generate copyable SVG for a small line chart from ordered numeric values. Vertical scale uses the data range.",
+      w35Relative: "Relative time phrase preview",
+      w35RelativeD: "Preview localized phrases such as yesterday or in two weeks with Intl.RelativeTimeFormat. Does not calculate dates.",
+      w35Audio: "Raw PCM audio size",
+      w35AudioD: "Estimate uncompressed PCM bytes from seconds, sample rate, bit depth and channels. Excludes container headers and compression.",
+      w35Left: "Left CSV",
+      w35Right: "Right CSV",
+      w35Day: "Day",
+      w35Hour: "Hour",
+      w35Week: "Week",
+      w35Month: "Month",
+      w35Pcm: "Seconds, sample rate (Hz), bit depth, channels",
       genBtn: 'Generate',
     },
     ar: {
@@ -8586,6 +8608,23 @@
       w34Pairs: "زوج x وy في كل سطر",
       w34Bins: "عدد الفئات",
       w34Widths: "العرضان الأدنى والأقصى",
+      w35Join: "ربط CSV بالبحث",
+      w35JoinD: "احتفظ بصفوف CSV اليسرى وأضف أعمدة من اليمنى حسب عنوان مشترك. يجب أن تكون قيم المفتاح في اليمنى فريدة.",
+      w35Head: "بنية عناوين HTML",
+      w35HeadD: "اعرض مستويات العناوين وحدّد العناوين الفارغة أو المستويات المتجاوزة. هذا فحص بنيوي وليس تدقيق إتاحة كاملاً.",
+      w35Spark: "مخطط خطي صغير بصيغة SVG",
+      w35SparkD: "ولّد SVG قابلًا للنسخ لرسم خطي صغير من قيم رقمية مرتبة. المقياس الرأسي حسب نطاق البيانات.",
+      w35Relative: "معاينة عبارات الزمن النسبي",
+      w35RelativeD: "عاين عبارات محلية مثل أمس أو بعد أسبوعين باستخدام Intl.RelativeTimeFormat. لا يحسب التواريخ.",
+      w35Audio: "حجم صوت PCM الخام",
+      w35AudioD: "قدّر حجم PCM غير المضغوط بالبايت من الثواني ومعدل العينة وعمق البت وعدد القنوات. يستثني الترويسات والضغط.",
+      w35Left: "CSV اليسرى",
+      w35Right: "CSV اليمنى",
+      w35Day: "يوم",
+      w35Hour: "ساعة",
+      w35Week: "أسبوع",
+      w35Month: "شهر",
+      w35Pcm: "الثواني، معدل العينة (Hz)، عمق البت، القنوات",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13447,6 +13486,7 @@
       }
       wrap.appendChild(el('h2', { text: S[key] }));
       wrap.appendChild(el('p', { class: 'muted', text: S[key + 'D'] }));
+      if(key==='w35Join')wrap.appendChild(el('p',{class:'muted',text:S.w23Spreadsheet}));
       boxes.forEach(function (box, i) {
         if (inputs[i][1]) box.value = inputs[i][1];
         box.addEventListener('input', clear); wrap.appendChild(box);
@@ -13704,6 +13744,12 @@
     w21Add('w34Hist', [[S.w27Values,'1 2 2 6 8 12'],[S.w34Bins,'3']], null, function(s){return JSON.stringify(numericHistogram(s[0],s[1].trim()),null,2);});
     w21Add('w34Links', [[S.w21Markdown,'[Docs](https://example.org/docs)\n\n[Issue][i]\n\n[i]: https://example.org/issues/5']], null, function(s){return JSON.stringify(markdownLinks(window.markdownit(),s[0]),null,2);});
     w21Add('w34Media', [[S.w34Widths,'480 960']], null, function(s){return cssMediaRange(s[0]);});
+
+    w21Add('w35Join', [[S.w35Left,'id,name\n1,Ada\n2,Lin'],[S.w35Right,'id,group\n1,Design'],[S.w30Key,'id']], null, function(s){return csvLookup(s[0],s[1],s[2].trim());});
+    w21Add('w35Head', [[S.w29Html,'<h1>Overview</h1><h3>Details</h3><h2></h2>']], null, function(s){return JSON.stringify(headingStructure(s[0],function(html){var t=document.createElement('template');t.innerHTML=html;return t.content;}),null,2);});
+    w21Add('w35Spark', [[S.w27Values,'10 12 11 18 16 23']], null, function(s){return sparklineSvg(s[0]);});
+    w21Add('w35Relative', [[S.w27Locale,'en-GB'],[S.w27Values,'-2 -1 0 1 2']], [['day',S.w35Day],['hour',S.w35Hour],['week',S.w35Week],['month',S.w35Month]], function(s,m){return relativeLocaleTime(s[1],s[0],m);});
+    w21Add('w35Audio', [[S.w35Pcm,'60 48000 24 2']], null, function(s){return JSON.stringify(durationAudioSize(s[0]),null,2);});
 
     var disposeScratch = wb.addScratch(wrap, el, S);
 
@@ -16087,6 +16133,46 @@
     return '@media ('+decimal(a)+'px <= width < '+decimal(b)+'px) {\n  /* Styles here */\n}';
   }
 
+  /* ---- Local inspection and data matching ---- */
+  function csvLookup(leftText,rightText,key) {
+    var l=tableRead(leftText,','), r=tableRead(rightText,','), lh=l[0],rh=r[0],a=lh.indexOf(key),b=rh.indexOf(key);
+    if(!key||a<0||b<0||new Set(lh).size!==lh.length||new Set(rh).size!==rh.length)throw Error('Both tables need unique headers and the selected shared key');
+    var index=new Map();r.slice(1).forEach(function(row){if(!row[b]||index.has(row[b]))throw Error('Right-side key values must be nonempty and unique');index.set(row[b],row);});
+    var columns=rh.map(function(_,i){return i;}).filter(function(i){return i!==b;});
+    if((lh.length+columns.length)*l.length>100000)throw Error('Joined output is too large');
+    var head=lh.concat(columns.map(function(i){return 'right.'+rh[i];}));if(new Set(head).size!==head.length)throw Error('Joined headers would collide');
+    return tableWrite([head].concat(l.slice(1).map(function(row){var match=index.get(row[a]);return row.concat(columns.map(function(i){return match?match[i]:'';}));})),',');
+  }
+  function headingStructure(text,parse){
+    if(text.length>120000)throw Error('Input is too long');var root=parse(text),items=Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6'));
+    if(items.length>1000)throw Error('More than 1000 headings');
+    var prev=0,h1=0,issues=[];
+    var headings=items.map(function(node,i){var l=+node.localName.slice(1), label=node.textContent.trim().replace(/\s+/g,' ');if(l===1)h1++;
+      if(l>prev+1)issues.push({index:i+1,kind:'skipped-level',previous:prev,level:l});if(!label)issues.push({index:i+1,kind:'empty-heading'});prev=l;
+      return {level:l,text:label};});
+    return {h1Count:h1,headings:headings,issues:issues};
+  }
+  function sparklineSvg(text){
+    if(text.length>10000)throw Error('Input is too long');var t=text.trim().split(/[\s,;]+/);
+    if(t.length<2||t.length>200||!t.every(tableNumber))throw Error('Enter 2–200 finite numbers');
+    var v=t.map(Number),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v),span=hi-lo;
+    if(!Number.isFinite(span))throw Error('Range is too large');
+    var points=v.map(function(x,i){return (5+i/(v.length-1)*230).toFixed(1)+','+(span?55-(x-lo)/span*50:30).toFixed(1);});
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="60" viewBox="0 0 240 60" role="img" aria-label="Sparkline"><polyline points="'+points.join(' ')+'" fill="none" stroke="#0b5c7a" stroke-width="2" stroke-linejoin="round"/></svg>';
+  }
+  function relativeLocaleTime(raw, locale, unit) {
+    if(raw.length>1000||locale.length>70)throw Error('Input is too long');
+    var values=raw.trim().split(/\s+/);if(values.length>50||!values.every(tableNumber))throw Error('Enter up to 50 signed numbers');
+    var rt=new Intl.RelativeTimeFormat(locale.trim()||undefined,{numeric:'auto'});
+    return values.map(function(x){return x+'\t'+rt.format(+x,unit);}).join('\n');
+  }
+  function durationAudioSize(input){
+    var a=input.trim().split(/\s+/);if(a.length!==4||!a.every(tableNumber))throw Error('Enter seconds, sample rate, bit depth and channels');
+    var n=a.map(Number);if(n[0]<0||!n.slice(1).every(Number.isSafeInteger)||n[1]<1||![8,16,24,32].includes(n[2])||n[3]<1||n[3]>64)throw Error('Use nonnegative seconds, positive integer Hz/channels and 8/16/24/32 bits');
+    var frames=Math.round(n[0]*n[1]);if(!Number.isSafeInteger(frames))throw Error('Audio has too many frames');
+    var bytes=BigInt(frames)*BigInt(n[2]/8)*BigInt(n[3]);return {frames:frames,bytes:String(bytes),mib:Number(bytes)/1048576};
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -16162,5 +16248,6 @@
            convertCaption: convertCaption, plainTable: plainTable, markdownFootnoteAudit: markdownFootnoteAudit,
            parsePathPair: parsePathPair, pageAnchorAudit: pageAnchorAudit, packageScriptInventory: packageScriptInventory, localePluralForms: localePluralForms, simpleHeadings: simpleHeadings,
            linearFit: linearFit, numericHistogram: numericHistogram, markdownLinks: markdownLinks, cssMediaRange: cssMediaRange,
+           csvLookup: csvLookup, headingStructure: headingStructure, sparklineSvg: sparklineSvg, relativeLocaleTime: relativeLocaleTime, durationAudioSize: durationAudioSize,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

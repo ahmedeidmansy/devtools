@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 285, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 290, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 285);
+assert.strictEqual(D.TOOLS_META.length, 290);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 285);
+assert.strictEqual(D.TOOLS_META.length, 290);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2765,4 +2765,15 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.deepStrictEqual(D.markdownLinks(md,'[A](/a) [B][b]\n\n[b]: /a\n\n`[not](/code)`'),{links:2,unique:['/a']});
   assert.ok(D.cssMediaRange('480 960').includes('480px <= width < 960px'));
   assert.throws(()=>D.cssMediaRange('1000 500'));
+}
+
+// Local data matching and display
+{
+  assert.strictEqual(D.csvLookup('id,name\n1,A\n2,B','id,team\n1,Design','id'),'id,name,right.team\r\n1,A,Design\r\n2,B,');
+  assert.throws(()=>D.csvLookup('id\n1','id,x\n1,2\n1,3','id'));
+  assert.ok(D.sparklineSvg('0 10').includes('5.0,55.0 235.0,5.0'));
+  assert.ok(D.sparklineSvg('2 2').includes('5.0,30.0 235.0,30.0'));
+  assert.strictEqual(D.relativeLocaleTime('-1 0 1','en','day'),'-1\tyesterday\n0\ttoday\n1\ttomorrow');
+  assert.deepStrictEqual(D.durationAudioSize('60 48000 24 2'),{frames:2880000,bytes:'17280000',mib:17280000/1048576});
+  assert.throws(()=>D.durationAudioSize('60 48000 15 2'));
 }

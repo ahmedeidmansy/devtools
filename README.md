@@ -213,6 +213,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Plain-text SRT/WebVTT conversion, fixed-width tables from delimited text, and simple Markdown footnote checks.
 - POSIX relative paths, local HTML fragment audit, package.json script inventory, locale plural categories, and Markdown heading tags.
 - Least-squares linear fit, numeric histogram bins, Markdown link inventory, and CSS media-range query generation.
+- CSV left lookup join, HTML heading structure report, SVG sparklines, localized relative-time phrases, and raw PCM audio size.
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule
