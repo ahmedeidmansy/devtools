@@ -256,18 +256,13 @@
       if (!domStar && !dowStar) return dOk || wOk; // standard cron: restricted dom+dow means OR
       return dOk && wOk;
     }
-    var d = new Date(from.getTime());
-    d.setSeconds(0, 0); d = new Date(d.getTime() + 60000);
+    // Walk elapsed minutes, not wall-clock setters, so both occurrences of a fall-back hour count.
+    var start = Math.floor(from.getTime() / 60000) * 60000 + 60000;
     var runs = [], limit = new Date(from.getTime()); limit.setFullYear(limit.getFullYear() + 4);
-    while (runs.length < count && d < limit) {
-      if (mo.set[d.getMonth()] && dayOk(d)) {
-        if (hr.set[d.getHours()]) {
-          if (mn.set[d.getMinutes()]) runs.push(new Date(d.getTime()));
-          d.setMinutes(d.getMinutes() + 1, 0, 0); continue; // calendar steps: DST-safe
-        }
-        d.setHours(d.getHours() + 1, 0, 0, 0); continue;
-      }
-      d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0);
+    var d = new Date(start), last = limit.getTime();
+    for (var tick = start; runs.length < count && tick < last; tick += 60000) {
+      d.setTime(tick);
+      if (mn.set[d.getMinutes()] && hr.set[d.getHours()] && mo.set[d.getMonth()] && dayOk(d)) runs.push(new Date(tick));
     }
     if (!runs.length) return { ok: false, err: 'no run found in the next 4 years (check day-of-month and month fields)' };
     return { ok: true, runs: runs };
@@ -3215,18 +3210,6 @@
     state: 'stateDiagram-v2\n  [*] --> Idle\n  Idle --> Running : start\n  Running --> Idle : stop\n  Running --> [*] : crash',
     class: 'classDiagram\n  class Animal {\n    +String name\n    +eat()\n  }\n  Animal <|-- Dog\n  Animal <|-- Cat'
   };
-  var MERMAID_PROMISE = null;
-  function loadMermaid() {
-    if (MERMAID_PROMISE) return MERMAID_PROMISE;
-    MERMAID_PROMISE = new Promise(function (res, rej) {
-      var s = document.createElement('script'); s.src = 'vendor/mermaid/mermaid.min.js';
-      s.onload = function () { try { window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default' }); res(window.mermaid); } catch (e) { rej(e); } };
-      s.onerror = function () { MERMAID_PROMISE = null; rej(new Error('engine not available offline yet')); };
-      document.head.appendChild(s);
-    });
-    return MERMAID_PROMISE;
-  }
-
   /* ---- OpenAPI / Swagger validator and endpoint list (own implementation, offline) ---- */
   function openapiValidate(text) {
     var doc, issues = [];
@@ -3415,7 +3398,7 @@
     { search: 'json escape unescape string تهريب سلسلة جيسون فك' },
     { search: 'slug url friendly slugify سلاج رابط صديق' },
     { search: 'ai regex explainer artificial intelligence llm webgpu model ذكاء اصطناعي شارح ريجكس نموذج لاما' },
-    { search: 'markdown preview md render markup معاينة ماركداون عرض' },
+    { search: 'markdown preview md render markup readme template github معاينة ماركداون عرض قالب' },
     { search: 'yaml json converter yml parser يامل تحويل جيسون' },
     { search: 'hmac keyed hash sha signature secret بصمة مفتاح توقيع هاش اتش ماك' },
     { search: 'ulid nanoid generator random id unique معرف فريد توليد عشوائي نانو' },
@@ -3451,7 +3434,9 @@
     { search: 'env dotenv example template compare keys missing duplicate secrets masked إعدادات بيئة مقارنة مفاتيح أسرار' },
     { search: 'curl convert code fetch python requests http parse command no execute تحويل كيرل كود طلب' },
     { search: 'har analyzer timings errors cors redact headers cookies tokens network devtools تحليل هار طلبات شبكة أخطاء إخفاء' },
-    { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' }
+    { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
+    { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
+    { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -4681,6 +4666,7 @@
       }, text: S.cronBtn })
     ]));
     wrap.appendChild(crOut);
+    window.LocalProjects.cronUI(langCode, crIn, crOut, cronNext).forEach(function(n) { wrap.appendChild(n); });
 
     var cvIn = el('textarea', { class: 'dt', placeholder: S.csvPh, 'aria-label': S.csv, dir: 'ltr' });
     var cvOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
@@ -4815,12 +4801,11 @@
 
 
     var mdIn = el('textarea', { class: 'dt', placeholder: S.mdPh, 'aria-label': S.md, dir: 'ltr' });
-    var mdOut = el('div', { class: 'dtout mdprev', 'aria-live': 'polite' });
-    mdIn.addEventListener('input', function () { mdOut.innerHTML = mdRender(mdIn.value); });
+    var mdOut = el('div', { class: 'dtout mdprev', 'aria-live': 'polite', dir: 'auto' });
+    mdIn.id = 'lp-md-input'; mdIn.rows = 8; mdIn.spellcheck = false; mdOut.id = 'lp-md-preview';
     wrap.appendChild(el('h2', { text: S.md }));
     wrap.appendChild(el('p', { class: 'muted', text: S.mdD }));
-    wrap.appendChild(mdIn);
-    wrap.appendChild(mdOut);
+    window.LocalProjects.readmeUI(langCode, mdIn, mdOut).forEach(function(n) { wrap.appendChild(n); });
 
     var yIn = el('textarea', { class: 'dt', placeholder: S.ymlPh, 'aria-label': S.yml, dir: 'ltr' });
     var yOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
@@ -5082,33 +5067,40 @@
     wrap.appendChild(jgStatus);
 
     var mmIn = el('textarea', { class: 'dt', 'aria-label': S.mm, dir: 'ltr', style: 'min-height:180px' });
-    mmIn.value = MERMAID_SAMPLES.flowchart;
+    mmIn.id = 'lp-mer-input'; mmIn.value = MERMAID_SAMPLES.flowchart;
     var mmSel = el('select', { class: 'dt', 'aria-label': S.mmSample, style: 'max-width:11em' }, Object.keys(MERMAID_SAMPLES).map(function (k) { return el('option', { value: k, text: k }); }));
     mmSel.addEventListener('change', function () { mmIn.value = MERMAID_SAMPLES[mmSel.value]; mmRun(); });
-    var mmView = el('div', { dir: 'ltr', style: 'overflow:auto;max-height:42em;border:1px solid #8884;border-radius:6px;display:none;background:#fff;padding:8px' });
-    var mmStatus = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
-    var mmDl = el('button', { type: 'button', text: S.mmDl, style: 'display:none' });
+    var mmView = el('div', { id: 'lp-mer-preview', dir: 'ltr', style: 'overflow:auto;max-height:42em;border:1px solid #8884;border-radius:6px;display:none;background:#fff;padding:8px' });
+    var mmStatus = el('div', { id: 'lp-mer-render-status', class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    var mmDl = el('button', { id: 'lp-mer-single-save', type: 'button', text: S.mmDl, style: 'display:none' });
     var mmSvg = '', mmN = 0, mmTimer = null;
     function mmRun() {
-      mmStatus.classList.remove('err'); mmStatus.textContent = S.mmLoad;
-      loadMermaid().then(function (m) {
-        var id = 'mmg' + (++mmN);
-        return m.render(id, mmIn.value).then(function (r) { mmSvg = r.svg; mmView.innerHTML = r.svg; mmView.style.display = ''; mmDl.style.display = ''; mmStatus.textContent = ''; });
+      clearTimeout(mmTimer);
+      var ver = ++mmN, src = mmIn.value;
+      mmStatus.classList.remove('err'); mmStatus.textContent = S.mmLoad; mmDl.style.display = 'none'; mmView.style.display = 'none';
+      window.LocalProjects.diagramRender(src).then(function (svg) {
+        if (ver !== mmN || src !== mmIn.value) return;
+        mmSvg = svg;
+        var img = el('img', { alt: S.mm, class: 'lp-svg-preview' });
+        var url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+        img.onload = img.onerror = function () { URL.revokeObjectURL(url); };
+        img.src = url; mmView.replaceChildren(img); mmView.style.display = ''; mmDl.style.display = ''; mmStatus.textContent = '';
       }).catch(function (e) {
-        mmStatus.classList.add('err'); mmStatus.textContent = S.mmErr + (e && e.message ? e.message : e); mmDl.style.display = 'none';
-        var junk = document.getElementById('dmmg' + mmN); if (junk && junk.parentNode) junk.parentNode.removeChild(junk);
+        if (ver !== mmN || src !== mmIn.value) return;
+        mmStatus.classList.add('err'); mmStatus.textContent = S.mmErr + (e && e.message ? e.message : e);
       });
     }
-    mmIn.addEventListener('input', function () { if (!mmSvg) return; clearTimeout(mmTimer); mmTimer = setTimeout(mmRun, 600); });
+    mmIn.addEventListener('input', function () { ++mmN; mmDl.style.display = 'none'; clearTimeout(mmTimer); mmTimer = setTimeout(mmRun, 600); });
     mmDl.addEventListener('click', function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([mmSvg], { type: 'image/svg+xml' })); a.download = 'diagram.svg'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     });
     wrap.appendChild(el('h2', { text: S.mm }));
     wrap.appendChild(el('p', { class: 'muted', text: S.mmD }));
     wrap.appendChild(mmIn);
-    wrap.appendChild(el('div', { class: 'dtrow' }, [mmSel, el('button', { type: 'button', text: S.mmBtn, onclick: mmRun }), mmDl]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [mmSel, el('button', { id: 'lp-mer-run', type: 'button', text: S.mmBtn, onclick: mmRun }), mmDl]));
     wrap.appendChild(mmView);
     wrap.appendChild(mmStatus);
+    window.LocalProjects.diagramUI(langCode, mmIn, mmRun).forEach(function(n) { wrap.appendChild(n); });
 
     var oaIn = el('textarea', { class: 'dt', 'aria-label': S.oa, dir: 'ltr', style: 'min-height:220px' });
     oaIn.value = "openapi: 3.0.3\ninfo:\n  title: Pets API\n  version: \"1.0\"\npaths:\n  /pets/{id}:\n    get:\n      tags: [pets]\n      operationId: getPet\n      summary: Get one pet\n      parameters:\n        - name: id\n          in: path\n          required: true\n          schema: {type: string}\n      responses:\n        \"200\":\n          description: The pet\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Pet'\n        \"404\":\n          description: Not found\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      properties:\n        id: {type: string}\n        name: {type: string}";
@@ -6120,6 +6112,7 @@
     clxNav.appendChild(el('a', { href: '#javascript', text: S.wbJs }));
     clxNav.appendChild(el('a', { href: '#sqlite', text: S.wbSql })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
     wrap.appendChild(searchIn); wrap.appendChild(noRes);
+    secs.push(window.LocalProjects.studioUI(langCode), window.LocalProjects.gitUI(langCode));
     var secDivs = [];
     var favs = loadFavs();
     secs.forEach(function (nodes, i) {
@@ -6127,6 +6120,7 @@
       nodes.forEach(function (x) { d.appendChild(x); });
       // copy button after every output box
       Array.prototype.slice.call(d.querySelectorAll('.dtout')).forEach(function (o) {
+        if (o.id === 'lp-md-preview') return;
         var cb = el('button', { class: 'dtcopy', type: 'button', text: S.copy });
         cb.addEventListener('click', function () {
           var txt = o.innerText || o.textContent || '';
@@ -6162,8 +6156,10 @@
       if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: 51 };
       if (location.hash === '#javascript') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-js-input'); }) };
       if (location.hash === '#sqlite') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-sql-input'); }) };
+      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log'};
+      if (Object.prototype.hasOwnProperty.call(extras, location.hash)) clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector(extras[location.hash]); }) };
       var calcPage = clxMode.kind !== 'all';
-      clxHead.style.display = calcPage && !['#session-redactor', '#javascript', '#sqlite'].includes(location.hash) ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
+      clxHead.style.display = calcPage && !Object.prototype.hasOwnProperty.call(extras, location.hash) && !['#session-redactor', '#javascript', '#sqlite'].includes(location.hash) ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
       clxHead.textContent = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2').firstChild.textContent : S.clxTitle;
       searchIn.style.display = calcPage ? 'none' : ''; clxMenu.removeAttribute('open');
       clxAllMenu.removeAttribute('open');

@@ -7,7 +7,7 @@ Live: https://ahmedeidmansy.github.io/devtools/
 Live search at the top filters the tools as you type, in any of the seven languages.
 
 ## Languages
-English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. Pick one in the header; the choice is saved on your device and defaults to your browser language. Every screen is in one language only. English and Arabic are built into `devtools.js`; the others load on demand from `lang/<code>.js`. Text uses system fonts, no webfonts. The translations were written without native-speaker review, so corrections are welcome. The experimental AI regex explainer answers in English or Arabic only.
+English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. Pick one in the header; the choice is saved on your device and defaults to your browser language. The README starter generates English Markdown by default, or Arabic when Arabic is selected. English and Arabic are built into `devtools.js`; the others load on demand from `lang/<code>.js`. Text uses system fonts, no webfonts. The translations were written without native-speaker review, so corrections are welcome. The experimental AI regex explainer answers in English or Arabic only.
 
 ## Site features
 - Copy button on every output, pin your favourite tools to the top (saved on your device), bilingual live search, works offline
@@ -25,7 +25,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Hash generator (SHA-1/256/384/512 via browser crypto)
 - Number base converter (dec/hex/bin/oct, BigInt precision)
 - Case converter (camel/Pascal/snake/kebab/UPPER_SNAKE/Title/lower)
-- Cron expression helper: parse 5-field cron, next run times, per-field explanation
+- Cron expression helper: parse 5-field cron, see the next run times, and export up to 20 dates to a calendar file
 - CSV ↔ JSON: RFC 4180 quoting, delimiter auto-detect (comma / semicolon / tab)
 - HTML entity encoder / decoder: named, decimal and hex
 - Password generator: crypto-random, 1-128 chars, per-class toggles, ambiguity-free option
@@ -34,7 +34,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - JSON escape / unescape: ready-to-paste string literals
 - Slug generator: Latin diacritics stripped, Arabic letters preserved
 - AI regex explainer (experimental): a small open model (Llama 3.2 1B via WebLLM/WebGPU) runs entirely in the browser, downloads once (~880 MB) and is cached; needs a WebGPU browser, degrades to a clear notice otherwise
-- Markdown preview: safe subset, raw HTML always escaped, unsafe link schemes dropped
+- Markdown preview and editable README starter: GitHub-inspired tables and highlighted code, no raw HTML or external images in preview
 - YAML <-> JSON: YAML subset (indentation maps/lists, scalars, quotes, comments, single-line flow [..] and {..}, block scalars | and >); no anchors
 - HMAC generator: SHA-256/384/512 via browser crypto
 - ULID and nanoid generator: time-sortable ULID, URL-safe nanoid
@@ -91,3 +91,29 @@ Author: @ahmedeidmansy. MIT licence.
 - Capstone 5.0.5 (BSD-3-Clause, Copyright (c) 2013, COSEINC; parts LLVM/NCSA), compiled to WebAssembly from the official source, in `vendor/capstone/`, used by the disassembler. Licences, notices and the wrapper source are included.
 
 - QuickJS via quickjs-emscripten 0.32.0 (MIT) in `vendor/quickjs/`, used by the JavaScript scratchpad. The pinned bundle build steps and both licences are included.
+
+## Local project workflows and hosted limits
+
+- [README starter](https://ahmedeidmansy.github.io/devtools/#readme): pick sections, edit or open a Markdown file, preview tables and language-tagged code, then copy Markdown or save `README.md`. Raw HTML is shown as text; images show alt text without contacting their URLs. It is a GitHub-inspired preview, not exact GitHub rendering.
+- [Mermaid](https://ahmedeidmansy.github.io/devtools/#mermaid): open or save an `.mmd` source, or render up to 12 sources and save successful SVGs in one ZIP. SVG exports exclude external images, HTML labels, scripts and links; sources containing diagram configuration are rejected. Share files for handoff, not shared editing or live embeds.
+- [Cron](https://ahmedeidmansy.github.io/devtools/#cron): export up to 20 calculated dates to a calendar file. These are fixed timestamps from the browser's time zone, not a schedule runner, heartbeat monitor, or alerting system. Check the deployment time zone before importing.
+- [Local Git review](https://ahmedeidmansy.github.io/devtools/#git-review): view an exported Git log, filter by hash, author or subject, and merge three versions of a text file. Resolve conflict markers before saving to your project. No repository operations, Git account access or commits.
+- [Static page studio](https://ahmedeidmansy.github.io/devtools/#static-studio): edit HTML and CSS, refresh the local preview and export the same safe page as `index.html` and `style.css`. Preview/export is deliberately limited to text and layout. No JavaScript, remote assets, dependencies, host, or deploy. For a JS snippet use the separate isolated scratchpad.
+- QR codes are static. To keep an already printed code useful when content changes, encode a stable URL you already own and update its content there. Dev Tools does not host redirects and does not track scans.
+- For live traffic on a project you're authorized to inspect, use your browser's Network panel. For Chrome, [export a sanitized HAR](https://developer.chrome.com/docs/devtools/network/reference/#save-as-har) if you want to read it in the local analyzer. Even sanitized exports can contain sensitive data; review before sharing. The cURL converter emits text and never sends a request.
+
+### What would need a different service
+
+| Gap | Requirements outside this static site |
+| --- | --- |
+| Collaborative editing and shared/live diagram links | Authenticated project storage, view/edit permissions and revocation, synchronization and version history. |
+| Dynamic QR editing and scan metrics | An owner-operated stable redirect URL and authenticated destination management. Tracking is a separate privacy choice, not required to edit the destination. |
+| Cron monitoring or scheduled automation | An always-on worker or approved monitor, checks for missed runs, an approved notification route, and limits and retry rules. The static page and browser timers cannot guarantee this. |
+| Hosted integrations or a team database | An approved service with per-project access, secret storage, scoped connector accounts and audit records. A private live SQL database needs an owner-approved local client or an authenticated HTTPS API with scoped read-only access. |
+| Hosted IDE and deploys | Isolated per-project compute, storage and build jobs with quotas, plus an approved deployment account. The local static studio prepares files, it does not deploy them. |
+| Website screenshot API and live network recording | Not provided by this site. Use your own browser to capture screenshots and traffic you're authorized to inspect. |
+| Docsify, Node environment loading and Jest utilities | Run in the project's own Docsify, Node or test runtime. Browser tools can preview diagrams or compare configuration, but do not install into projects or run their services. |
+
+Tests: `node test/devtools.test.js` and (with `playwright-core` and Chrome/Chromium installed) `node test/local-projects.test.cjs`.
+
+The local workflows use markdown-it 15.0.3 (MIT) and Highlight.js 11.12.0 (BSD-3-Clause) in `vendor/readme/`, fflate 0.8.4 (MIT) in `vendor/fflate/`, and node-diff3 4.0.0 (MIT) in `vendor/diff3/`. Licences are included. All are served locally.

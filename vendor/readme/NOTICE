@@ -1,0 +1,4 @@
+Local upstream browser bundles:
+markdown-it 15.0.3, MIT, from markdown-it npm tarball, dist/browser/markdown-it.umd.min.js.
+Bundled dependencies carry their own license files here: entities, linkify-it, mdurl, punycode.js, uc.micro.
+Highlight.js 11.12.0, BSD-3-Clause, from @highlightjs/cdn-assets npm tarball, highlight.min.js.
