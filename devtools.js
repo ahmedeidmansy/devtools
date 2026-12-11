@@ -3646,6 +3646,10 @@
     { search: 'css custom property variable reference audit declared var fallback' },
     { search: 'application log severity counts warn debug error json level' },
     { search: 'json records diff stable id additions deletions order changes dataset' },
+    { search: 'java properties key value json bundle convert escapes' },
+    { search: 'gettext PO translation coverage singular fuzzy untranslated' },
+    { search: 'weekdays between date interval monday friday weekends inclusive' },
+    { search: 'mojibake latin1 utf8 repair text encoding misdecoded' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7858,6 +7862,20 @@
       w30Key: "ID field name",
       w30ReadQr: "Check generated PNG in QR reader",
       w30ReplaceQr: "Replace the file currently selected in QR reader?",
+      w31Prop: "Java properties and JSON",
+      w31PropD: "Convert Java .properties text to a JSON string map and back. Comments and order are not preserved. Last duplicate wins.",
+      w31Po: "PO translation coverage",
+      w31PoD: "Count translated, fuzzy and untranslated singular gettext PO entries. Plural entries are not supported.",
+      w31Week: "Weekdays between dates",
+      w31WeekD: "Count Monday through Friday and weekend days, including both dates. Does not exclude holidays.",
+      w31Repair: "Repair UTF-8 misread as Latin-1",
+      w31RepairD: "Repair text whose UTF-8 bytes were decoded as Latin-1, such as cafÃ©. Rejects other encodings and invalid UTF-8.",
+      w31PropIn: "Properties text or JSON string map",
+      w31ToJson: "Properties to JSON",
+      w31ToProps: "JSON to properties",
+      w31PoIn: "Singular PO text",
+      w31Dates: "Start and end dates",
+      w31Text: "Misdecoded text",
       genBtn: 'Generate',
     },
     ar: {
@@ -8478,6 +8496,20 @@
       w30Key: "اسم حقل المعرّف",
       w30ReadQr: "افحص PNG الناتج في قارئ QR",
       w30ReplaceQr: "هل تريد استبدال الملف المحدّد في قارئ QR؟",
+      w31Prop: "Java properties وJSON",
+      w31PropD: "حوّل نص Java .properties إلى خريطة قيم نصية في JSON والعكس. لا تُحفظ التعليقات أو الترتيب. آخر قيمة للمفتاح المكرر هي المعتمدة.",
+      w31Po: "تغطية ترجمة PO",
+      w31PoD: "عدّ إدخالات gettext PO المفردة المترجمة والمعلّمة fuzzy وغير المترجمة. صيغ الجمع غير مدعومة.",
+      w31Week: "أيام الأسبوع بين تاريخين",
+      w31WeekD: "احسب أيام الاثنين إلى الجمعة وأيام نهاية الأسبوع، مع شمول التاريخين. لا تُستثنى العطلات.",
+      w31Repair: "إصلاح نص UTF-8 المقروء كـ Latin-1",
+      w31RepairD: "أصلح نصًا فُكّت بايتاته UTF-8 كأنها Latin-1، مثل cafÃ©. يرفض الترميزات الأخرى وUTF-8 غير الصالح.",
+      w31PropIn: "نص properties أو خريطة JSON نصية",
+      w31ToJson: "من Properties إلى JSON",
+      w31ToProps: "من JSON إلى Properties",
+      w31PoIn: "نص PO مفرد",
+      w31Dates: "تاريخا البداية والنهاية",
+      w31Text: "النص ذو الترميز الخاطئ",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13577,6 +13609,11 @@
     w21Add('w30Log', [[S.w30LogIn,'INFO Ready\n[WARN] Slow request\n{"level":"error","message":"Example"}']], null, function(s){return JSON.stringify(logLevelCount(s[0]),null,2);});
     w21Add('w30Diff', [[S.w30Before,'[{"id":1,"title":"Draft"},{"id":2,"title":"Old"}]'],[S.w30After,'[{"id":1,"title":"Published"},{"id":3,"title":"New"}]'],[S.w30Key,'id']], null, function(s){if(s[0].length+s[1].length>150000)throw Error(S.w23Limit);return JSON.stringify(jsonRecordChanges(JSON.parse(s[0]),JSON.parse(s[1]),s[2].trim()),null,2);});
 
+    w21Add('w31Prop', [[S.w31PropIn,'app.title=Example\napp.name=Demo']], [['read',S.w31ToJson],['write',S.w31ToProps]], function(s,m){return javaProperties(s[0],m);});
+    w21Add('w31Po', [[S.w31PoIn,'msgid "Hello"\nmsgstr "Bonjour"\n\nmsgid "Goodbye"\nmsgstr ""']], null, function(s){return JSON.stringify(simplePoCoverage(s[0]),null,2);});
+    w21Add('w31Week', [[S.w31Dates,'2028-02-25 2028-02-28']], null, function(s){return JSON.stringify(weekdaysBetween(s[0]),null,2);});
+    w21Add('w31Repair', [[S.w31Text,'cafÃ©']], null, function(s){return textEncodingRepair(s[0]);});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -15800,6 +15837,54 @@
     x.forEach(function(r,id){if(!y.has(id))out.removed.push(id);else out[equivalent(r,y.get(id),0)?'unchanged':'changed'].push(id);});y.forEach(function(_,id){if(!x.has(id))out.added.push(id);});return out;
   }
 
+  /* ---- Local language and date data ---- */
+  function javaProperties(text, direction) {
+    if(text.length>150000)throw Error('Input is too long');
+    if(direction==='write'){
+      var obj=JSON.parse(text);if(!obj||Array.isArray(obj)||typeof obj!=='object'||!Object.values(obj).every(function(v){return typeof v==='string';}))throw Error('Expected a JSON object of strings');
+      function esc(value){return value.replace(/[\\\r\n\t\f:= #!]/g,function(c){return '\\'+({'\r':'r','\n':'n','\t':'t','\f':'f'}[c]||c);});}
+      return Object.entries(obj).map(function(pair){return esc(pair[0])+'='+esc(pair[1]);}).join('\n');
+    }
+    var out=Object.create(null), pending=null;
+    function unescapeProp(v){return v.replace(/\\(?:u([\da-f]{4})|(.))/gi,function(_,u,c){if(u)return String.fromCharCode(parseInt(u,16));if(c==='u'||c==='U')throw Error('Invalid Unicode escape');return {t:'\t',n:'\n',r:'\r',f:'\f'}[c]||c;});}
+    text.split(/\r\n|\n|\r/).forEach(function(line){
+      var raw=line.replace(/^[ \t\f]+/,'');if(pending===null&&(!raw||/^[#!]/.test(raw)))return;
+      raw=(pending||'')+raw;pending=null;
+      var tails=/\\+$/.exec(raw);if(tails&&tails[0].length%2){pending=raw.slice(0,-1);return;}
+      var i=0;while(i<raw.length&&!/[ \t\f:=]/.test(raw[i])){if(raw[i]==='\\')i+=2;else i++;}
+      var a=raw.slice(0,i), b=raw.slice(i).replace(/^[ \t\f]*(?:[:=][ \t\f]*)?/,'');
+      out[unescapeProp(a)]=unescapeProp(b);
+    });
+    if(pending!==null)throw Error('Incomplete continuation');return JSON.stringify(out,null,2);
+  }
+  function simplePoCoverage(text) {
+    if(text.length>200000)throw Error('Input is too long');
+    var entries=[], current={}, last='', fuzzy=false;
+    function finish(){if(typeof current.msgid==='string'&&current.msgid!=='')entries.push({id:current.msgid,context:current.msgctxt||'',translated:!!(current.msgstr||'').trim(),fuzzy:fuzzy});current={};last='';fuzzy=false;}
+    text.split(/\r?\n/).forEach(function(l,i){
+      l=l.trim();if(!l){finish();return;}if(/^#~/.test(l))return;
+      if(/^#,/.test(l)){if(last==='msgstr')finish();if(l.slice(2).split(',').some(function(x){return x.trim()==='fuzzy';}))fuzzy=true;return;}
+      if(l.startsWith('#'))return;
+      var m=/^(msgctxt|msgid|msgstr)\s+(".*")$/.exec(l);
+      if(m){if((m[1]==='msgctxt'&&'msgid' in current)||(m[1]==='msgid'&&'msgid' in current))finish();last=m[1];current[last]=JSON.parse(m[2]);}
+      else if(/^".*"$/.test(l)&&last)current[last]+=JSON.parse(l);
+      else throw Error('Only singular PO entries with JSON-compatible escapes are supported (line '+(i+1)+')');
+    });finish();
+    return {total:entries.length,translated:entries.filter(function(x){return x.translated&&!x.fuzzy;}).length,fuzzy:entries.filter(function(x){return x.fuzzy;}).length,untranslated:entries.filter(function(x){return !x.translated&&!x.fuzzy;}).length};
+  }
+  function weekdaysBetween(text) {
+    var p=text.trim().split(/\s+/);if(p.length!==2||!p.every(function(x){return /^\d{4}-\d\d-\d\d$/.test(x);}))throw Error('Enter two ISO dates');
+    var days=p.map(function(x){var d=new Date(x+'T00:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==x)throw Error('Invalid ISO date');return d;});
+    var n=(days[1]-days[0])/86400000+1;if(n<1)throw Error('End date must be on or after start');
+    var out=5*Math.floor(n/7);for(var i=0;i<n%7;i++){var day=(days[0].getUTCDay()+i)%7;if(day>0&&day<6)out++;}return {includedDays:n,weekdays:out,weekendDays:n-out};
+  }
+  function textEncodingRepair(text) {
+    if(text.length>100000)throw Error('Input is too long');
+    var bytes=new Uint8Array(text.length);
+    for(var i=0;i<text.length;i++){var n=text.charCodeAt(i);if(n>255)throw Error('Input must contain only Latin-1 code points');bytes[i]=n;}
+    return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15871,5 +15956,6 @@
            polynomialRoots: polynomialRoots, matrixMath: matrixMath, combinationsExact: combinationsExact, interpolateSamples: interpolateSamples,
            staticHreflang: staticHreflang, pageImageAltReport: pageImageAltReport, productCheckDigit: productCheckDigit, localQrImage: localQrImage,
            stackFrames: stackFrames, cssVariableAudit: cssVariableAudit, logLevelCount: logLevelCount, jsonRecordChanges: jsonRecordChanges,
+           javaProperties: javaProperties, simplePoCoverage: simplePoCoverage, weekdaysBetween: weekdaysBetween, textEncodingRepair: textEncodingRepair,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
