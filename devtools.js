@@ -3384,7 +3384,7 @@
     { search: 'json formatter minify validator منسّق تحقق ضغط جيسون' },
     { search: 'base64 encode decode بيس64 ترميز فك' },
     { search: 'url encode decode percent رابط روابط ترميز' },
-    { search: 'uuid v4 generator guid معرّف معرف توليد عشوائي' },
+    { search: 'uuid v4 generator guid nil max urn braces uppercase معرّف معرف توليد عشوائي' },
     { search: 'unix timestamp epoch time date converter طابع زمني تاريخ يونكس' },
     { search: 'regex regular expression tester تعابير نمطية مختبر ريجكس' },
     { search: 'colour color converter hex rgb hsl ألوان لون محوّل' },
@@ -4586,6 +4586,18 @@
       return { ok: true, kind: 'ULID', version: '', variant: '', time: new Date(t).toISOString() };
     }
     return { ok: false, err: 'not a UUID or ULID' };
+  }
+
+  var UUID_NIL = '00000000-0000-0000-0000-000000000000';
+  var UUID_MAX = 'ffffffff-ffff-ffff-ffff-ffff-ffffffffffff';
+  function uuidFormat(u, style) {
+    u = String(u).trim().toLowerCase();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(u)) return { ok: false, err: 'not a UUID' };
+    if (style === 'upper') return { ok: true, out: u.toUpperCase() };
+    if (style === 'braces') return { ok: true, out: '{' + u.toUpperCase() + '}' };
+    if (style === 'compact') return { ok: true, out: u.replace(/-/g, '') };
+    if (style === 'urn') return { ok: true, out: 'urn:uuid:' + u };
+    return { ok: false, err: 'unknown style' };
   }
 
   /* WCAG 2.1 contrast ratio between two colours */
@@ -7095,6 +7107,7 @@
       b64: 'Base64 encode / decode', b64D: 'UTF-8 safe: Arabic and emoji encode and decode correctly.',
       url: 'URL encode / decode', urlD: 'Percent-encode text for a URL query, or decode it back.',
       uuid: 'UUID v4 generator', uuidD: 'Random RFC 4122 version 4 identifiers, from the browser crypto source.',
+      uuidNil: 'Nil UUID', uuidMax: 'Max UUID',
       unix: 'Unix timestamp converter', unixD: 'Seconds (or milliseconds) to a date, or a date back to a timestamp.',
       fmt: 'Format', min: 'Minify', validate: 'Validate', enc: 'Encode', dec: 'Decode', gen: 'Generate',
       toDate: 'To date', toTs: 'To timestamp', phText: 'Type or paste here', phTs: 'e.g. 1700000000', phDate: 'e.g. 2023-11-14T22:13:20Z',
@@ -7408,6 +7421,7 @@
       b64: 'ترميز بيس64 وفكّه', b64D: 'آمن مع UTF-8: العربية والرموز تُرمَّز وتُفكّ بشكل صحيح.',
       url: 'ترميز الروابط وفكّه', urlD: 'رمّز النص بنسب مئوية لاستعلام رابط، أو فكّه.',
       uuid: 'مولّد UUID v4', uuidD: 'معرّفات عشوائية وفق RFC 4122 الإصدار الرابع، من مولّد التشفير في المتصفح.',
+      uuidNil: 'UUID الصفري', uuidMax: 'UUID الأقصى',
       unix: 'محوّل الطابع الزمني Unix', unixD: 'من ثوانٍ (أو مللي ثانية) إلى تاريخ، أو من تاريخ إلى طابع زمني.',
       fmt: 'تنسيق', min: 'ضغط', validate: 'تحقق', enc: 'ترميز', dec: 'فكّ الترميز', gen: 'توليد',
       toDate: 'إلى تاريخ', toTs: 'إلى طابع زمني', phText: 'اكتب أو ألصق هنا', phTs: 'مثال: 1700000000', phDate: 'مثال: 2023-11-14T22:13:20Z',
@@ -7877,9 +7891,23 @@
     var idOutA = el('div', { class: 'dtout', 'aria-live': 'polite' });
     wrap.appendChild(el('h2', { text: S.uuid }));
     wrap.appendChild(el('p', { class: 'muted', text: S.uuidD }));
+    var uuidCur = el('input', { class: 'dt', type: 'text', placeholder: S.uuid, 'aria-label': S.uuid, dir: 'ltr', spellcheck: 'false' });
+    function uuidApply(style) {
+      var r = style === 'nil' ? { ok: true, out: UUID_NIL } : style === 'max' ? { ok: true, out: UUID_MAX } : uuidFormat(uuidCur.value, style);
+      idOutA.classList.toggle('err', !r.ok);
+      if (r.ok) { uuidCur.value = r.out; idOutA.textContent = r.out; }
+      else idOutA.textContent = r.err;
+    }
     wrap.appendChild(el('div', { class: 'dtrow' }, [
-      el('button', { onclick: function () { idOutA.classList.remove('err'); idOutA.textContent = uuid4(); }, text: S.gen })
+      el('button', { onclick: function () { idOutA.classList.remove('err'); idOutA.textContent = uuid4(); uuidCur.value = idOutA.textContent; }, text: S.gen }),
+      el('button', { onclick: function () { uuidApply('nil'); }, text: S.uuidNil }),
+      el('button', { onclick: function () { uuidApply('max'); }, text: S.uuidMax }),
+      el('button', { onclick: function () { uuidApply('upper'); }, text: 'A-Z' }),
+      el('button', { onclick: function () { uuidApply('braces'); }, text: '{…}' }),
+      el('button', { onclick: function () { uuidApply('compact'); }, text: 'a-f0-9' }),
+      el('button', { onclick: function () { uuidApply('urn'); }, text: 'urn:' })
     ]));
+    wrap.appendChild(uuidCur);
     wrap.appendChild(idOutA);
 
     var tIn = el('input', { class: 'dt', type: 'text', inputmode: 'numeric', placeholder: S.phTs, 'aria-label': S.unix });
@@ -11198,7 +11226,7 @@
   }
 
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, UUID_NIL: UUID_NIL, UUID_MAX: UUID_MAX, uuidFormat: uuidFormat, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
            bkEscape: bkEscape, bkUnescape: bkUnescape,
            ipv6Expand: ipv6Expand, ipv6Compress: ipv6Compress, ipv6Full: ipv6Full, ipv6Info: ipv6Info, ipv4ToMapped: ipv4ToMapped,
            idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,

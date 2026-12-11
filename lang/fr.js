@@ -1204,4 +1204,6 @@
  "s2cName": "Nom du composant",
  "dnsR": "Référence des types d'enregistrements DNS",
  "dnsRD": "À quoi sert chaque type courant d'enregistrement DNS. Contenu statique : aucune requête n'est jamais effectuée.",
+ "uuidNil": "UUID nil",
+ "uuidMax": "UUID max",
 };

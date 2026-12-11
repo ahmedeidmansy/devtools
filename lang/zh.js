@@ -1203,4 +1203,6 @@
  "s2cName": "组件名",
  "dnsR": "DNS 记录类型参考",
  "dnsRD": "每种常见 DNS 记录类型的用途。静态参考内容：绝不执行查询。",
+ "uuidNil": "Nil UUID",
+ "uuidMax": "Max UUID",
 };

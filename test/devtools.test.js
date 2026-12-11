@@ -2054,3 +2054,18 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(D.svgToJsx('<svg><rect width="2"><animate attributeName="x" from="0" to="10" dur="1s" repeatCount="indefinite"/></rect></svg>').ok);
   console.log('svg-jsx allowlist regression ok');
 })();
+
+// ---- UUID formats ----
+(function () {
+  assert.strictEqual(D.UUID_NIL, '00000000-0000-0000-0000-000000000000');
+  assert.strictEqual(D.UUID_MAX, 'ffffffff-ffff-ffff-ffff-ffff-ffffffffffff');
+  var u = '550e8400-e29b-41d4-a716-446655440000';
+  assert.strictEqual(D.uuidFormat(u, 'upper').out, '550E8400-E29B-41D4-A716-446655440000');
+  assert.strictEqual(D.uuidFormat(u, 'braces').out, '{550E8400-E29B-41D4-A716-446655440000}');
+  assert.strictEqual(D.uuidFormat(u, 'compact').out, '550e8400e29b41d4a716446655440000');
+  assert.strictEqual(D.uuidFormat(u, 'urn').out, 'urn:uuid:550e8400-e29b-41d4-a716-446655440000');
+  assert.strictEqual(D.uuidFormat(u, 'bogus').ok, false);
+  assert.strictEqual(D.uuidFormat('not-a-uuid', 'upper').ok, false);
+  assert.ok(D.idInfo(D.UUID_NIL).ok && D.idInfo(D.UUID_NIL).version === '0');
+  console.log('uuid formats ok');
+})();

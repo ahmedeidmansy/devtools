@@ -1204,4 +1204,6 @@
  "s2cName": "Komponentenname",
  "dnsR": "DNS-Record-Typen-Referenz",
  "dnsRD": "Wofür jeder übliche DNS-Record-Typ da ist. Statischer Inhalt: Es wird nie eine Abfrage gemacht.",
+ "uuidNil": "Nil-UUID",
+ "uuidMax": "Max-UUID",
 };

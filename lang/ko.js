@@ -1203,4 +1203,6 @@
  "s2cName": "컴포넌트 이름",
  "dnsR": "DNS 레코드 유형 참조",
  "dnsRD": "일반적인 DNS 레코드 유형의 용도. 정적 참조 콘텐츠이며 조회를 수행하지 않습니다.",
+ "uuidNil": "Nil UUID",
+ "uuidMax": "Max UUID",
 };
