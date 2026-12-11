@@ -196,6 +196,8 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Markdown outline and optional approximate anchor links; Git remote address parser; responsive srcset builder.
 - Local ICS event files (UTC or all-day), vCard contact files, and UTM URL builder. Nothing is sent, imported, or visited.
 - ISBN-10/13 checksum checker and great-circle distance calculator.
+- Delimited data profiling, CSV pivot by column, and separator conversion with quoted fields preserved. Inspect unfamiliar data before opening exports in spreadsheet software.
+- Descriptive statistics with interpolated quartiles and separate population and sample standard deviation.
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

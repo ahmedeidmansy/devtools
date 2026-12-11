@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 236, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 240, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 236);
+assert.strictEqual(D.TOOLS_META.length, 240);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 236);
+assert.strictEqual(D.TOOLS_META.length, 240);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2603,4 +2603,20 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(Math.abs(D.geoDistance(0,0,0,1)-111.195)<.002);
   assert.strictEqual(D.geoDistance(0,0,0,0),0);
   assert.throws(()=>D.geoDistance(91,0,0,0));
+}
+
+// Local tabular analysis
+{
+  const table = [['group','month','amount'], ['A','Jan','2'], ['A','Jan','4'], ['A','Feb','8'], ['B','Feb','5']];
+  assert.deepStrictEqual(D.tableRead('\ufeff'+D.tableWrite(table, '|'), '|'), table);
+  assert.deepStrictEqual(D.tableRead('"a,b",c\r\n"a\r\nb","c""d"',','), [['a,b','c'],['a\r\nb','c"d']]);
+  assert.throws(()=>D.tableRead('"a"x,b',','));
+  assert.throws(()=>D.tableRead('a,b\n1',','));
+  assert.deepStrictEqual(D.tablePivot(table,0,1,2,'mean'), [['group','Jan','Feb'],['A',3,8],['B','',5]]);
+  assert.deepStrictEqual(D.tablePivot(table,0,1,-1,'count'), [['group','Jan','Feb'],['A',2,1],['B','',1]]);
+  assert.deepStrictEqual(D.tableProfile([['x','y'],['','2'],[' ','3'],['a','2']]).columns[0], {column:1,header:'x',blank:2,distinctNonblank:1,numeric:0,numericMin:null,numericMax:null});
+  const summary = D.describeNumbers([1,2,3,4]);
+  assert.strictEqual(summary.mean,2.5); assert.strictEqual(summary.q1,1.75); assert.strictEqual(summary.q3,3.25);
+  assert.strictEqual(summary.populationStdDev,Math.sqrt(1.25)); assert.strictEqual(summary.sampleStdDev,Math.sqrt(5/3));
+  assert.strictEqual(D.describeNumbers([7]).sampleStdDev,null);
 }

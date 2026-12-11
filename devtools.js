@@ -3613,6 +3613,10 @@
     { search: 'utm url campaign builder source medium term analytics parameters رابط حملة' },
     { search: 'isbn check digit book 10 isbn13 checksum رقم كتاب تحقق' },
     { search: 'haversine great circle geographic distance latitude longitude coordinates مسافة إحداثيات' },
+    { search: 'csv tsv column data profiler missing distinct numeric data quality' },
+    { search: 'csv pivot group matrix rows columns count sum mean' },
+    { search: 'csv tsv delimiter converter comma tab semicolon pipe separator' },
+    { search: 'descriptive statistics quartile median mean sample population std dev' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7687,6 +7691,29 @@
       w22Invalid: "Invalid checksum",
       w22Lat: "Latitude",
       w22Lon: "Longitude",
+      w23Profile: "Delimited data profiler",
+      w23ProfileD: "See blank counts, distinct nonblank cells, numeric cell counts and ranges for each header column.",
+      w23Pivot: "CSV pivot table",
+      w23PivotD: "Group records into a matrix using one-based column numbers. Aggregate by count, sum or mean. Missing groups stay blank.",
+      w23Convert: "Delimited file converter",
+      w23ConvertD: "Convert between comma, tab, semicolon and pipe separators without changing the values inside quoted fields.",
+      w23Stats: "Descriptive statistics",
+      w23StatsD: "Paste numbers separated by whitespace, commas or semicolons. Shows interpolated quartiles and both population and sample standard deviation.",
+      w23Comma: "Comma",
+      w23Semi: "Semicolon",
+      w23Tab: "Tab",
+      w23Pipe: "Pipe",
+      w23Delimiter: "Input delimiter",
+      w23Output: "Output delimiter",
+      w23Row: "Group rows by column",
+      w23Col: "Group columns by column",
+      w23Value: "Numeric value column",
+      w23Count: "Count",
+      w23Sum: "Sum",
+      w23Mean: "Mean",
+      w23Limit: "Input is too large.",
+      w23Numbers: "Enter only decimal numbers, optionally using scientific notation.",
+      w23Spreadsheet: "Review unfamiliar data before opening the export in a spreadsheet. Values may be interpreted as formulas.",
       genBtn: 'Generate',
     },
     ar: {
@@ -8169,6 +8196,29 @@
       w22Invalid: "رقم التحقق غير صحيح",
       w22Lat: "خط العرض",
       w22Lon: "خط الطول",
+      w23Profile: "تحليل البيانات المفصولة",
+      w23ProfileD: "اعرض عدد الخلايا الفارغة والقيم المميزة وعدد الخلايا الرقمية ونطاقها لكل عمود.",
+      w23Pivot: "جدول CSV محوري",
+      w23PivotD: "اجمع السجلات في مصفوفة بأرقام أعمدة تبدأ من 1. احسب العدد أو المجموع أو المتوسط. المجموعات المفقودة تبقى فارغة.",
+      w23Convert: "محوّل الملفات المفصولة",
+      w23ConvertD: "حوّل بين الفاصلة وعلامة الجدولة والفاصلة المنقوطة والخط العمودي دون تغيير قيم الحقول المقتبسة.",
+      w23Stats: "الإحصاء الوصفي",
+      w23StatsD: "ألصق أرقامًا تفصلها مسافات أو فواصل أو فواصل منقوطة. تُعرض الأرباع بالاستيفاء والانحرافات المعيارية للمجتمع والعينة.",
+      w23Comma: "فاصلة",
+      w23Semi: "فاصلة منقوطة",
+      w23Tab: "جدولة",
+      w23Pipe: "خط عمودي",
+      w23Delimiter: "فاصل الإدخال",
+      w23Output: "فاصل الناتج",
+      w23Row: "تجميع الصفوف حسب العمود",
+      w23Col: "تجميع الأعمدة حسب العمود",
+      w23Value: "عمود القيم الرقمية",
+      w23Count: "العدد",
+      w23Sum: "المجموع",
+      w23Mean: "المتوسط",
+      w23Limit: "المدخلات كبيرة جدًا.",
+      w23Numbers: "أدخل أرقامًا عشرية فقط. يمكن استخدام الصيغة العلمية.",
+      w23Spreadsheet: "راجع البيانات غير المألوفة قبل فتح الملف في جدول بيانات. قد تُفسّر القيم على أنها صيغ.",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13102,6 +13152,65 @@
       return km.toFixed(2) + ' km\n' + (km / 1.609344).toFixed(2) + ' mi';
     });
 
+    /* ---- Tabular utility cards ---- */
+    function w23Card(name, mode) {
+      var raw = el('textarea', { class:'dt', dir:'ltr', spellcheck:'false', 'aria-label':S[name], style:'min-height:125px' }), output=w12out();
+      output.dir='ltr';
+      var sample=mode==='stats'?'4 7 10 13':'team,month,total\nA,Jan,15\nA,Feb,18\nB,Jan,12';
+      raw.value=sample;
+      var opts=[], controls={};
+      function label(k, caption, choices) {
+        var node=Array.isArray(choices)?el('select',{class:'dt'},choices.map(function (pair) {return el('option',{value:pair[0],text:pair[1]});})):el('input',{class:'dt',type:'number',value:choices,min:'1',max:'100',step:'1',style:'width:5em'});
+        controls[k]=node; node.addEventListener('input',clear); node.addEventListener('change',clear);
+        opts.push(el('label',{},[document.createTextNode(caption+' '),node]));
+      }
+      var symbols=[[',',S.w23Comma],[';',S.w23Semi],['\t',S.w23Tab],['|',S.w23Pipe]];
+      if(mode!=='stats') label('input',S.w23Delimiter,symbols);
+      if(mode==='delim') { label('output',S.w23Output,symbols); controls.output.value='\t'; }
+      if(mode==='pivot') {
+        label('row',S.w23Row,1); label('col',S.w23Col,2); label('value',S.w23Value,3);
+        label('agg',S.w19Mode,[['count',S.w23Count],['sum',S.w23Sum],['mean',S.w23Mean]]);
+        controls.value.disabled=true; controls.agg.addEventListener('change',function(){controls.value.disabled=controls.agg.value==='count';});
+      }
+      var save=el('a',{text:S.w20Save,hidden:''}), objectUrl='';
+      function clear(){output.textContent='';output.classList.remove('err');save.hidden=true;save.removeAttribute('href');if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}}
+      raw.addEventListener('input',clear);
+      wrap.appendChild(el('h2',{text:S[name]}));
+      wrap.appendChild(el('p',{class:'muted',text:S[name+'D']}));
+      if (mode === 'pivot' || mode === 'delim') wrap.appendChild(el('p',{class:'muted',text:S.w23Spreadsheet}));
+      wrap.appendChild(raw);
+      opts.push(el('button',{text:S.w21Run,onclick:function(){
+        clear();
+        try {
+          var result, ext='json', mime='application/json';
+          if(mode==='stats') {
+            if(raw.value.length>500000) throw Error(S.w23Limit);
+            var values=raw.value.trim().split(/[\s,;]+/).filter(Boolean);
+            if(!values.every(tableNumber)) throw Error(S.w23Numbers);
+            result=JSON.stringify(describeNumbers(values.map(Number)),null,2);
+          } else {
+            var rows=tableRead(raw.value,controls.input.value);
+            if(mode==='profile') result=JSON.stringify(tableProfile(rows),null,2);
+            else if(mode==='pivot') {
+              result=tableWrite(tablePivot(rows,+controls.row.value-1,+controls.col.value-1,+controls.value.value-1,controls.agg.value),','); ext='csv'; mime='text/csv';
+            } else {
+              var sep=controls.output.value;
+              result=tableWrite(rows,sep); ext=sep==='\t'?'tsv':sep==='|'?'txt':'csv'; mime=sep==='\t'?'text/tab-separated-values':sep==='|'?'text/plain':'text/csv';
+            }
+          }
+          output.textContent=result;
+          objectUrl=URL.createObjectURL(new Blob([result],{type:mime+';charset=utf-8'}));
+          save.href=objectUrl; save.download='table-'+mode+'.'+ext; save.hidden=false;
+        } catch(e) {output.classList.add('err');output.textContent=S.w19Error+e.message;}
+      }}));
+      opts.push(save);
+      wrap.appendChild(el('div',{class:'dtrow'},opts));wrap.appendChild(output);w19Disposers.push(clear);
+    }
+    w23Card('w23Profile','profile');
+    w23Card('w23Pivot','pivot');
+    w23Card('w23Convert','delim');
+    w23Card('w23Stats','stats');
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -14872,6 +14981,77 @@
     return 6371.0088 * 2 * Math.asin(Math.sqrt(Math.min(1,Math.max(0,a))));
   }
 
+  /* ---- Local tabular analysis ---- */
+  function tableRead(raw, symbol) {
+    if (typeof raw !== 'string' || raw.length > 500000) throw Error('Input must be text up to 500000 characters');
+    if (![',',';','\t','|'].includes(symbol)) throw Error('Unsupported delimiter');
+    var s = raw.replace(/^\ufeff/, ''), rows = [], row = [], field = '', state = 0;
+    function cell() { if (row.length >= 100) throw Error('At most 100 columns'); row.push(field); field = ''; state = 0; }
+    function line() { cell(); if (rows.length >= 10001) throw Error('At most 10000 data rows'); rows.push(row); row = []; }
+    for (var i=0; i<s.length; i++) {
+      var c = s[i];
+      if (state === 2) {
+        if (c === '"' && s[i+1] === '"') { field += '"'; i++; }
+        else if (c === '"') state = 3;
+        else field += c;
+      } else if (c === symbol) cell();
+      else if (c === '\r' || c === '\n') { if (c === '\r' && s[i+1] === '\n') i++; line(); }
+      else if (state === 3 || (c === '"' && state === 1)) throw Error('Unexpected text or quote at record ' + (rows.length + 1));
+      else if (c === '"') state = 2;
+      else { field += c; state = 1; }
+    }
+    if (state === 2) throw Error('Unterminated quoted field');
+    if (state || row.length) line();
+    if (!rows.length) throw Error('No records');
+    var cols = rows[0].length;
+    rows.forEach(function (r,i) { if (r.length !== cols) throw Error('Record ' + (i+1) + ': expected ' + cols + ' fields, found ' + r.length); });
+    return rows;
+  }
+  function tableWrite(rows, symbol) {
+    if (![',',';','\t','|'].includes(symbol)) throw Error('Unsupported delimiter');
+    return rows.map(function (r) { return r.map(function (v) {
+      v=String(v); return (r.length === 1 && v === '') || v.includes(symbol) || /["\r\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v;
+    }).join(symbol); }).join('\r\n');
+  }
+  function tableNumber(x) {
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(x.trim()) && Number.isFinite(+x);
+  }
+  function tableProfile(rows) {
+    var body=rows.slice(1);
+    return {rows:body.length,columns:rows[0].map(function (header,index) {
+      var blanks=0, numeric=0, distinct=new Set(), min=Infinity, max=-Infinity;
+      body.forEach(function (r) { var value=r[index]; if (!value.trim()) { blanks++; return; } distinct.add(value);
+        if (tableNumber(value)) { numeric++; min=Math.min(min,+value); max=Math.max(max,+value); }
+      });
+      return {column:index+1,header:header,blank:blanks,distinctNonblank:distinct.size,numeric:numeric,numericMin:numeric?min:null,numericMax:numeric?max:null};
+    })};
+  }
+  function tablePivot(rows, rowCol, colCol, valueCol, action) {
+    var width=rows[0].length;
+    if (![rowCol,colCol].every(function (v) { return Number.isInteger(v) && v>=0 && v<width; }) || rowCol===colCol) throw Error('Choose two distinct valid column numbers');
+    if (action!=='count' && (!Number.isInteger(valueCol) || valueCol<0 || valueCol>=width)) throw Error('Choose a valid numeric value column');
+    var keys=new Set(), groups=new Map();
+    rows.slice(1).forEach(function (r,i) {
+      var rowKey=r[rowCol], colKey=r[colCol], num=1;
+      if (action!=='count') { if (!tableNumber(r[valueCol])) throw Error('Non-numeric value in record ' + (i+2)); num=+r[valueCol]; }
+      if (!groups.has(rowKey)) groups.set(rowKey,new Map());
+      keys.add(colKey);
+      if (keys.size>100 || groups.size>1000 || keys.size*groups.size>30000) throw Error('Pivot output too large');
+      var cells=groups.get(rowKey), agg=cells.get(colKey)||{n:0,sum:0};
+      agg.n++; agg.sum+=num; if (!Number.isFinite(agg.sum)) throw Error('Numeric sum is out of range'); cells.set(colKey,agg);
+    });
+    return [[rows[0][rowCol]].concat(Array.from(keys))].concat(Array.from(groups,function (pair) {return [pair[0]].concat(Array.from(keys,function (k) {var v=pair[1].get(k); return v ? action==='mean'? v.sum/v.n : v.sum : ''; }));}));
+  }
+  function describeNumbers(values) {
+    if (!values.length) throw Error('Enter at least one number');
+    if (values.length>10000 || !values.every(Number.isFinite)) throw Error('Maximum 10000 finite numbers');
+    var mean=0,m2=0,sum=0; values.forEach(function (x,i) { sum+=x; var delta=x-mean; mean+=delta/(i+1); m2+=delta*(x-mean); });
+    if (![mean,m2,sum].every(Number.isFinite)) throw Error('Numbers are too large for stable analysis');
+    var sorted=values.slice().sort(function (a,b) {return a-b;}), last=values.length-1;
+    function quantile(q) { var ix=last*q, floor=Math.floor(ix), t=ix-floor; return (1-t)*sorted[floor]+t*sorted[Math.ceil(ix)]; }
+    return {count:values.length,sum:sum,mean:mean,min:sorted[0],q1:quantile(.25),median:quantile(.5),q3:quantile(.75),max:sorted[last],populationStdDev:Math.sqrt(Math.max(0,m2/values.length)),sampleStdDev:last?Math.sqrt(Math.max(0,m2/last)):null};
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -14935,5 +15115,6 @@
            rasterRect: rasterRect, rasterDragRect: rasterDragRect, rasterTurn: rasterTurn, rasterAscii: rasterAscii,
            fillPromptTemplate: fillPromptTemplate, chatTextFormat: chatTextFormat, markdownOutline: markdownOutline, gitRemoteParts: gitRemoteParts, responsiveSrcset: responsiveSrcset,
            localVcard: localVcard, localIcs: localIcs, localUtm: localUtm, isbnCheck: isbnCheck, geoDistance: geoDistance,
+           tableRead: tableRead, tableWrite: tableWrite, tableProfile: tableProfile, tablePivot: tablePivot, describeNumbers: describeNumbers,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
