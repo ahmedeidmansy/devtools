@@ -3510,6 +3510,20 @@
     { search: 'javascript formatter prettier beautify minify lazy local vendored منسّق جافاسكريبت' },
     { search: 'openpgp pgp encrypt public key message armor recipient gpg تشفير مفتاح عام' },
     { search: 'openpgp pgp verify detached signature public key check gpg تحقق توقيع منفصل' },
+    { search: 'whitespace line endings crlf lf tabs trailing spaces convert مسافات نهايات أسطر' },
+    { search: 'regex find replace capture groups substitute بحث استبدال ريجكس' },
+    { search: 'lines comma separated list sql in clause quote join split أسطر فواصل قائمة' },
+    { search: 'prefix suffix number lines append prepend بادئة لاحقة ترقيم أسطر' },
+    { search: 'word frequency count occurrences text analysis تكرار الكلمات عد' },
+    { search: 'remove diacritics accents strip ascii transliterate إزالة تشكيل أحرف' },
+    { search: 'smart quotes curly dashes ellipsis typographic straight علامات اقتباس شرطات' },
+    { search: 'invisible zero width characters bidi trojan source unicode finder strip أحرف غير مرئية' },
+    { search: 'full width half width cjk converter عرض كامل نصفي' },
+    { search: 'digit systems western arabic indic persian numbers convert أرقام عربية فارسية' },
+    { search: 'text hex hexadecimal bytes utf8 نص ست عشري بايتات' },
+    { search: 'text binary bits bytes utf8 نص ثنائي بتات' },
+    { search: 'rot13 caesar cipher shift letters شيفرة قيصر إزاحة' },
+    { search: 'quoted printable email encoding mime ترميز بريد' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7364,6 +7378,20 @@
       ph: 'SVG placeholder image', phD: 'Generates a placeholder image as SVG markup and a data URL: pick size, colours and label. Handy for mockups without an external placeholder service.',
       phW: 'Width (px)', phH: 'Height (px)', phBg: 'Background', phFg: 'Text colour', phTxt: 'Label (blank = w x h)',
       phSvg: 'SVG markup', phUrl: 'Data URL', phErr: 'Placeholder: ',
+      wsl: 'Whitespace and line endings', wslD: 'See the invisible whitespace a text uses: line endings (LF, CRLF or CR), tabs and lines with trailing spaces. Show them as visible marks, or convert all line endings to LF or CRLF.', wslBtn: 'Inspect', wslShow: 'Show visible marks', wslLf: 'Convert to LF', wslCrlf: 'Convert to CRLF', wslRes: '{lines} lines · endings: {kind} · CRLF {crlf} · LF {lf} · CR {cr} · tabs {tabs} · lines with trailing space {trailing}',
+      rrp: 'Regex find and replace', rrpD: 'Replace matches of a JavaScript regular expression. In the replacement, $1, $2 ... are capture groups, $& is the whole match and $$ is a dollar sign.', rrpPat: 'pattern, e.g. (\\d+)-(\\d+)', rrpFlags: 'flags (gimsuy)', rrpRep: 'replacement, e.g. $2/$1', rrpBtn: 'Replace all', rrpCount: '{n} replacements made', rrpErr: 'Bad pattern: ',
+      l2c: 'Lines to comma-separated and back', l2cD: 'Turn a list of lines into a delimited list, optionally quoted and wrapped in parentheses for a SQL IN clause, or split a comma list back into lines.', l2cTo: 'Lines to list', l2cFrom: 'List to lines', l2cDelim: 'Delimiter', l2cQuote: 'Quote each item', l2cNo: 'No quotes', l2cSq: 'Single quotes', l2cDq: 'Double quotes', l2cSql: 'Wrap in ( ) for SQL IN', l2cErr: 'Failed: ',
+      pfx: 'Prefix, suffix and number lines', pfxD: 'Add the same text before or after every line, or number the lines. Empty lines can be left untouched.', pfxPre: 'Prefix', pfxPost: 'Suffix', pfxNum: 'Number the lines', pfxStart: 'Start at', pfxSep: 'Separator after number', pfxSkip: 'Leave empty lines untouched', pfxBtn: 'Apply', pfxErr: 'Failed: ',
+      wfq: 'Word frequency counter', wfqD: 'Count how often each word appears. Unicode-aware: Arabic and other scripts count as words too. Shows the 200 most common.', wfqBtn: 'Count', wfqMin: 'Minimum word length', wfqCase: 'Case sensitive', wfqHead: '{total} words · {unique} unique · top {shown}',
+      dia: 'Remove diacritics', diaD: 'Turn accented Latin letters into plain ones: é -> e, ñ -> n, ø -> o, ß -> ss. Arabic and other non-Latin scripts are kept as they are.', diaBtn: 'Strip diacritics',
+      smq: 'Smart quotes and dashes', smqD: 'Convert curly quotes, en and em dashes and ellipses to plain ASCII, or turn straight quotes and dashes back into typographic ones.', smqTo: 'To straight ASCII', smqFrom: 'To typographic',
+      inv: 'Invisible character finder', invD: 'Find zero-width spaces, joiners, bidi controls, byte order marks and other invisible Unicode, and strip them out. Bidi control characters can hide what source code really does (Trojan Source attacks), so scanning pasted code is a safety check.', invBtn: 'Scan', invStrip: 'Strip them out', invNone: 'No invisible characters found.', invFound: '{n} invisible characters found:',
+      fw: 'Full-width and half-width converter', fwD: 'Convert between the full-width forms used in CJK text (ＡＢＣ, １２３) and plain half-width ASCII (ABC, 123), including the ideographic space.', fwTo: 'Full-width to half-width', fwFrom: 'Half-width to full-width',
+      dgx: 'Digit system converter', dgxD: 'Convert numbers between Western digits (0-9), Arabic-Indic digits (٠-٩) and Extended Arabic-Indic / Persian digits (۰-۹), wherever they appear in the text.', dgxLat: 'To Western 0-9', dgxArb: 'To Arabic-Indic ٠-٩', dgxPer: 'To Persian ۰-۹',
+      thx: 'Text to hex and back', thxD: 'The UTF-8 bytes of a text as hexadecimal, or hex bytes back to text.', thxTo: 'Text to hex', thxFrom: 'Hex to text', thxUp: 'Uppercase', thxErr: 'Not valid hex: ',
+      tbn: 'Text to binary and back', tbnD: 'The UTF-8 bytes of a text as 8-bit binary groups, or binary back to text.', tbnTo: 'Text to binary', tbnFrom: 'Binary to text', tbnErr: 'Not valid binary: ',
+      rot: 'ROT13 / Caesar cipher', rotD: 'Shift letters by N positions in the alphabet. ROT13 (shift 13) is its own inverse. Digits and symbols are untouched. This is obfuscation, not encryption.', rotShift: 'Shift (1-25)', rotBtn: 'Apply shift', rot13: 'ROT13',
+      qp: 'Quoted-printable encode / decode', qpD: 'The email encoding: UTF-8 text to quoted-printable with =XX escapes and 76-column soft line breaks, or back to text.', qpEnc: 'Encode', qpDec: 'Decode', qpErr: 'Could not decode: ',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -7625,6 +7653,20 @@
       pge: 'تشفير OpenPGP', pgeD: 'يشفّر رسالة بمفتاح المستلم العام عبر OpenPGP.js 6.3.3، المضمّنة في هذا الموقع وتُحمَّل من ملفاته عند أول استخدام. كل شيء يحدث على جهازك؛ الأداة لا تطلب أو تستخدم أو تخزّن مفاتيح خاصة أبدًا. العمل دون اتصال بعد التحميل الأول يعتمد على ذاكرة service worker في متصفّحك.',
       pgeKey: 'المفتاح العام للمستلم (ASCII-armored)', pgeMsg: 'الرسالة المراد تشفيرها', pgeGo: 'شفّر', pgeLoad: 'يحمّل OpenPGP.js…', pgeErr: 'OpenPGP: ',
       pgeLic: 'يستخدم OpenPGP.js 6.3.3 بموجب LGPL-3.0؛ نص الترخيص والكود المصدري في vendor/openpgp/ داخل مستودع هذا الموقع.',
+      wsl: 'المسافات البيضاء ونهايات الأسطر', wslD: 'اعرض المسافات غير المرئية في النص: نهايات الأسطر (LF أو CRLF أو CR) والتابات والأسطر التي تنتهي بمسافات. أظهرها كعلامات مرئية، أو حوّل كل نهايات الأسطر إلى LF أو CRLF.', wslBtn: 'افحص', wslShow: 'أظهر العلامات المرئية', wslLf: 'حوّل إلى LF', wslCrlf: 'حوّل إلى CRLF', wslRes: '{lines} سطرًا · النهايات: {kind} · CRLF {crlf} · LF {lf} · CR {cr} · تابات {tabs} · أسطر بمسافة زائدة {trailing}',
+      rrp: 'بحث واستبدال بالتعابير النمطية', rrpD: 'استبدل تطابقات تعبير نمطي بصيغة JavaScript. في الاستبدال، $1 و$2 هي مجموعات الالتقاط، و$& هو التطابق الكامل، و$$ هو علامة الدولار.', rrpPat: 'النمط، مثال (\\d+)-(\\d+)', rrpFlags: 'الأعلام (gimsuy)', rrpRep: 'الاستبدال، مثال $2/$1', rrpBtn: 'استبدل الكل', rrpCount: 'تم {n} استبدالًا', rrpErr: 'نمط غير صالح: ',
+      l2c: 'أسطر إلى قائمة مفصولة بفواصل والعكس', l2cD: 'حوّل قائمة أسطر إلى قائمة مفصولة، مع اختيار علامات الاقتباس ولفّها بأقواس لجملة SQL IN، أو قسّم قائمة مفصولة بفواصل إلى أسطر.', l2cTo: 'أسطر إلى قائمة', l2cFrom: 'قائمة إلى أسطر', l2cDelim: 'الفاصل', l2cQuote: 'اقتباس كل عنصر', l2cNo: 'بدون اقتباس', l2cSq: 'علامتا اقتباس مفردة', l2cDq: 'علامتا اقتباس مزدوجة', l2cSql: 'لفّ بـ ( ) لجملة SQL IN', l2cErr: 'فشل: ',
+      pfx: 'بادئة ولاحقة وترقيم الأسطر', pfxD: 'أضف النص نفسه قبل كل سطر أو بعده، أو رقّم الأسطر. يمكن ترك الأسطر الفارغة كما هي.', pfxPre: 'البادئة', pfxPost: 'اللاحقة', pfxNum: 'رقّم الأسطر', pfxStart: 'ابدأ من', pfxSep: 'الفاصل بعد الرقم', pfxSkip: 'اترك الأسطر الفارغة كما هي', pfxBtn: 'طبّق', pfxErr: 'فشل: ',
+      wfq: 'عداد تكرار الكلمات', wfqD: 'احسب كم مرة تظهر كل كلمة. يدعم يونيكود: العربية وغيرها تُحسب كلمات أيضًا. يعرض أكثر ٢٠٠ كلمة شيوعًا.', wfqBtn: 'احسب', wfqMin: 'أقل طول للكلمة', wfqCase: 'حساس لحالة الأحرف', wfqHead: '{total} كلمة · {unique} فريدة · أول {shown}',
+      dia: 'إزالة علامات التشكيل اللاتينية', diaD: 'حوّل الأحرف اللاتينية المشكّلة إلى أحرف عادية: é إلى e وñ إلى n وø إلى o وß إلى ss. العربية وغيرها من الأبجديات تبقى كما هي.', diaBtn: 'أزل العلامات',
+      smq: 'علامات الاقتباس والشرطات المطبعية', smqD: 'حوّل علامات الاقتباس المنحنية والشرطات القصيرة والطويلة وعلامة الحذف إلى ASCII عادي، أو أعد علامات الاقتباس المستقيمة إلى صورتها المطبعية.', smqTo: 'إلى ASCII عادي', smqFrom: 'إلى الصورة المطبعية',
+      inv: 'كاشف الأحرف غير المرئية', invD: 'اعثر على المسافات صفرية العرض وواصلات الأحرف وأحرف التحكم بالاتجاه وعلامة ترتيب البايت وغيرها من يونيكود غير مرئي، وأزلها. أحرف التحكم بالاتجاه قد تخفي ما تفعله الشيفرة فعلًا (هجمات Trojan Source)، لذلك فحص الشيفرة الملصوقة إجراء أمان.', invBtn: 'افحص', invStrip: 'أزلها', invNone: 'لا أحرف غير مرئية.', invFound: 'وُجد {n} حرفًا غير مرئي:',
+      fw: 'محوّل العرض الكامل والنصفي', fwD: 'حوّل بين الأشكال كاملة العرض المستخدمة في نصوص CJK (ＡＢＣ، １２３) وASCII نصفي العرض (ABC، 123)، بما فيها المسافة الأيديوغرافية.', fwTo: 'كامل إلى نصفي', fwFrom: 'نصفي إلى كامل',
+      dgx: 'محوّل أنظمة الأرقام', dgxD: 'حوّل الأرقام بين الأرقام الغربية (0-9) والأرقام العربية المشرقية (٠-٩) والأرقام الفارسية (۰-۹) أينما ظهرت في النص.', dgxLat: 'إلى الغربية 0-9', dgxArb: 'إلى العربية ٠-٩', dgxPer: 'إلى الفارسية ۰-۹',
+      thx: 'نص إلى ست عشري والعكس', thxD: 'بايتات UTF-8 للنص كأرقام ست عشرية، أو البايتات الست عشرية إلى نص.', thxTo: 'نص إلى hex', thxFrom: 'hex إلى نص', thxUp: 'أحرف كبيرة', thxErr: 'hex غير صالح: ',
+      tbn: 'نص إلى ثنائي والعكس', tbnD: 'بايتات UTF-8 للنص كمجموعات ثنائية من ٨ بتات، أو الثنائي إلى نص.', tbnTo: 'نص إلى ثنائي', tbnFrom: 'ثنائي إلى نص', tbnErr: 'ثنائي غير صالح: ',
+      rot: 'ROT13 / شيفرة قيصر', rotD: 'إزاحة الأحرف N مواضع في الأبجدية. ROT13 (إزاحة ١٣) عكس نفسه. الأرقام والرموز لا تتغير. هذه تعمية وليست تشفيرًا.', rotShift: 'الإزاحة (1-25)', rotBtn: 'طبّق الإزاحة', rot13: 'ROT13',
+      qp: 'ترميز Quoted-printable وفكه', qpD: 'ترميز البريد الإلكتروني: نص UTF-8 إلى quoted-printable بمحارف =XX وفواصل أسطر مرنة عند ٧٦ عمودًا، أو العودة إلى نص.', qpEnc: 'رمّز', qpDec: 'فك', qpErr: 'تعذّر الفك: ',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
@@ -11248,6 +11290,167 @@
     wrap.appendChild(pgvOut);
     wrap.appendChild(el('p', { class: 'muted', text: S.pgeLic, style: 'font-size:.8em' }));
 
+    /* ---- wave-12 cards ---- */
+    function w12ta(aria) { return el('textarea', { class: 'dt', placeholder: S.phText, 'aria-label': aria }); }
+    function w12out() { return el('div', { class: 'dtout', 'aria-live': 'polite' }); }
+    function w12chk(labelText, checked) { var c = el('input', { type: 'checkbox' }); c.checked = !!checked; return { cb: c, node: el('label', { class: 'dtrow', style: 'gap:.35em' }, [c, el('span', { text: labelText })]) }; }
+
+    var wslIn = w12ta(S.wsl), wslOut = w12out();
+    wrap.appendChild(el('h2', { text: S.wsl }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.wslD }));
+    wrap.appendChild(wslIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var r = wsInspect(wslIn.value); wslOut.classList.remove('err'); wslOut.textContent = S.wslRes.replace('{lines}', r.lines).replace('{kind}', r.kind).replace('{crlf}', r.crlf).replace('{lf}', r.lf).replace('{cr}', r.cr).replace('{tabs}', r.tabs).replace('{trailing}', r.trailing); }, text: S.wslBtn }),
+      el('button', { onclick: function () { wslOut.classList.remove('err'); wslOut.textContent = wsVisible(wslIn.value); }, text: S.wslShow }),
+      el('button', { onclick: function () { wslOut.classList.remove('err'); wslOut.textContent = wsConvert(wslIn.value, 'lf'); }, text: S.wslLf }),
+      el('button', { onclick: function () { wslOut.classList.remove('err'); wslOut.textContent = wsConvert(wslIn.value, 'crlf'); }, text: S.wslCrlf })
+    ]));
+    wrap.appendChild(wslOut);
+
+    var rrpPat = el('input', { class: 'dt', type: 'text', placeholder: S.rrpPat, 'aria-label': S.rrpPat, dir: 'ltr' });
+    var rrpFl = el('input', { class: 'dt', type: 'text', placeholder: S.rrpFlags, 'aria-label': S.rrpFlags, dir: 'ltr', style: 'max-width:9em', value: 'g' });
+    var rrpRep = el('input', { class: 'dt', type: 'text', placeholder: S.rrpRep, 'aria-label': S.rrpRep, dir: 'ltr' });
+    var rrpIn = w12ta(S.rrp), rrpOut = w12out(), rrpCnt = el('p', { class: 'muted' });
+    wrap.appendChild(el('h2', { text: S.rrp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.rrpD }));
+    wrap.appendChild(rrpPat);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [rrpFl, rrpRep]));
+    wrap.appendChild(rrpIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var r = rrReplace(rrpIn.value, rrpPat.value, rrpFl.value || 'g', rrpRep.value); show(rrpOut, r, S.rrpErr); rrpCnt.textContent = r.ok ? S.rrpCount.replace('{n}', r.count) : ''; }, text: S.rrpBtn })
+    ]));
+    wrap.appendChild(rrpOut); wrap.appendChild(rrpCnt);
+
+    var l2cIn = w12ta(S.l2c), l2cOut = w12out();
+    var l2cDel = el('input', { class: 'dt', type: 'text', value: ', ', 'aria-label': S.l2cDelim, dir: 'ltr', style: 'max-width:6em' });
+    var l2cQ = el('select', { class: 'dt', 'aria-label': S.l2cQuote }, [el('option', { value: 'none', text: S.l2cNo }), el('option', { value: 'single', text: S.l2cSq }), el('option', { value: 'double', text: S.l2cDq })]);
+    var l2cSql = w12chk(S.l2cSql, false);
+    wrap.appendChild(el('h2', { text: S.l2c }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.l2cD }));
+    wrap.appendChild(l2cIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [l2cDel, l2cQ, l2cSql.node]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var r = linesToComma(l2cIn.value, { delim: l2cDel.value, quote: l2cQ.value, sqlIn: l2cSql.cb.checked, skipEmpty: true }); show(l2cOut, r, S.l2cErr); }, text: S.l2cTo }),
+      el('button', { onclick: function () { var r = commaToLines(l2cIn.value); show(l2cOut, r, S.l2cErr); }, text: S.l2cFrom })
+    ]));
+    wrap.appendChild(l2cOut);
+
+    var pfxIn = w12ta(S.pfx), pfxOut = w12out();
+    var pfxPre = el('input', { class: 'dt', type: 'text', placeholder: S.pfxPre, 'aria-label': S.pfxPre });
+    var pfxPost = el('input', { class: 'dt', type: 'text', placeholder: S.pfxPost, 'aria-label': S.pfxPost });
+    var pfxNum = w12chk(S.pfxNum, false);
+    var pfxStart = el('input', { class: 'dt', type: 'number', value: '1', 'aria-label': S.pfxStart, dir: 'ltr', style: 'max-width:6em' });
+    var pfxSep = el('input', { class: 'dt', type: 'text', value: '. ', 'aria-label': S.pfxSep, dir: 'ltr', style: 'max-width:6em' });
+    var pfxSkip = w12chk(S.pfxSkip, true);
+    wrap.appendChild(el('h2', { text: S.pfx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.pfxD }));
+    wrap.appendChild(pfxIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [pfxPre, pfxPost]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [pfxNum.node, pfxStart, pfxSep, pfxSkip.node]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var r = pfxLines(pfxIn.value, { pre: pfxPre.value, post: pfxPost.value, num: pfxNum.cb.checked, start: parseInt(pfxStart.value, 10) || 1, numSep: pfxSep.value, skipEmpty: pfxSkip.cb.checked }); show(pfxOut, r, S.pfxErr); }, text: S.pfxBtn })
+    ]));
+    wrap.appendChild(pfxOut);
+
+    var wfqIn = w12ta(S.wfq), wfqOut = w12out();
+    var wfqMin = el('input', { class: 'dt', type: 'number', value: '1', min: '1', 'aria-label': S.wfqMin, dir: 'ltr', style: 'max-width:6em' });
+    var wfqCase = w12chk(S.wfqCase, false);
+    wrap.appendChild(el('h2', { text: S.wfq }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.wfqD }));
+    wrap.appendChild(wfqIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [wfqMin, wfqCase.node, el('button', { onclick: function () { var r = wordFreq(wfqIn.value, { minLen: parseInt(wfqMin.value, 10) || 1, caseSensitive: wfqCase.cb.checked, limit: 200 }); wfqOut.classList.remove('err'); wfqOut.textContent = S.wfqHead.replace('{total}', r.total).replace('{unique}', r.unique).replace('{shown}', r.rows.length) + '\n' + r.rows.map(function (x) { return x[0] + '\t' + x[1]; }).join('\n'); }, text: S.wfqBtn })]));
+    wrap.appendChild(wfqOut);
+
+    var diaIn = w12ta(S.dia), diaOut = w12out();
+    wrap.appendChild(el('h2', { text: S.dia }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.diaD }));
+    wrap.appendChild(diaIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [el('button', { onclick: function () { diaOut.classList.remove('err'); diaOut.textContent = stripDiacritics(diaIn.value); }, text: S.diaBtn })]));
+    wrap.appendChild(diaOut);
+
+    var smqIn = w12ta(S.smq), smqOut = w12out();
+    wrap.appendChild(el('h2', { text: S.smq }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.smqD }));
+    wrap.appendChild(smqIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { smqOut.classList.remove('err'); smqOut.textContent = smartToStraight(smqIn.value); }, text: S.smqTo }),
+      el('button', { onclick: function () { smqOut.classList.remove('err'); smqOut.textContent = straightToSmart(smqIn.value); }, text: S.smqFrom })
+    ]));
+    wrap.appendChild(smqOut);
+
+    var invIn = w12ta(S.inv), invOut = w12out();
+    wrap.appendChild(el('h2', { text: S.inv }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.invD }));
+    wrap.appendChild(invIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { var r = invisScan(invIn.value); invOut.classList.remove('err'); invOut.textContent = r.total === 0 ? S.invNone : S.invFound.replace('{n}', r.total) + '\n' + r.items.map(function (it) { return 'U+' + it.hex + '  ' + it.name + '  x' + it.count; }).join('\n'); }, text: S.invBtn }),
+      el('button', { onclick: function () { invOut.classList.remove('err'); invOut.textContent = invisStrip(invIn.value); }, text: S.invStrip })
+    ]));
+    wrap.appendChild(invOut);
+
+    var fwIn = w12ta(S.fw), fwOut = w12out();
+    wrap.appendChild(el('h2', { text: S.fw }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fwD }));
+    wrap.appendChild(fwIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { fwOut.classList.remove('err'); fwOut.textContent = fwToHw(fwIn.value); }, text: S.fwTo }),
+      el('button', { onclick: function () { fwOut.classList.remove('err'); fwOut.textContent = hwToFw(fwIn.value); }, text: S.fwFrom })
+    ]));
+    wrap.appendChild(fwOut);
+
+    var dgxIn = w12ta(S.dgx), dgxOut = w12out();
+    wrap.appendChild(el('h2', { text: S.dgx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.dgxD }));
+    wrap.appendChild(dgxIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { dgxOut.classList.remove('err'); dgxOut.textContent = digitsConvert(dgxIn.value, 'lat'); }, text: S.dgxLat }),
+      el('button', { onclick: function () { dgxOut.classList.remove('err'); dgxOut.textContent = digitsConvert(dgxIn.value, 'arb'); }, text: S.dgxArb }),
+      el('button', { onclick: function () { dgxOut.classList.remove('err'); dgxOut.textContent = digitsConvert(dgxIn.value, 'per'); }, text: S.dgxPer })
+    ]));
+    wrap.appendChild(dgxOut);
+
+    var thxIn = w12ta(S.thx), thxOut = w12out();
+    var thxUp = w12chk(S.thxUp, false);
+    wrap.appendChild(el('h2', { text: S.thx }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.thxD }));
+    wrap.appendChild(thxIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [thxUp.node,
+      el('button', { onclick: function () { show(thxOut, textToHex(thxIn.value, { upper: thxUp.cb.checked }), S.thxErr); }, text: S.thxTo }),
+      el('button', { onclick: function () { show(thxOut, hexToText(thxIn.value), S.thxErr); }, text: S.thxFrom })
+    ]));
+    wrap.appendChild(thxOut);
+
+    var tbnIn = w12ta(S.tbn), tbnOut = w12out();
+    wrap.appendChild(el('h2', { text: S.tbn }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.tbnD }));
+    wrap.appendChild(tbnIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { show(tbnOut, textToBin(tbnIn.value), S.tbnErr); }, text: S.tbnTo }),
+      el('button', { onclick: function () { show(tbnOut, binToText(tbnIn.value), S.tbnErr); }, text: S.tbnFrom })
+    ]));
+    wrap.appendChild(tbnOut);
+
+    var rotIn = w12ta(S.rot), rotOut = w12out();
+    var rotN = el('input', { class: 'dt', type: 'number', value: '13', min: '1', max: '25', 'aria-label': S.rotShift, dir: 'ltr', style: 'max-width:6em' });
+    wrap.appendChild(el('h2', { text: S.rot }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.rotD }));
+    wrap.appendChild(rotIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [rotN,
+      el('button', { onclick: function () { rotOut.classList.remove('err'); rotOut.textContent = caesar(rotIn.value, parseInt(rotN.value, 10) || 13); }, text: S.rotBtn }),
+      el('button', { onclick: function () { rotOut.classList.remove('err'); rotOut.textContent = caesar(rotIn.value, 13); }, text: S.rot13 })
+    ]));
+    wrap.appendChild(rotOut);
+
+    var qpIn = w12ta(S.qp), qpOut = w12out();
+    wrap.appendChild(el('h2', { text: S.qp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.qpD }));
+    wrap.appendChild(qpIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { onclick: function () { show(qpOut, qpEncode(qpIn.value), S.qpErr); }, text: S.qpEnc }),
+      el('button', { onclick: function () { show(qpOut, qpDecode(qpIn.value), S.qpErr); }, text: S.qpDec })
+    ]));
+    wrap.appendChild(qpOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -11353,6 +11556,230 @@
     return wrap;
   }
 
+  /* ---- wave-12: whitespace & line endings ---- */
+  function wsInspect(t) {
+    var crlf = (t.match(/\r\n/g) || []).length;
+    var allNl = (t.match(/\n/g) || []).length;
+    var allCr = (t.match(/\r/g) || []).length;
+    var lf = allNl - crlf, lone = allCr - crlf;
+    var tabs = (t.match(/\t/g) || []).length;
+    var lines = t.split(/\r\n|\n|\r/), trailing = 0;
+    for (var i = 0; i < lines.length; i++) if (/[ \t]$/.test(lines[i])) trailing++;
+    var kinds = (crlf ? 1 : 0) + (lone ? 1 : 0) + (lf ? 1 : 0);
+    var kind = kinds === 0 ? 'none' : (kinds > 1 ? 'mixed' : (crlf ? 'CRLF' : (lf ? 'LF' : 'CR')));
+    return { ok: true, crlf: crlf, lf: lf, cr: lone, tabs: tabs, trailing: trailing, lines: lines.length, mixed: kinds > 1, kind: kind };
+  }
+  function wsConvert(t, e) {
+    var n = t.replace(/\r\n|\r/g, '\n');
+    return e === 'crlf' ? n.replace(/\n/g, '\r\n') : n;
+  }
+  function wsVisible(t) {
+    return t.replace(/\t/g, '\u21e5').replace(/ /g, '\u00b7').replace(/\r\n/g, '\u00b6\r\n').replace(/\r/g, '\u00b6\r').replace(/\n/g, '\u00b6\n');
+  }
+  /* ---- wave-12: regex find & replace ---- */
+  function rrReplace(t, pat, flags, repl) {
+    if (flags.indexOf('g') < 0) flags += 'g';
+    var re;
+    try { re = new RegExp(pat, flags); } catch (e) { return { ok: false, err: String(e.message || e) }; }
+    return rrReplace2(t, re, repl);
+  }
+  function rrReplace2(t, re, repl) {
+    var count = 0;
+    var out = t.replace(re, function () {
+      count++;
+      var args = Array.prototype.slice.call(arguments);
+      var groups = args.slice(1, args.length - 2);
+      return repl.replace(/\$(\$|&|\d+)/g, function (whole, g) {
+        if (g === '$') return '$';
+        if (g === '&') return args[0];
+        var v = groups[+g - 1];
+        return v === undefined ? whole : v;
+      });
+    });
+    return { ok: true, out: out, count: count };
+  }
+  /* ---- wave-12: lines <-> comma-separated ---- */
+  function linesToComma(t, o) {
+    var lines = t.split(/\r\n|\n|\r/);
+    if (o.skipEmpty) lines = lines.filter(function (l) { return l.trim() !== ''; });
+    var q = o.quote === 'single' ? "'" : (o.quote === 'double' ? '"' : '');
+    var body = lines.map(function (l) { return q + l.trim() + q; }).join(o.delim || ', ');
+    if (o.sqlIn) body = '(' + body + ')';
+    return { ok: true, out: body, count: lines.length };
+  }
+  function l2cSplitLine(line, delim) {
+    var cells = [], cur = '', inQ = false, i = 0, c;
+    while (i < line.length) {
+      c = line[i];
+      if (inQ) {
+        if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i += 2; continue; } inQ = false; i++; continue; }
+        cur += c; i++; continue;
+      }
+      if (c === '"') { inQ = true; i++; continue; }
+      if (c === delim) { cells.push(cur); cur = ''; i++; continue; }
+      cur += c; i++;
+    }
+    cells.push(cur);
+    return cells;
+  }
+  function commaToLines(t) {
+    var firstLine = t.split('\n')[0] || '';
+    var counts = [',', ';', '\t'].map(function (d) { return firstLine.split(d).length; });
+    var delim = [',', ';', '\t'][counts.indexOf(Math.max.apply(null, counts))];
+    var lines = t.split(/\r\n|\n|\r/), out = [];
+    lines.forEach(function (line) {
+      l2cSplitLine(line, delim).forEach(function (p) {
+        var s = p.trim(); var m = /^(["'])([\s\S]*)\1$/.exec(s);
+        s = m ? m[2] : s;
+        if (s !== '') out.push(s);
+      });
+    });
+    return { ok: true, out: out.join('\n'), count: out.length };
+  }
+  /* ---- wave-12: prefix/suffix/number lines ---- */
+  function pfxLines(t, o) {
+    var lines = t.split(/\r\n|\n|\r/), n = o.start || 1, out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      if (l === '' && o.skipEmpty) { out.push(l); continue; }
+      out.push((o.num ? String(n++) + o.numSep : '') + (o.pre || '') + l + (o.post || ''));
+    }
+    return { ok: true, out: out.join('\n') };
+  }
+  /* ---- wave-12: word frequency ---- */
+  function wordFreq(t, o) {
+    var src = o.caseSensitive ? t : t.toLowerCase();
+    var words = src.match(/[\p{L}\p{N}''\u2019_-]+/gu) || [];
+    var map = {}, i, w;
+    for (i = 0; i < words.length; i++) { w = words[i]; if (w.length < (o.minLen || 1)) continue; map[w] = (map[w] || 0) + 1; }
+    var arr = Object.keys(map).map(function (k) { return [k, map[k]]; });
+    arr.sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); });
+    return { ok: true, total: words.length, unique: arr.length, rows: arr.slice(0, o.limit || 200) };
+  }
+  /* ---- wave-12: diacritics ---- */
+  var DIA_MAP = { '\u0142': 'l', '\u0141': 'L', '\u00f8': 'o', '\u00d8': 'O', '\u0111': 'd', '\u0110': 'D', '\u00e6': 'ae', '\u00c6': 'AE', '\u0153': 'oe', '\u0152': 'OE', '\u00df': 'ss', '\u00fe': 'th', '\u00de': 'TH', '\u00f0': 'd', '\u00d0': 'D' };
+  function stripDiacritics(t) {
+    return t.replace(/[\u0142\u0141\u00f8\u00d8\u0111\u0110\u00e6\u00c6\u0153\u0152\u00df\u00fe\u00de\u00f0\u00d0]/g, function (c) { return DIA_MAP[c]; }).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  /* ---- wave-12: smart quotes <-> straight ---- */
+  function smartToStraight(t) {
+    return t.replace(/[\u2018\u2019\u201a\u2039\u203a\u2032`]/g, "'").replace(/[\u201c\u201d\u201e\u00ab\u00bb\u2033]/g, '"').replace(/[\u2013\u2014\u2015]/g, '-').replace(/\u2026/g, '...');
+  }
+  function straightToSmart(t) {
+    var s = t.replace(/\.\.\./g, '\u2026').replace(/---/g, '\u2014').replace(/--/g, '\u2013');
+    var out = '', i, c, prev;
+    for (i = 0; i < s.length; i++) {
+      c = s[i]; prev = i ? s[i - 1] : ' ';
+      if (c === '"') out += /[\s(\[{\u2014\u2013-]/.test(prev) ? '\u201c' : '\u201d';
+      else if (c === "'") out += /\w/.test(prev) && /\w/.test(s[i + 1] || '') ? '\u2019' : (/[\s(\[{\u2014\u2013-]/.test(prev) ? '\u2018' : '\u2019');
+      else out += c;
+    }
+    return out;
+  }
+  /* ---- wave-12: invisible / zero-width characters ---- */
+  var INVIS_NAMES = { '00A0': 'no-break space', '00AD': 'soft hyphen', '034F': 'combining grapheme joiner', '115F': 'Hangul choseong filler', '1160': 'Hangul jungseong filler', '17B4': 'Khmer vowel inherent AQ', '17B5': 'Khmer vowel inherent AA', '180E': 'Mongolian vowel separator', '2000': 'en quad', '2001': 'em quad', '2002': 'en space', '2003': 'em space', '2004': 'three-per-em space', '2005': 'four-per-em space', '2006': 'six-per-em space', '2007': 'figure space', '2008': 'punctuation space', '2009': 'thin space', '200A': 'hair space', '200B': 'zero-width space', '200C': 'zero-width non-joiner', '200D': 'zero-width joiner', '200E': 'left-to-right mark', '200F': 'right-to-left mark', '2028': 'line separator', '2029': 'paragraph separator', '202A': 'left-to-right embedding', '202B': 'right-to-left embedding', '202C': 'pop directional formatting', '202D': 'left-to-right override', '202E': 'right-to-left override', '205F': 'medium mathematical space', '2060': 'word joiner', '2061': 'function application', '2062': 'invisible times', '2063': 'invisible separator', '2064': 'invisible plus', '2066': 'left-to-right isolate', '2067': 'right-to-left isolate', '2068': 'first strong isolate', '2069': 'pop directional isolate', '3000': 'ideographic space', '3164': 'Hangul filler', 'FEFF': 'byte order mark / zero-width no-break space' };
+  function invisScan(t) {
+    var counts = {}, total = 0, i, hex;
+    for (i = 0; i < t.length; i++) {
+      hex = ('000' + t.charCodeAt(i).toString(16).toUpperCase()).slice(-4);
+      if (INVIS_NAMES[hex] || /^E0[0-1][0-9A-F]$/.test(hex)) {
+        var key = /^E0[0-1][0-9A-F]$/.test(hex) && !INVIS_NAMES[hex] ? 'tag character U+' + hex : INVIS_NAMES[hex];
+        if (!counts[key]) counts[key] = { name: key, hex: hex, count: 0 };
+        counts[key].count++; total++;
+      }
+    }
+    var items = Object.keys(counts).map(function (k) { return counts[k]; });
+    items.sort(function (a, b) { return b.count - a.count; });
+    return { ok: true, total: total, items: items };
+  }
+  function invisStrip(t) {
+    var out = '', i, hex;
+    for (i = 0; i < t.length; i++) {
+      hex = ('000' + t.charCodeAt(i).toString(16).toUpperCase()).slice(-4);
+      if (INVIS_NAMES[hex] || /^E0[0-1][0-9A-F]$/.test(hex)) continue;
+      out += t[i];
+    }
+    return out;
+  }
+  /* ---- wave-12: full-width <-> half-width ---- */
+  function fwToHw(t) {
+    var out = '', i, c;
+    for (i = 0; i < t.length; i++) { c = t.charCodeAt(i); if (c === 0x3000) out += ' '; else if (c >= 0xFF01 && c <= 0xFF5E) out += String.fromCharCode(c - 0xFEE0); else out += t[i]; }
+    return out;
+  }
+  function hwToFw(t) {
+    var out = '', i, c;
+    for (i = 0; i < t.length; i++) { c = t.charCodeAt(i); if (c === 0x20) out += '\u3000'; else if (c >= 0x21 && c <= 0x7E) out += String.fromCharCode(c + 0xFEE0); else out += t[i]; }
+    return out;
+  }
+  /* ---- wave-12: digit systems ---- */
+  var DGX_SETS = { lat: '0123456789', arb: '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669', per: '\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9' };
+  function digitsConvert(t, target) {
+    var to = DGX_SETS[target] || DGX_SETS.lat, rev = {}, s, d;
+    Object.keys(DGX_SETS).forEach(function (k) { var set = DGX_SETS[k]; for (var i = 0; i < 10; i++) rev[set[i]] = i; });
+    var out = '';
+    for (var i = 0; i < t.length; i++) { d = rev[t[i]]; out += (d === undefined ? t[i] : to[d]); }
+    return out;
+  }
+  /* ---- wave-12: text <-> hex / binary ---- */
+  function textToHex(t, o) {
+    var b = new TextEncoder().encode(t), parts = [];
+    for (var i = 0; i < b.length; i++) { var h = b[i].toString(16); parts.push((o.upper ? h.toUpperCase() : h.padStart(2, '0')).padStart(2, o.upper ? '0' : '0')); }
+    return { ok: true, out: parts.join(o.sep === undefined ? ' ' : o.sep) };
+  }
+  function hexToText(h) {
+    var clean = h.replace(/[^0-9a-fA-F]/g, '');
+    if (clean.length % 2) return { ok: false, err: 'Odd number of hex digits' };
+    var b = new Uint8Array(clean.length / 2);
+    for (var i = 0; i < b.length; i++) b[i] = parseInt(clean.substr(i * 2, 2), 16);
+    return { ok: true, out: new TextDecoder('utf-8').decode(b) };
+  }
+  function textToBin(t) {
+    var b = new TextEncoder().encode(t), parts = [];
+    for (var i = 0; i < b.length; i++) parts.push(('0000000' + b[i].toString(2)).slice(-8));
+    return { ok: true, out: parts.join(' ') };
+  }
+  function binToText(s) {
+    var clean = s.replace(/[^01]/g, '');
+    if (clean.length % 8) return { ok: false, err: 'Not a whole number of bytes (' + clean.length + ' bits)' };
+    var b = new Uint8Array(clean.length / 8);
+    for (var i = 0; i < b.length; i++) b[i] = parseInt(clean.substr(i * 8, 8), 2);
+    return { ok: true, out: new TextDecoder('utf-8').decode(b) };
+  }
+  /* ---- wave-12: Caesar / ROT13 ---- */
+  function caesar(t, n) {
+    n = ((n % 26) + 26) % 26;
+    return t.replace(/[a-z]/g, function (c) { return String.fromCharCode((c.charCodeAt(0) - 97 + n) % 26 + 97); }).replace(/[A-Z]/g, function (c) { return String.fromCharCode((c.charCodeAt(0) - 65 + n) % 26 + 65); });
+  }
+  /* ---- wave-12: quoted-printable ---- */
+  function qpEncode(t) {
+    var b = new TextEncoder().encode(t), raw = '', i, c;
+    for (i = 0; i < b.length; i++) {
+      c = b[i];
+      if ((c >= 33 && c <= 60) || (c >= 62 && c <= 126)) raw += String.fromCharCode(c);
+      else if (c === 32 || c === 9) raw += String.fromCharCode(c);
+      else if (c === 10) raw += '\r\n';
+      else raw += '=' + ('0' + c.toString(16).toUpperCase()).slice(-2);
+    }
+    var lines = raw.split('\r\n'), out = [];
+    lines.forEach(function (ln) {
+      while (ln.length > 75) { out.push(ln.slice(0, 75) + '='); ln = ln.slice(75); }
+      ln = ln.replace(/[ \t]+$/, function (m) { return m.replace(/ /g, '=20').replace(/\t/g, '=09'); });
+      out.push(ln);
+    });
+    return { ok: true, out: out.join('\r\n') };
+  }
+  function qpDecode(s) {
+    var joined = s.replace(/=(\r\n|\n)/g, '');
+    var bytes = [], i;
+    for (i = 0; i < joined.length; i++) {
+      if (joined[i] === '=' && /^[0-9a-fA-F]{2}$/.test(joined.substr(i + 1, 2))) { bytes.push(parseInt(joined.substr(i + 1, 2), 16)); i += 2; }
+      else if (joined[i] === '=') return { ok: false, err: 'Bad =XX escape at offset ' + i };
+      else bytes.push(joined.charCodeAt(i) & 0xff);
+    }
+    return { ok: true, out: new TextDecoder('utf-8').decode(new Uint8Array(bytes)) };
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -11405,5 +11832,6 @@
            urlParseParts: urlParseParts, hotpCode: hotpCode, totpCode: totpCode, passwordStrength: passwordStrength,
            uuid7: uuid7, idInfo: idInfo, contrastRatio: contrastRatio, HTTP_STATUS: HTTP_STATUS, httpStatusRows: httpStatusRows,
            jsonToCode: jsonToCode, jwtVerifyHs256: jwtVerifyHs256, pemWrap: pemWrap, rsaKeyPairPEM: rsaKeyPairPEM,
+           wsInspect: wsInspect, wsConvert: wsConvert, wsVisible: wsVisible, rrReplace: rrReplace, linesToComma: linesToComma, commaToLines: commaToLines, pfxLines: pfxLines, wordFreq: wordFreq, stripDiacritics: stripDiacritics, smartToStraight: smartToStraight, straightToSmart: straightToSmart, invisScan: invisScan, invisStrip: invisStrip, fwToHw: fwToHw, hwToFw: hwToFw, digitsConvert: digitsConvert, textToHex: textToHex, hexToText: hexToText, textToBin: textToBin, binToText: binToText, caesar: caesar, qpEncode: qpEncode, qpDecode: qpDecode,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

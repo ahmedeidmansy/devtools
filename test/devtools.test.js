@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 133, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 147, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 133);
+assert.strictEqual(D.TOOLS_META.length, 147);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 133);
+assert.strictEqual(D.TOOLS_META.length, 147);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2129,3 +2129,108 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(/GNU GENERAL PUBLIC LICENSE/.test(gplTxt), 'GPL-3.0 text shipped');
   console.log('openpgp vendored tools ok');
 })().catch(function (e) { console.error(e); process.exit(1); });
+
+// ---- wave-12 additions ----
+{
+  // whitespace & line endings
+  let w = D.wsInspect('a\r\nb\nc');
+  assert.strictEqual(w.kind, 'mixed'); assert.strictEqual(w.crlf, 1); assert.strictEqual(w.lf, 1); assert.strictEqual(w.mixed, true);
+  w = D.wsInspect('a\r\nb\r\n');
+  assert.strictEqual(w.kind, 'CRLF'); assert.strictEqual(w.mixed, false);
+  w = D.wsInspect('no endings');
+  assert.strictEqual(w.kind, 'none'); assert.strictEqual(w.lines, 1);
+  w = D.wsInspect('x \ny\t\n');
+  assert.strictEqual(w.trailing, 2); assert.strictEqual(w.tabs, 1);
+  assert.strictEqual(D.wsConvert('a\r\nb\rc\nd', 'crlf'), 'a\r\nb\r\nc\r\nd');
+  assert.strictEqual(D.wsConvert('a\r\nb\rc\nd', 'lf'), 'a\nb\nc\nd');
+  assert.ok(D.wsVisible('a b\tc\n').indexOf('\u00b7') >= 0 && D.wsVisible('a b\tc\n').indexOf('\u21e5') >= 0);
+
+  // regex replace
+  let r = D.rrReplace('abc-123 def-456', '(\\w+)-(\\d+)', '', '$2:$1');
+  assert.ok(r.ok); assert.strictEqual(r.out, '123:abc 456:def'); assert.strictEqual(r.count, 2);
+  r = D.rrReplace('aaa', 'a', '', '$$$&x');
+  assert.ok(r.ok); assert.strictEqual(r.out, '$ax$ax$ax');
+  r = D.rrReplace('aaa', 'a', '', '$1z');
+  assert.strictEqual(r.out, '$1z$1z$1z'); // unknown group left as-is, native JS semantics
+  r = D.rrReplace('one two', '(', '', 'x');
+  assert.strictEqual(r.ok, false);
+
+  // lines <-> comma
+  r = D.linesToComma('a\nb\n\nc', { delim: ',', quote: 'single', sqlIn: true, skipEmpty: true });
+  assert.strictEqual(r.out, "('a','b','c')"); assert.strictEqual(r.count, 3);
+  r = D.commaToLines("'a', 'b',\"c,d\"");
+  assert.strictEqual(r.out, 'a\nb\nc,d'); // RFC 4180 quoting protects quoted commas
+  r = D.commaToLines('a, b, c');
+  assert.strictEqual(r.out, 'a\nb\nc');
+
+  // prefix/suffix/number
+  r = D.pfxLines('a\n\nb', { pre: '- ', post: ';', num: true, start: 3, numSep: ') ', skipEmpty: true });
+  assert.strictEqual(r.out, '3) - a;\n\n4) - b;');
+
+  // word frequency
+  r = D.wordFreq('Bob bob BOB, alice! مرحبا مرحبا', { minLen: 1, limit: 10 });
+  assert.strictEqual(r.rows[0][0], 'bob'); assert.strictEqual(r.rows[0][1], 3);
+  assert.strictEqual(r.rows[1][0], 'مرحبا'); assert.strictEqual(r.rows[1][1], 2);
+  r = D.wordFreq('a ab abc', { minLen: 2, limit: 10 });
+  assert.strictEqual(r.unique, 2);
+
+  // diacritics
+  assert.strictEqual(D.stripDiacritics('Crème brûlée, Łódź, Søren, ß, مرحبا'), 'Creme brulee, Lodz, Soren, ss, مرحبا');
+
+  // smart quotes
+  assert.strictEqual(D.smartToStraight('\u201cHi\u201d \u2014 it\u2019s\u2026'), '"Hi" - it\'s...');
+  assert.strictEqual(D.straightToSmart('"Hi" -- it\'s...'), '\u201cHi\u201d \u2013 it\u2019s\u2026');
+
+  // invisible chars
+  let inv = D.invisScan('a\u200bb\u202ec');
+  assert.strictEqual(inv.total, 2);
+  assert.ok(inv.items.some(function (x) { return x.hex === '202E'; }));
+  assert.strictEqual(D.invisStrip('a\u200bb\u202ec'), 'abc');
+  assert.strictEqual(D.invisScan('plain text').total, 0);
+
+  // full/half width
+  assert.strictEqual(D.fwToHw('\uff21\uff22\uff13\u3000x'), 'AB3 x');
+  assert.strictEqual(D.hwToFw('AB3 x'), '\uff21\uff22\uff13\u3000\uff58');
+
+  // digit systems
+  assert.strictEqual(D.digitsConvert('42 \u0664\u0662 \u06f4', 'lat'), '42 42 4');
+  assert.strictEqual(D.digitsConvert('42', 'arb'), '\u0664\u0662');
+  assert.strictEqual(D.digitsConvert('\u0664\u0662', 'per'), '\u06f4\u06f2');
+
+  // text <-> hex / binary
+  assert.strictEqual(D.textToHex('ab', {}).out, '61 62');
+  assert.strictEqual(D.textToHex('ab', { upper: true }).out, '61 62');
+  assert.strictEqual(D.textToHex('a', { upper: true }).out, '61');
+  assert.strictEqual(D.hexToText('61 62').out, 'ab');
+  assert.strictEqual(D.hexToText('616').ok, false);
+  assert.strictEqual(D.hexToText(D.textToHex('مرحبا', {}).out).out, 'مرحبا');
+  assert.strictEqual(D.textToBin('a').out, '01100001');
+  assert.strictEqual(D.binToText('01100001 01100010').out, 'ab');
+  assert.strictEqual(D.binToText('0110000').ok, false);
+
+  // caesar / rot13
+  assert.strictEqual(D.caesar('abc XYZ', 1), 'bcd YZA');
+  assert.strictEqual(D.caesar(D.caesar('Hello-123', 13), 13), 'Hello-123');
+  assert.strictEqual(D.caesar('abc', -1), 'zab');
+
+  // quoted-printable
+  let q = D.qpEncode('plain');
+  assert.strictEqual(q.out, 'plain');
+  q = D.qpEncode('a=b');
+  assert.strictEqual(q.out, 'a=3Db');
+  q = D.qpEncode('مرحبا');
+  assert.strictEqual(D.qpDecode(q.out).out, 'مرحبا');
+  const longLine = 'x'.repeat(200);
+  q = D.qpEncode(longLine);
+  assert.ok(q.out.split('\r\n').every(function (l) { return l.length <= 76; }), 'soft breaks at 76');
+  assert.strictEqual(D.qpDecode(q.out).out, longLine);
+  assert.strictEqual(D.qpDecode('a=zz').ok, false);
+  assert.strictEqual(D.qpDecode('trailing space =20').out, 'trailing space  ');
+
+  // STR key coverage for wave-12 cards
+  ['wsl','rrp','l2c','pfx','wfq','dia','smq','inv','fw','dgx','thx','tbn','rot','qp'].forEach(function (k) {
+    assert.ok(typeof D.STR.en[k] === 'string' && D.STR.en[k].length > 3, 'en.' + k);
+    assert.ok(typeof D.STR.ar[k] === 'string' && D.STR.ar[k].length > 3, 'ar.' + k);
+  });
+  console.log('wave-12 additions ok');
+}

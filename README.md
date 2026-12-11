@@ -107,6 +107,20 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - JavaScript formatter (Prettier 3.4.2, MIT, vendored and lazy-loaded; offline use after first load depends on the browser's service worker cache)
 - OpenPGP encrypt: encrypt a message to a recipient's public key (OpenPGP.js 6.3.3, LGPL-3.0, vendored with license text and source in vendor/openpgp/; public keys only, no private keys requested or stored)
 - OpenPGP detached signature verify: check a detached signature against the exact data and the signer's public key; reports validity and key ID, not identity or trust
+- Whitespace and line endings: inspect LF/CRLF/CR, tabs and trailing spaces, show visible marks, convert endings
+- Regex find and replace: JavaScript replacement semantics with $1 groups, $& and $$
+- Lines to comma-separated and back: quoting options and SQL IN wrapping; quoted commas handled per RFC 4180
+- Prefix, suffix and number lines
+- Word frequency counter (Unicode-aware, top 200)
+- Remove diacritics (accented Latin to plain; non-Latin scripts untouched)
+- Smart quotes and dashes: typographic <-> straight ASCII
+- Invisible character finder: zero-width, joiners, bidi controls and BOM scan and strip (Trojan Source check)
+- Full-width / half-width converter (CJK forms and ideographic space)
+- Digit system converter: Western, Arabic-Indic and Persian digits anywhere in text
+- Text to hex and back (UTF-8)
+- Text to binary and back (UTF-8)
+- ROT13 / Caesar cipher
+- Quoted-printable encode / decode (RFC email encoding, 76-column soft breaks)
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule
