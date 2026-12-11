@@ -3638,6 +3638,10 @@
     { search: 'matrix transpose determinant linear algebra JSON' },
     { search: 'combinations permutations choose binomial exact big integer' },
     { search: 'linear interpolation extrapolation two points estimate lerp' },
+    { search: 'hreflang alternate link seo international page html' },
+    { search: 'alt attribute image accessibility missing checker HTML' },
+    { search: 'ean-13 gtin checksum barcode product check digit' },
+    { search: 'qr reader decoder image png jpeg webp offline' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7820,6 +7824,20 @@
       w28Unordered: "Unordered (n choose k)",
       w28Ordered: "Ordered (permutations)",
       w28Points: "Five values: x₀ y₀ x₁ y₁ x",
+      w29Hreflang: "Hreflang link builder",
+      w29HreflangD: "Create alternate-link tags from language and absolute URL pairs. Does not verify the linked pages.",
+      w29Alt: "Image alt attribute report",
+      w29AltD: "List missing, empty or present alt attributes in pasted HTML. Empty alt may be intentional. No pages or images are loaded.",
+      w29Ean: "EAN-13 checksum",
+      w29EanD: "Calculate the last digit from 12 product-code digits, or verify a full 13-digit EAN. Does not look up products.",
+      w29Qr: "Read QR code from image",
+      w29QrD: "Read one QR code from a local PNG, JPEG or WebP image. Displays encoded text without opening links.",
+      w29Rows: "Language and URL pairs",
+      w29Html: "HTML source",
+      w29Digits: "12 or 13 digits",
+      w29Read: "Read QR code",
+      w29Image: "Choose a supported image under 10 MB and 16 megapixels.",
+      w29Empty: "QR contains no text.",
       genBtn: 'Generate',
     },
     ar: {
@@ -8410,6 +8428,20 @@
       w28Unordered: "بلا ترتيب (اختيار k من n)",
       w28Ordered: "مرتبة (تباديل)",
       w28Points: "خمس قيم: x₀ y₀ x₁ y₁ x",
+      w29Hreflang: "إنشاء روابط Hreflang",
+      w29HreflangD: "أنشئ وسوم الروابط البديلة من أزواج اللغة والرابط الكامل. لا يفحص الصفحات المرتبطة.",
+      w29Alt: "تقرير سمة alt للصور",
+      w29AltD: "اعرض سمات alt المفقودة أو الفارغة أو الموجودة في HTML. قد تكون القيمة الفارغة مقصودة. لا تُحمّل الصفحات أو الصور.",
+      w29Ean: "رقم التحقق في EAN-13",
+      w29EanD: "احسب الرقم الأخير من 12 رقمًا أو تحقّق من EAN كامل من 13 رقمًا. لا تبحث الأداة عن المنتجات.",
+      w29Qr: "قراءة رمز QR من صورة",
+      w29QrD: "اقرأ رمز QR واحدًا من صورة محلية PNG أو JPEG أو WebP. يظهر النص المشفّر من دون فتح الروابط.",
+      w29Rows: "أزواج اللغة والرابط",
+      w29Html: "مصدر HTML",
+      w29Digits: "12 أو 13 رقمًا",
+      w29Read: "اقرأ رمز QR",
+      w29Image: "اختر صورة مدعومة أقل من 10 ميغابايت و16 ميغابكسل.",
+      w29Empty: "رمز QR لا يحتوي على نص.",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13457,6 +13489,39 @@
     w21Add('w28Choose', [[S.w28NK,'12 4']], [['choose',S.w28Unordered],['permutation',S.w28Ordered]], function(s,m){return combinationsExact(s[0],m);});
     w21Add('w28Lerp', [[S.w28Points,'0 5 10 15 3']], null, function(s){return JSON.stringify(interpolateSamples(s[0]),null,2);});
 
+    w21Add('w29Hreflang', [[S.w29Rows,'en-GB https://example.org/en/\nfr https://example.org/fr/\nx-default https://example.org/']], null, function(s){return staticHreflang(s[0]);});
+    w21Add('w29Alt', [[S.w29Html,'<img src="decorative.png" alt="">\n<img src="photo.png">\n<img src="tree.png" alt="Oak tree">']], null, function(s){return JSON.stringify(pageImageAltReport(s[0],function(html){var t=document.createElement('template');t.innerHTML=html;return t.content;}),null,2);});
+    w21Add('w29Ean', [[S.w29Digits,'400638133393']], null, function(s){return JSON.stringify(productCheckDigit(s[0]),null,2);});
+    (function(){
+      var file=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp', 'aria-label':S.w29Qr});
+      var text=w12out(), generation=0, worker, timer;
+      var button=el('button',{type:'button',text:S.w29Read,onclick:read});
+      function stop(){ if(worker){worker.terminate();worker=null;} clearTimeout(timer); }
+      function reset(){ generation++;stop();button.disabled=false;text.classList.remove('err');text.textContent=''; }
+      function failure(e){stop();button.disabled=false;text.classList.add('err');text.textContent=S.w19Error+e;}
+      async function read(){
+        reset();var selected=file.files[0], id=generation;
+        if(!selected||selected.size>10000000||(!/^image\/(?:png|jpe?g|webp)$/i.test(selected.type)&&!(!selected.type&&/\.(?:png|jpe?g|webp)$/i.test(selected.name)))){failure(S.w29Image);return;}
+        button.disabled=true;
+        try {
+          var im=await createImageBitmap(selected);
+          if(id!==generation){im.close();return;}
+          var w=im.width,h=im.height,c=document.createElement('canvas');
+          if(w*h>16000000||w>12000||h>12000){im.close();throw Error(S.w29Image);}
+          var scale=Math.min(1,Math.sqrt(4000000/(w*h)));c.width=Math.max(1,Math.floor(w*scale));c.height=Math.max(1,Math.floor(h*scale));
+          var cx=c.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(im,0,0,c.width,c.height);im.close();
+          var data=cx.getImageData(0,0,c.width,c.height).data, width=c.width,height=c.height;c.width=c.height=1;
+          worker=new Worker('qr-reader-worker.js');
+          worker.onmessage=function(e){stop();if(e.data.error)failure(e.data.error);else{text.textContent=e.data.text||S.w29Empty;button.disabled=false;}};
+          worker.onerror=function(){failure(S.w19ErrorWorker);};
+          timer=setTimeout(function(){failure(S.w19Timeout);},8000);
+          worker.postMessage({rgba:data,width:width,height:height},[data.buffer]);
+        }catch(e){if(id===generation)failure(e.message);}
+      }
+      file.addEventListener('change',reset);w19Disposers.push(reset);
+      wrap.appendChild(el('h2',{text:S.w29Qr}));wrap.appendChild(el('p',{class:'muted',text:S.w29QrD}));wrap.appendChild(el('div',{class:'dtrow'},[file,button]));wrap.appendChild(text);
+    })();
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -15603,6 +15668,38 @@
     return {value:y,extrapolated:t<0||t>1};
   }
 
+  /* ---- Local identity and page metadata formats ---- */
+  function staticHreflang(text) {
+    if(text.length>30000)throw Error('Input is too long');
+    var seen=new Set(), rows=text.trim().split(/\r?\n/).filter(function(x){return x.trim();});
+    if(!rows.length||rows.length>50)throw Error('Enter 1–50 language and URL rows');
+    return rows.map(function(line){
+      var m=/^\s*(\S+)\s+(\S+)\s*$/.exec(line);if(!m)throw Error('Each row needs a language tag and absolute URL');
+      var lang=m[1].toLowerCase()==='x-default'?'x-default':Intl.getCanonicalLocales(m[1])[0], key=lang.toLowerCase();
+      if(seen.has(key))throw Error('Duplicate language: '+lang);seen.add(key);
+      var u=new URL(m[2]);if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.hash)throw Error('Use HTTP(S) URLs without credentials or fragments');
+      return '<link rel="alternate" hreflang="'+htmlEncode(lang)+'" href="'+htmlEncode(u.href)+'">';
+    }).join('\n');
+  }
+  function pageImageAltReport(source, parse) {
+    if(source.length>100000)throw Error('Input exceeds 100000 characters');
+    // Template contents stay inert: no subresource fetch or custom element upgrade.
+    var container=parse(source), images=Array.from(container.querySelectorAll('img'));
+    var states=images.map(function(img,i){var alt=img.getAttribute('alt');return {index:i+1,status:alt===null?'missing':alt===''?'empty':alt.trim()===''?'whitespace':'present',alt:alt};});
+    return {images:images.length, missing:states.filter(function(x){return x.status==='missing';}).length, entries:states};
+  }
+  function productCheckDigit(value) {
+    var input=String(value).trim();
+    if(!/^\d{12,13}$/.test(input))throw Error('Enter 12 digits to calculate or 13 digits to check an EAN-13');
+    var base=input.slice(0,12), sum=Array.from(base).reduce(function(n,d,i){return n+Number(d)*(i%2?3:1);},0), check=(10-sum%10)%10;
+    return {digits:base+check,checkDigit:check,valid:input.length===13?input[12]===String(check):null};
+  }
+  function localQrImage(rgba,width,height,decode){
+    if(width<1||height<1||width*height>4000000||rgba.length!==width*height*4)throw Error('Invalid or oversized image');
+    var result=decode(rgba,width,height,{inversionAttempts:'attemptBoth'});
+    if(!result)throw Error('No QR code found');return result.data;
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15672,5 +15769,6 @@
            jsonPointerSelect: jsonPointerSelect, pathsToTree: pathsToTree, segmentUnicode: segmentUnicode, jsonApiDocs: jsonApiDocs,
            schemaTsSubset: schemaTsSubset, previewJsonEdits: previewJsonEdits, intlNumberPreview: intlNumberPreview,
            polynomialRoots: polynomialRoots, matrixMath: matrixMath, combinationsExact: combinationsExact, interpolateSamples: interpolateSamples,
+           staticHreflang: staticHreflang, pageImageAltReport: pageImageAltReport, productCheckDigit: productCheckDigit, localQrImage: localQrImage,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

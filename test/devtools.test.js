@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 261, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 265, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 261);
+assert.strictEqual(D.TOOLS_META.length, 265);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 261);
+assert.strictEqual(D.TOOLS_META.length, 265);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2692,4 +2692,14 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.deepStrictEqual(D.interpolateSamples('0 5 10 15 3'),{value:8,extrapolated:false});
   assert.deepStrictEqual(D.interpolateSamples('0 5 10 15 11'),{value:16,extrapolated:true});
   assert.throws(()=>D.interpolateSamples('0 5 0 15 3'));
+}
+
+// Page metadata and QR readback
+{
+  assert.strictEqual(D.staticHreflang('en-gb https://example.org?a=1&b=2'),'<link rel="alternate" hreflang="en-GB" href="https://example.org/?a=1&amp;b=2">');
+  assert.throws(()=>D.staticHreflang('en-US https://a.test/\nEN-us https://b.test/'));
+  assert.throws(()=>D.staticHreflang('en javascript:alert(1)'));
+  assert.deepStrictEqual(D.productCheckDigit('400638133393'),{digits:'4006381333931',checkDigit:1,valid:null});
+  assert.strictEqual(D.productCheckDigit('4006381333930').valid,false);
+  assert.throws(()=>D.localQrImage(new Uint8ClampedArray(4),1,1,()=>null),/No QR/);
 }

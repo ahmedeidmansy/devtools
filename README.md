@@ -206,6 +206,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - JSON Schema to approximate TypeScript types (supported subset), local JSON Patch preview (add/remove/replace/test), and locale-aware number formatting.
 - Send the generated OpenAPI Markdown outline straight to the Markdown table of contents tool.
 - Quadratic roots, matrix transpose/determinant, exact combinations/permutations, and linear interpolation or extrapolation.
+- Local hreflang tag builder, image-alt presence report, EAN-13 checksum, and QR image reader (jsQR 1.4.0, Apache-2.0). Decoded QR text is displayed without opening it.
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule
