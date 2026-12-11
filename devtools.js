@@ -4590,7 +4590,7 @@
   }
 
   var UUID_NIL = '00000000-0000-0000-0000-000000000000';
-  var UUID_MAX = 'ffffffff-ffff-ffff-ffff-ffff-ffffffffffff';
+  var UUID_MAX = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
   function uuidFormat(u, style) {
     u = String(u).trim().toLowerCase();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(u)) return { ok: false, err: 'not a UUID' };

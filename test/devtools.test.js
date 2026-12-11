@@ -2058,7 +2058,10 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
 // ---- UUID formats ----
 (function () {
   assert.strictEqual(D.UUID_NIL, '00000000-0000-0000-0000-000000000000');
-  assert.strictEqual(D.UUID_MAX, 'ffffffff-ffff-ffff-ffff-ffff-ffffffffffff');
+  assert.ok(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(D.UUID_NIL), 'nil shape');
+  assert.ok(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(D.UUID_MAX), 'max shape');
+  assert.ok(D.idInfo(D.UUID_MAX).ok, 'max inspects');
+  assert.strictEqual(D.uuidFormat(D.UUID_MAX, 'braces').ok, true, 'max formats');
   var u = '550e8400-e29b-41d4-a716-446655440000';
   assert.strictEqual(D.uuidFormat(u, 'upper').out, '550E8400-E29B-41D4-A716-446655440000');
   assert.strictEqual(D.uuidFormat(u, 'braces').out, '{550E8400-E29B-41D4-A716-446655440000}');
