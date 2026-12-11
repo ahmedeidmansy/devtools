@@ -137,6 +137,8 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Email address syntax validator with the exact failure reason
 - HTML to Markdown converter (headings, links, lists, code, quotes)
 - JSON to query string and back (flat objects, arrays as repeated keys)
+- EXIF metadata viewer for local JPEGs (camera, exposure, GPS; read-only, no upload)
+- Code to image: snippet to PNG with window frame, theme and syntax colouring, canvas-rendered locally
 
 - Context handoff audit: compare exact phrases from original text with any AI summary or handoff. Distinguishes full-line hits, inline mentions, missing phrases and pins with no source evidence. Includes line references and optional JSON metadata export without the text. Browser-only; cannot judge paraphrases, negation, or intent.
 

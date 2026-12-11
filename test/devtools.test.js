@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 124, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 126, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 124);
+assert.strictEqual(D.TOOLS_META.length, 126);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 124);
+assert.strictEqual(D.TOOLS_META.length, 126);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1805,4 +1805,44 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.deepStrictEqual(JSON.parse(q2.out), { q: 'dev tools', tag: ['a', 'b'] });
   assert.strictEqual(D.queryToJson('').ok, false);
   console.log('wave-8 sync additions ok');
+})();
+
+// ---- wave-9 additions ----
+(function () {
+  // EXIF: build a minimal JPEG with EXIF in-memory
+  function str(s) { return Buffer.from(s + '\0', 'latin1'); }
+  function entry(tag, type, count, valBytes) {
+    var e = Buffer.alloc(12);
+    e.writeUInt16LE(tag, 0); e.writeUInt16LE(type, 2); e.writeUInt32LE(count, 4);
+    if (valBytes.length <= 4) { valBytes.copy(e, 8); } else { e.writeUInt32LE(dataOff, 8); data.push(valBytes); dataOff += valBytes.length; }
+    return e;
+  }
+  var data = [], dataOff = 8 + 2 + 2 * 12 + 4; // tiff header + count + 2 entries + next
+  var ifd0 = Buffer.concat([
+    Buffer.from([2, 0]),
+    entry(0x010f, 2, 6, str('Canon')),
+    entry(0x0110, 2, 9, str('EOS Test')),
+    Buffer.from([0, 0, 0, 0])
+  ]);
+  var tiff = Buffer.concat([Buffer.from('II*\0', 'latin1'), Buffer.from([8, 0, 0, 0]), ifd0, Buffer.concat(data)]);
+  var app1 = Buffer.concat([Buffer.from([0xff, 0xe1]), (function () { var b = Buffer.alloc(2); b.writeUInt16BE(tiff.length + 8); return b; })(), Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  var jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), app1, Buffer.from([0xff, 0xda])]);
+  var r1 = D.exifParse(jpeg.buffer.slice(jpeg.byteOffset, jpeg.byteOffset + jpeg.length));
+  assert.ok(r1.ok, r1.err);
+  assert.strictEqual(r1.fields.Make, 'Canon');
+  assert.strictEqual(r1.fields.Model, 'EOS Test');
+  assert.strictEqual(D.exifParse(new Uint8Array([1, 2, 3, 4]).buffer).ok, false);
+  assert.strictEqual(D.exifParse(new Uint8Array(Buffer.from('ffd8ffe000104a4649460000', 'hex')).buffer).ok, false);
+  // code-to-image tokenizer + opts
+  var toks = D.codeImageTokens('const x = "s"; // c', 'js');
+  assert.strictEqual(toks[0].t + ':' + toks[0].v, 'keyword:const');
+  assert.strictEqual(toks.filter(function (t) { return t.t === 'string'; })[0].v, '"s"');
+  assert.strictEqual(toks[toks.length - 1].t, 'comment');
+  assert.strictEqual(D.codeImageTokens('def f():', 'py')[0].t, 'keyword');
+  assert.strictEqual(D.codeImageTokens('123 0xFF', 'js').filter(function (t) { return t.t === 'number'; }).length, 2);
+  assert.strictEqual(D.codeImageOpts({ code: '' }).ok, false);
+  assert.strictEqual(D.codeImageOpts({ code: 'x'.repeat(100001) }).ok, false);
+  var o = D.codeImageOpts({ code: 'a\nb', theme: 'nope', fontSize: 99, lang: 'nope' });
+  assert.ok(o.ok && o.theme === 'dark' && o.fontSize === 28 && o.lang === 'js' && o.lines.length === 2);
+  console.log('wave-9 sync additions ok');
 })();

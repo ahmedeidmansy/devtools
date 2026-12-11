@@ -3501,6 +3501,8 @@
     { search: 'email address validator syntax check بريد إلكتروني تحقق صياغة' },
     { search: 'html to markdown convert markup تحويل ماركداون' },
     { search: 'json query string url parameters converter استعلام رابط تحويل' },
+    { search: 'exif metadata viewer jpeg camera gps photo بيانات صورة كاميرا' },
+    { search: 'code to image snippet png screenshot share carbon شيفرة صورة مشاركة' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -6442,6 +6444,186 @@
     return { ok: true, out: JSON.stringify(obj, null, 2) };
   }
 
+  /* ---- Wave 9: local EXIF viewer, code-to-image renderer ---- */
+
+  /* EXIF reader: JPEG APP1 TIFF IFD parsing, no upload, subset of common tags */
+  var EXIF_TAGS = {
+    0x010e: 'ImageDescription', 0x010f: 'Make', 0x0110: 'Model', 0x0111: 'StripOffsets',
+    0x0112: 'Orientation', 0x011a: 'XResolution', 0x011b: 'YResolution', 0x0128: 'ResolutionUnit',
+    0x0131: 'Software', 0x0132: 'DateTime', 0x013b: 'Artist', 0x8298: 'Copyright',
+    0x829a: 'ExposureTime', 0x829d: 'FNumber', 0x8769: 'ExifIFD', 0x8825: 'GPSIFD', 0x8827: 'ISO',
+    0x9000: 'ExifVersion', 0x9003: 'DateTimeOriginal', 0x9004: 'DateTimeDigitized',
+    0x9201: 'ShutterSpeed', 0x9202: 'Aperture', 0x9204: 'ExposureBias', 0x9207: 'MeteringMode',
+    0x9209: 'Flash', 0x920a: 'FocalLength', 0x927c: 'MakerNote', 0x9286: 'UserComment',
+    0xa002: 'PixelXDimension', 0xa003: 'PixelYDimension', 0xa405: 'FocalLength35mm'
+  };
+  var GPS_TAGS = { 0: 'GPSVersionID', 1: 'GPSLatitudeRef', 2: 'GPSLatitude', 3: 'GPSLongitudeRef', 4: 'GPSLongitude', 5: 'GPSAltitudeRef', 6: 'GPSAltitude', 7: 'GPSTimeStamp', 29: 'GPSDateStamp' };
+  function exifRead(dv, off, type, le) {
+    switch (type) {
+      case 1: case 7: return dv.getUint8(off);
+      case 3: return dv.getUint16(off, le);
+      case 4: return dv.getUint32(off, le);
+      case 9: return dv.getInt32(off, le);
+      case 5: { var n = dv.getUint32(off, le), d = dv.getUint32(off + 4, le); return d ? n / d : 0; }
+      case 10: { var ns = dv.getInt32(off, le), ds = dv.getInt32(off + 4, le); return ds ? ns / ds : 0; }
+      default: return null;
+    }
+  }
+  function exifTypeSize(t) { return { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 }[t] || 0; }
+  function exifReadValue(dv, tiff, entry, le) {
+    var type = dv.getUint16(entry + 2, le), count = dv.getUint32(entry + 4, le);
+    var size = exifTypeSize(type) * count;
+    if (size > 4 * 1024 * 1024 || count > 100000) return null;
+    var off = size <= 4 ? entry + 8 : tiff + dv.getUint32(entry + 8, le);
+    if (off < 0 || off + size > dv.byteLength) return null;
+    if (type === 2) {
+      var s = '';
+      for (var i = 0; i < count && dv.getUint8(off + i) !== 0; i++) s += String.fromCharCode(dv.getUint8(off + i));
+      return s;
+    }
+    if (count === 1) return exifRead(dv, off, type, le);
+    var arr = [];
+    for (var j = 0; j < count; j++) arr.push(exifRead(dv, off + j * exifTypeSize(type), type, le));
+    return arr;
+  }
+  function exifScanIFD(dv, tiff, ifdOff, le, tags, out, depth) {
+    if (depth > 3 || ifdOff <= 0 || tiff + ifdOff + 2 > dv.byteLength) return;
+    var n = dv.getUint16(tiff + ifdOff, le);
+    if (n > 500) return;
+    for (var i = 0; i < n; i++) {
+      var entry = tiff + ifdOff + 2 + i * 12;
+      if (entry + 12 > dv.byteLength) return;
+      var tag = dv.getUint16(entry, le);
+      var name = tags[tag];
+      if (name && !out[name]) {
+        var v = exifReadValue(dv, tiff, entry, le);
+        if (v !== null && v !== '' && !(Array.isArray(v) && !v.length)) out[name] = v;
+      }
+      if (tag === 0x8769 || tag === 0x8825) {
+        var sub = dv.getUint32(entry + 8, le);
+        exifScanIFD(dv, tiff, sub, le, tag === 0x8825 ? GPS_TAGS : EXIF_TAGS, out, depth + 1);
+      }
+    }
+  }
+  function exifParse(buf) {
+    var dv = new DataView(buf);
+    if (dv.byteLength < 4 || dv.getUint16(0) !== 0xffd8) return { ok: false, err: 'not a JPEG (EXIF lives in JPEG files)' };
+    var off = 2, app1 = -1, len = 0;
+    while (off + 4 <= dv.byteLength) {
+      var marker = dv.getUint16(off, false);
+      if ((marker & 0xff00) !== 0xff00) break;
+      len = dv.getUint16(off + 2, false);
+      if (len < 2 || off + 2 + len > dv.byteLength + 2) return { ok: false, err: 'corrupt JPEG segments' };
+      if (marker === 0xffe1) {
+        var sig = '';
+        for (var i = 0; i < 6 && off + 4 + i < dv.byteLength; i++) sig += String.fromCharCode(dv.getUint8(off + 4 + i));
+        if (sig === 'Exif\0\0') { app1 = off + 4 + 6; break; }
+      }
+      if (marker === 0xffda) break;
+      off += 2 + len;
+    }
+    if (app1 < 0) return { ok: false, err: 'no EXIF segment in this JPEG' };
+    var tiff = app1;
+    var endian = dv.getUint16(tiff, false);
+    var le = endian === 0x4949 ? true : endian === 0x4d4d ? false : null;
+    if (le === null) return { ok: false, err: 'bad TIFF byte order' };
+    if (dv.getUint16(tiff + 2, le) !== 42) return { ok: false, err: 'bad TIFF magic' };
+    var out = {};
+    exifScanIFD(dv, tiff, dv.getUint32(tiff + 4, le), le, EXIF_TAGS, out, 0);
+    var lat = out.GPSLatitude, latRef = out.GPSLatitudeRef, lon = out.GPSLongitude, lonRef = out.GPSLongitudeRef;
+    if (Array.isArray(lat) && lat.length === 3 && Array.isArray(lon) && lon.length === 3) {
+      var la = lat[0] + lat[1] / 60 + lat[2] / 3600, lo = lon[0] + lon[1] / 60 + lon[2] / 3600;
+      out.GPSDecimal = (latRef === 'S' ? -la : la).toFixed(6) + ', ' + (lonRef === 'W' ? -lo : lo).toFixed(6);
+      delete out.GPSLatitude; delete out.GPSLongitude; delete out.GPSLatitudeRef; delete out.GPSLongitudeRef;
+    }
+    if (!Object.keys(out).length) return { ok: false, err: 'EXIF segment has no readable tags' };
+    return { ok: true, fields: out };
+  }
+
+  /* Code-to-image: regex tokenizer (pure) + canvas renderer (browser) */
+  var C2I_KEYWORDS = {
+    js: 'const let var function return if else for while do switch case default break continue new class extends super this typeof instanceof in of try catch finally throw async await import export from null undefined true false yield delete void static get set',
+    py: 'def return if elif else for while break continue class import from as try except finally raise with lambda None True False and or not in is pass yield global nonlocal assert del print',
+    css: 'import media supports keyframes font-face important',
+    sql: 'SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE DROP ALTER JOIN LEFT RIGHT INNER OUTER ON GROUP BY ORDER BY HAVING LIMIT OFFSET AS AND OR NOT NULL PRIMARY KEY REFERENCES'
+  };
+  var C2I_THEMES = {
+    dark: { bg: '#1e1e2e', frame: '#2a2a3d', text: '#cdd6f4', keyword: '#cba6f7', string: '#a6e3a1', comment: '#6c7086', number: '#fab387', title: '#7f849c' },
+    light: { bg: '#fafafa', frame: '#e8e8e8', text: '#24292f', keyword: '#cf222e', string: '#0a3069', comment: '#6e7781', number: '#0550ae', title: '#57606a' }
+  };
+  function codeImageTokens(code, lang) {
+    var kw = C2I_KEYWORDS[lang] || C2I_KEYWORDS.js;
+    var kwSet = Object.create(null);
+    kw.split(' ').forEach(function (k) { kwSet[k] = 1; });
+    var tokens = [], re = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|(\b\d(?:[\d_]*(?:\.[\d_]+)?(?:e[+-]?\d+)?)\b|0x[0-9a-fA-F]+|0b[01]+)|([A-Za-z_$][\w$]*)|(\s+|.)/g, m;
+    while ((m = re.exec(code)) !== null) {
+      if (m[1] !== undefined) tokens.push({ t: 'comment', v: m[1] });
+      else if (m[2] !== undefined) tokens.push({ t: 'string', v: m[2] });
+      else if (m[3] !== undefined) tokens.push({ t: 'number', v: m[3] });
+      else if (m[4] !== undefined) tokens.push({ t: kwSet[m[4]] ? 'keyword' : 'text', v: m[4] });
+      else tokens.push({ t: 'text', v: m[5] });
+    }
+    return tokens;
+  }
+  function codeImageOpts(o) {
+    o = o || {};
+    var theme = C2I_THEMES[o.theme] ? o.theme : 'dark';
+    var fontSize = Math.min(28, Math.max(10, Math.round(+o.fontSize) || 14));
+    var lines = String(o.code || '').split('\n');
+    if (!String(o.code || '').trim()) return { ok: false, err: 'empty code' };
+    if (lines.length > 400) return { ok: false, err: 'over 400 lines' };
+    if (String(o.code).length > 100000) return { ok: false, err: 'code over 100 KB' };
+    return { ok: true, theme: theme, fontSize: fontSize, lines: lines, title: String(o.title || '').slice(0, 80), lang: C2I_KEYWORDS[o.lang] ? o.lang : 'js' };
+  }
+  function codeImageRender(canvas, o) {
+    var opts = codeImageOpts(o);
+    if (!opts.ok) return opts;
+    var th = C2I_THEMES[opts.theme];
+    var ctx = canvas.getContext('2d');
+    var pad = 20, lineH = Math.round(opts.fontSize * 1.55), frameH = 34;
+    ctx.font = opts.fontSize + 'px ui-monospace, Menlo, Consolas, monospace';
+    var maxW = 0, li, tokens = opts.lines.map(function (l) { return codeImageTokens(l, opts.lang); });
+    for (li = 0; li < opts.lines.length; li++) {
+      var w = 0;
+      for (var ti = 0; ti < tokens[li].length; ti++) w += ctx.measureText(tokens[li][ti].v).width;
+      if (w > maxW) maxW = w;
+    }
+    var W = Math.ceil(Math.min(1800, Math.max(360, maxW + pad * 2)));
+    var H = Math.ceil(frameH + opts.lines.length * lineH + pad);
+    canvas.width = W; canvas.height = H;
+    var rr = function (x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    };
+    ctx.fillStyle = th.bg; rr(0, 0, W, H, 12); ctx.fill();
+    ctx.fillStyle = th.frame; rr(0, 0, W, frameH + 6, 12); ctx.fill();
+    ctx.fillStyle = th.bg; ctx.fillRect(0, frameH, W, 8);
+    ['#ff5f57', '#febc2e', '#28c840'].forEach(function (c, i) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(20 + i * 20, frameH / 2 + 2, 6, 0, 7); ctx.fill();
+    });
+    if (opts.title) {
+      ctx.fillStyle = th.title; ctx.textAlign = 'center';
+      ctx.fillText(opts.title, W / 2, frameH / 2 + opts.fontSize / 2 - 2);
+      ctx.textAlign = 'left';
+    }
+    ctx.font = opts.fontSize + 'px ui-monospace, Menlo, Consolas, monospace';
+    for (li = 0; li < opts.lines.length; li++) {
+      var x = pad, y = frameH + pad / 2 + li * lineH + opts.fontSize;
+      for (var tk = 0; tk < tokens[li].length; tk++) {
+        var tok = tokens[li][tk];
+        ctx.fillStyle = th[tok.t] || th.text;
+        ctx.fillText(tok.v, x, y);
+        x += ctx.measureText(tok.v).width;
+      }
+    }
+    return { ok: true, width: W, height: H, theme: opts.theme };
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -6697,6 +6879,10 @@
       kbPh: 'focus here and press keys',
       pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
       palFile: 'Choose image', palNone: 'No visible pixels found.',
+      exif: 'EXIF metadata viewer', exifD: 'Reads camera and photo details (make, model, date, exposure, ISO, focal length, GPS) from a JPEG on your device. The image is never uploaded; editing or removing metadata is not supported.',
+      exifFile: 'Choose JPEG', exifErr: 'EXIF: ',
+      c2i: 'Code to image', c2iD: 'Renders a code snippet as a PNG with a window frame, theme and simple syntax colouring, drawn on a canvas on your device. Nothing is uploaded.',
+      c2iTitle: 'Title (optional)', c2iTheme: 'Theme', c2iLang: 'Language', c2iDl: 'Download PNG',
       lic: 'License text generator', licD: 'MIT, ISC, BSD 2-Clause and Unlicense texts with your copyright holder and year filled in, ready to save as LICENSE.',
       licName: 'Copyright holder', licYear: 'Year (YYYY or YYYY-YYYY)',
       pxr: 'px and rem converter', pxrD: 'Converts between px and rem at any root font size (default 16px).',
@@ -6999,6 +7185,10 @@
       kbPh: 'ركّز هنا واضغط المفاتيح',
       pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
+      exif: 'عارض بيانات EXIF', exifD: 'يقرأ تفاصيل الكاميرا والصورة (الصانع والطراز والتاريخ والتعريض وISO والبعد البؤري وGPS) من ملف JPEG على جهازك. الصورة لا تُرفع أبدًا؛ تحرير البيانات أو إزالتها غير مدعوم.',
+      exifFile: 'اختر JPEG', exifErr: 'EXIF: ',
+      c2i: 'شيفرة إلى صورة', c2iD: 'يرسم مقتطف شيفرة كصورة PNG بإطار نافذة وسمة وتلوين نحوي بسيط على لوحة رسم في جهازك. لا يُرفع أي شيء.',
+      c2iTitle: 'العنوان (اختياري)', c2iTheme: 'السمة', c2iLang: 'اللغة', c2iDl: 'نزّل PNG',
       lic: 'مولّد نصوص الرخص', licD: 'نصوص MIT وISC وBSD ثنائية البند وUnlicense مع اسم صاحب الحق والسنة، جاهزة للحفظ كملف LICENSE.',
       licName: 'صاحب حق النشر', licYear: 'السنة (YYYY أو YYYY-YYYY)',
       pxr: 'محوّل px وrem', pxrD: 'يحوّل بين px وrem عند أي حجم خط جذري (الافتراضي 16px).',
@@ -10357,6 +10547,60 @@
     wrap.appendChild(qsIn);
     wrap.appendChild(qsOut);
 
+    /* ---- EXIF viewer UI ---- */
+    wrap.appendChild(el('h2', { text: S.exif }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.exifD }));
+    var exifFile = el('input', { type: 'file', accept: 'image/jpeg,.jpg,.jpeg', 'aria-label': S.exifFile });
+    var exifOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    exifFile.addEventListener('change', function () {
+      var f = exifFile.files && exifFile.files[0];
+      if (!f) return;
+      if (f.size > 50 * 1048576) { exifOut.classList.add('err'); exifOut.textContent = S.exifErr + 'file over 50 MB'; return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var r = exifParse(rd.result);
+        exifOut.classList.toggle('err', !r.ok);
+        if (!r.ok) { exifOut.textContent = S.exifErr + r.err; return; }
+        exifOut.textContent = Object.keys(r.fields).map(function (k) {
+          var v = r.fields[k];
+          return k + ': ' + (Array.isArray(v) ? v.join(', ') : String(v));
+        }).join('\n');
+      };
+      rd.onerror = function () { exifOut.classList.add('err'); exifOut.textContent = S.exifErr + 'cannot read file'; };
+      rd.readAsArrayBuffer(f);
+    });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [exifFile]));
+    wrap.appendChild(exifOut);
+
+    /* ---- Code to image UI ---- */
+    wrap.appendChild(el('h2', { text: S.c2i }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.c2iD }));
+    var c2iCode = el('textarea', { class: 'dt', placeholder: 'const hello = "world";', 'aria-label': S.c2i, dir: 'ltr', spellcheck: 'false', style: 'min-height:110px;font-family:ui-monospace,monospace' });
+    var c2iTitle = el('input', { class: 'dt', type: 'text', placeholder: S.c2iTitle, 'aria-label': S.c2iTitle, dir: 'ltr' });
+    var c2iTheme = el('select', { class: 'dt', 'aria-label': S.c2iTheme }, [['dark', 'dark'], ['light', 'light']].map(function (p) { return el('option', { value: p[0], text: p[1] }); }));
+    var c2iLang = el('select', { class: 'dt', 'aria-label': S.c2iLang }, [['js', 'JavaScript'], ['py', 'Python'], ['css', 'CSS'], ['sql', 'SQL']].map(function (p) { return el('option', { value: p[0], text: p[1] }); }));
+    var c2iCanvas = el('canvas', { style: 'max-width:100%;border-radius:12px;margin:.5em 0;display:block' });
+    var c2iOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function c2iShow() {
+      if (!c2iCode.value.trim()) { c2iOut.classList.remove('err'); c2iOut.textContent = ''; c2iCanvas.width = 0; c2iCanvas.height = 0; return; }
+      var r = codeImageRender(c2iCanvas, { code: c2iCode.value, title: c2iTitle.value, theme: c2iTheme.value, lang: c2iLang.value, fontSize: 14 });
+      c2iOut.classList.toggle('err', !r.ok);
+      c2iOut.textContent = r.ok ? r.width + ' × ' + r.height + ' px' : r.err;
+    }
+    [c2iCode, c2iTitle].forEach(function (n) { n.addEventListener('input', c2iShow); });
+    [c2iTheme, c2iLang].forEach(function (n) { n.addEventListener('change', c2iShow); });
+    var c2iDlB = el('button', { type: 'button', text: S.c2iDl, onclick: function () {
+      if (!c2iCanvas.width) return;
+      var a = document.createElement('a');
+      a.href = c2iCanvas.toDataURL('image/png');
+      a.download = (c2iTitle.value.trim() || 'code') + '.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    } });
+    wrap.appendChild(c2iCode);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [c2iTitle, c2iTheme, c2iLang, c2iDlB]));
+    wrap.appendChild(c2iCanvas);
+    wrap.appendChild(c2iOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -10469,7 +10713,7 @@
            idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,
            mdTableParse: mdTableParse, mdTableToJSON: mdTableToJSON, mdTableToCSV: mdTableToCSV, jsonToMdTable: jsonToMdTable,
            emailHeadersParse: emailHeadersParse, emailHeadersAnalyze: emailHeadersAnalyze,
-           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio, LICENSES: LICENSES, licenseText: licenseText, pxRem: pxRem, blobRadius: blobRadius, emailValidate: emailValidate, htmlToMd: htmlToMd, jsonToQuery: jsonToQuery, queryToJson: queryToJson,
+           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio, LICENSES: LICENSES, licenseText: licenseText, pxRem: pxRem, blobRadius: blobRadius, emailValidate: emailValidate, htmlToMd: htmlToMd, jsonToQuery: jsonToQuery, queryToJson: queryToJson, EXIF_TAGS: EXIF_TAGS, exifParse: exifParse, C2I_THEMES: C2I_THEMES, C2I_KEYWORDS: C2I_KEYWORDS, codeImageTokens: codeImageTokens, codeImageOpts: codeImageOpts, codeImageRender: codeImageRender,
            passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
            iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
            ogTags: ogTags, svgOptimize: svgOptimize,
