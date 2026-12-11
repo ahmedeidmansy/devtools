@@ -1205,4 +1205,9 @@
  "dnsRD": "每种常见 DNS 记录类型的用途。静态参考内容：绝不执行查询。",
  "uuidNil": "Nil UUID",
  "uuidMax": "Max UUID",
+ "jsf": "JavaScript 格式化工具（Prettier）",
+ "jsfD": "使用 Prettier 3.4.2（MIT）格式化 JavaScript，文件内嵌于本站点，首次使用时从本站加载。代码不会离开您的设备；首次加载后亦可离线使用。",
+ "jsfGo": "格式化",
+ "jsfLoad": "正在加载格式化工具…",
+ "jsfErr": "格式化失败：",
 };

@@ -104,6 +104,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - X.509 certificate inspector (PEM parse on-device: subject, issuer, validity, key, SANs, SHA-256 fingerprint; display only, no verification)
 - SVG to JSX component converter (attribute mapping, style objects, scripts refused)
 - DNS record types reference (static content, no lookups)
+- JavaScript formatter (Prettier 3.4.2, MIT, vendored and lazy-loaded; works offline after first load)
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule
@@ -192,7 +193,7 @@ Author: @ahmedeidmansy. MIT licence.
 
 Tests: `node test/devtools.test.js` and (with `playwright-core` and Chrome/Chromium installed) `node test/local-projects.test.cjs`.
 
-The local workflows use markdown-it 15.0.3 (MIT) and Highlight.js 11.12.0 (BSD-3-Clause) in `vendor/readme/`, fflate 0.8.4 (MIT) in `vendor/fflate/`, and node-diff3 4.0.0 (MIT) in `vendor/diff3/`. Licences are included. All are served locally.
+Prettier 3.4.2 (MIT) is vendored in `vendor/prettier/` for the JavaScript formatter. The local workflows use markdown-it 15.0.3 (MIT) and Highlight.js 11.12.0 (BSD-3-Clause) in `vendor/readme/`, fflate 0.8.4 (MIT) in `vendor/fflate/`, and node-diff3 4.0.0 (MIT) in `vendor/diff3/`. Licences are included. All are served locally.
 
 ### Owner-editable QR destinations on this site
 

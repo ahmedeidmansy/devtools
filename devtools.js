@@ -3507,6 +3507,7 @@
     { search: 'x509 certificate pem decoder inspect ssl tls شهادة فحص تفكيك' },
     { search: 'svg jsx react component convert stroke-width className تحويل مكوّن' },
     { search: 'dns record types reference a aaaa cname mx txt srv caa سجلات مرجع' },
+    { search: 'javascript formatter prettier beautify minify lazy local vendored منسّق جافاسكريبت' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7288,6 +7289,8 @@
       kbPh: 'focus here and press keys',
       pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
       palFile: 'Choose image', palNone: 'No visible pixels found.',
+      jsf: 'JavaScript formatter (Prettier)', jsfD: 'Formats JavaScript with Prettier 3.4.2 (MIT), vendored on this site and loaded from its own files the first time you use it. No code leaves your device; after the first load it also works offline.',
+      jsfGo: 'Format', jsfLoad: 'Loading the formatter…', jsfErr: 'Format failed: ',
       xc: 'X.509 certificate inspector', xcD: 'Parses a PEM certificate on your device: subject, issuer, serial, validity window, public key, SANs, key usage and SHA-256 fingerprint. Display only: parsing shows contents, it does not verify the signature, the chain or revocation.',
       xcErr: 'Certificate: ',
       s2c: 'SVG to JSX component', s2cD: 'Rewrites SVG markup as a React component using strict tag, attribute and style allowlists: anything active, external or unknown is rejected with a named reason. Output is text for you to review.',
@@ -7602,6 +7605,8 @@
       kbPh: 'ركّز هنا واضغط المفاتيح',
       pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
+      jsf: 'منسّق JavaScript (Prettier)', jsfD: 'ينسّق JavaScript بـ Prettier 3.4.2 (MIT)، مضمّنًا في هذا الموقع ويُحمَّل من ملفاته عند أول استخدام. لا تغادر الشيفرة جهازك؛ وبعد التحميل الأول يعمل دون اتصال أيضًا.',
+      jsfGo: 'نسّق', jsfLoad: 'يحمّل المنسّق…', jsfErr: 'فشل التنسيق: ',
       xc: 'مفتّش شهادات X.509', xcD: 'يفكّك شهادة PEM على جهازك: الموضوع والمُصدر والتسلسلي ونافذة الصلاحية والمفتاح العام وSANs واستخدام المفتاح وبصمة SHA-256. عرض فقط: التفكيك يُظهر المحتوى ولا يتحقّق من التوقيع أو السلسلة أو الإلغاء.',
       xcErr: 'شهادة: ',
       s2c: 'SVG إلى مكوّن JSX', s2cD: 'يعيد كتابة ترميز SVG كمكوّن React بقوائم سماح صارمة للوسوم والخصائص والأنماط: أي شيء نشط أو خارجي أو مجهول يُرفض بسبب مسمّى. الناتج نصّ لتراجعه.',
@@ -11119,6 +11124,45 @@
     dnsShow();
     wrap.appendChild(dnsIn);
     wrap.appendChild(dnsOut);
+
+
+    /* ---- JavaScript formatter (Prettier, lazy-loaded) UI ---- */
+    wrap.appendChild(el('h2', { text: S.jsf }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.jsfD }));
+    var jsfIn = el('textarea', { class: 'dt', placeholder: 'const x={a:1,b:2};', 'aria-label': S.jsf, dir: 'ltr', spellcheck: 'false', style: 'min-height:90px;font-family:ui-monospace,monospace' });
+    var jsfOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function jsfLoad() {
+      if (window.prettier && window.prettierPlugins) return Promise.resolve();
+      if (window.__jsfLoading) return window.__jsfLoading;
+      var files = ['vendor/prettier/standalone.js', 'vendor/prettier/babel.js', 'vendor/prettier/estree.js'];
+      window.__jsfLoading = files.reduce(function (p, f) {
+        return p.then(function () {
+          return new Promise(function (res, rej) {
+            var sc = document.createElement('script');
+            sc.src = f;
+            sc.onload = function () { res(); };
+            sc.onerror = function () { rej(new Error('load failed: ' + f)); };
+            document.head.appendChild(sc);
+          });
+        });
+      }, Promise.resolve());
+      return window.__jsfLoading;
+    }
+    wrap.appendChild(jsfIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.jsfGo, onclick: function () {
+        if (!jsfIn.value.trim()) { jsfOut.classList.remove('err'); jsfOut.textContent = ''; return; }
+        jsfOut.classList.remove('err'); jsfOut.textContent = S.jsfLoad;
+        jsfLoad().then(function () {
+          return window.prettier.format(jsfIn.value, { parser: 'babel', plugins: [window.prettierPlugins.babel, window.prettierPlugins.estree] });
+        }).then(function (out) {
+          jsfOut.classList.remove('err'); jsfOut.textContent = out;
+        }, function (e) {
+          jsfOut.classList.add('err'); jsfOut.textContent = S.jsfErr + String((e && e.message) || e);
+        });
+      } })
+    ]));
+    wrap.appendChild(jsfOut);
 
     var disposeScratch = wb.addScratch(wrap, el, S);
 

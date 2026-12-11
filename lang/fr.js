@@ -1206,4 +1206,9 @@
  "dnsRD": "À quoi sert chaque type courant d'enregistrement DNS. Contenu statique : aucune requête n'est jamais effectuée.",
  "uuidNil": "UUID nil",
  "uuidMax": "UUID max",
+ "jsf": "Formateur JavaScript (Prettier)",
+ "jsfD": "Formate le JavaScript avec Prettier 3.4.2 (MIT), hébergé sur ce site et chargé depuis ses propres fichiers à la première utilisation. Aucun code ne quitte votre appareil ; après le premier chargement, il marche aussi hors ligne.",
+ "jsfGo": "Formater",
+ "jsfLoad": "Chargement du formateur…",
+ "jsfErr": "Échec du formatage : ",
 };

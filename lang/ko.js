@@ -1205,4 +1205,9 @@
  "dnsRD": "일반적인 DNS 레코드 유형의 용도. 정적 참조 콘텐츠이며 조회를 수행하지 않습니다.",
  "uuidNil": "Nil UUID",
  "uuidMax": "Max UUID",
+ "jsf": "JavaScript 포매터 (Prettier)",
+ "jsfD": "Prettier 3.4.2(MIT)로 JavaScript를 포매팅하며 이 사이트에 포함되어 처음 사용할 때 사이트 자체 파일에서 로드됩니다. 코드가 기기를 떠나지 않으며 첫 로드 후에는 오프라인에서도 동작합니다.",
+ "jsfGo": "포매팅",
+ "jsfLoad": "포매터 로딩 중…",
+ "jsfErr": "포매팅 실패: ",
 };

@@ -1206,4 +1206,9 @@
  "dnsRD": "Wofür jeder übliche DNS-Record-Typ da ist. Statischer Inhalt: Es wird nie eine Abfrage gemacht.",
  "uuidNil": "Nil-UUID",
  "uuidMax": "Max-UUID",
+ "jsf": "JavaScript-Formatter (Prettier)",
+ "jsfD": "Formatiert JavaScript mit Prettier 3.4.2 (MIT), auf dieser Site vorgehalten und beim ersten Gebrauch aus ihren eigenen Dateien geladen. Kein Code verlässt Ihr Gerät; nach dem ersten Laden funktioniert es auch offline.",
+ "jsfGo": "Formatieren",
+ "jsfLoad": "Formatter wird geladen…",
+ "jsfErr": "Formatierung fehlgeschlagen: ",
 };
