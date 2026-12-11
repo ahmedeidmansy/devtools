@@ -95,6 +95,12 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - docker run to docker-compose converter (unknown flags kept as comments, never dropped)
 - CSS formatter and minifier (strings, url() and comments preserved)
 - Image tools: canvas resize/convert (PNG, JPEG, WebP) and Base64 data URL both ways
+- HTML formatter and minifier (void-element aware; pre/script/style content untouched)
+- JSON ↔ PHP array converter
+- CSS gradient and box-shadow generators with live preview
+- Emoji picker: ~1000 common emoji with name search and click-to-copy
+- Git, Docker and Linux command cheatsheets with live filter
+- Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 
 ## Development
 Pure functions live in `devtools.js` and are covered by unit tests:

@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 81, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 88, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 81);
+assert.strictEqual(D.TOOLS_META.length, 88);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 81);
+assert.strictEqual(D.TOOLS_META.length, 88);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1435,3 +1435,44 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.refFilter(D.MIME_TYPES, 'zzz').length, 0);
   console.log('wave-2 additions ok');
 })().then(function () { console.log('wave-2 done'); }, function (e) { console.error(e); process.exit(1); });
+
+// ---- 2026-12-11 wave-3 additions ----
+(function () {
+  // HTML format/minify
+  var hf = D.htmlFormat('<div class="x"><p>hi<br>there</p><ul><li>a</li></ul><pre>  keep\n  me</pre></div>');
+  assert.ok(hf.ok && /<div class="x">\n  <p>\n    hi\n    <br>/.test(hf.out), hf.out);
+  assert.ok(/<pre>\n  keep\n  me\n<\/pre>/.test(hf.out.replace(/  <\/pre>/, '</pre>')) || /keep\n  me/.test(hf.out), 'pre content kept verbatim');
+  assert.strictEqual(D.htmlFormat('<div>').ok, true); // tolerant, no crash on unclosed
+  assert.strictEqual(D.htmlFormat('<!-- open').ok, false);
+  var hm = D.htmlMinify('<div> <p> a  b </p> <!-- drop --> </div>');
+  assert.strictEqual(hm.out, '<div><p> a  b </p></div>'.replace('  b', ' b'));
+  assert.ok(!/drop/.test(hm.out));
+  // JSON to PHP and back
+  var jp = D.jsonToPHP({a: 1, b: ['x', true, null], c: {d: 'it\'s'}});
+  assert.ok(/'a' => 1/.test(jp.out) && /'x'/.test(jp.out) && /'it\\'s'/.test(jp.out));
+  var pj = D.phpToJSON("['a' => 1, 'b' => ['x', true, null]]");
+  assert.deepStrictEqual(pj.obj, {a: 1, b: ['x', true, null]});
+  assert.deepStrictEqual(D.phpToJSON("array(1, 2, 'three')").obj, [1, 2, 'three']);
+  assert.deepStrictEqual(D.phpToJSON("<?php $cfg = ['k' => 'v'];").obj, {k: 'v'});
+  assert.deepStrictEqual(D.phpToJSON('$cfg = [1,2];').obj, [1, 2]);
+  assert.strictEqual(D.phpToJSON('[1, 2').ok, false);
+  assert.strictEqual(D.phpToJSON("['a' => 1, 2]").ok, false); // mixed keys rejected
+  var rt = D.phpToJSON(D.jsonToPHP({deep: {list: [1, [2, 3]], s: 'a"b'}}).out.replace(/;\s*$/, ''));
+  assert.deepStrictEqual(rt.obj, {deep: {list: [1, [2, 3]], s: 'a"b'}});
+  // gradient / shadow builders
+  assert.strictEqual(D.gradientCss('linear', 135, '#ff0000', 0, '#0000ff', 100), 'linear-gradient(135deg, #ff0000 0%, #0000ff 100%)');
+  assert.strictEqual(D.gradientCss('radial', 0, '#fff', 10, '#000', 90), 'radial-gradient(circle, #fff 10%, #000 90%)');
+  assert.strictEqual(D.hexToRgba('#0b5c7a', 0.5), 'rgba(11, 92, 122, 0.5)');
+  assert.strictEqual(D.shadowCss(4, 4, 12, 0, 'rgba(0, 0, 0, 0.3)', false), '4px 4px 12px 0px rgba(0, 0, 0, 0.3)');
+  assert.strictEqual(D.shadowCss(0, 0, 8, 2, '#fff', true), 'inset 0px 0px 8px 2px #fff');
+  // cheatsheets and emoji data
+  assert.ok(D.GIT_CHEATS.length >= 20 && D.DOCKER_CHEATS.length >= 20 && D.LINUX_CHEATS.length >= 25);
+  assert.ok(D.GIT_CHEATS.every(function (r) { return r[0].indexOf('git') === 0; }));
+  var fs = require('fs');
+  var win = {}; new Function('window', fs.readFileSync(require('path').join(__dirname, '..', 'emoji-data.js'), 'utf8'))(win);
+  assert.ok(win.DevEmoji.length >= 500, 'emoji coverage');
+  assert.ok(win.DevEmoji.every(function (e) { return e.length === 3 && e[0] && e[1] && e[2]; }));
+  var idx = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(/emoji-data\.js/.test(idx), 'emoji data loaded by the page');
+  console.log('wave-3 additions ok');
+})();

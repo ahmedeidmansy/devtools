@@ -3458,6 +3458,13 @@
     { search: 'docker run compose convert yaml container دوكر تحويل حاوية' },
     { search: 'css formatter beautify minify تنسيق ضغط سي إس إس' },
     { search: 'image resize convert compress png jpeg webp base64 favicon صور تغيير حجم تحويل ضغط' },
+    { search: 'html formatter beautify minify pretty اتش تي ام ال تنسيق ضغط' },
+    { search: 'php array json converter بي اتش بي مصفوفة تحويل' },
+    { search: 'css gradient generator linear radial background تدرج ألوان مولد' },
+    { search: 'box shadow generator css ظل صندوق مولد' },
+    { search: 'emoji picker search copy faces symbols إيموجي وجوه رموز نسخ' },
+    { search: 'cheatsheet git docker linux commands reference oramقائمة أوامر مرجع' },
+    { search: 'favicon generator pack sizes zip أيقونة موقع مفضلة توليد' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -5112,6 +5119,246 @@
     return rows.filter(function (r) { return r.join(' ').toLowerCase().indexOf(q) >= 0; });
   }
 
+  /* ---- 2026-12-11 wave 3: HTML formatter, cheatsheets, gradient/shadow builders,
+     emoji data, JSON↔PHP ---- */
+
+  /* HTML pretty-print (void elements, raw-text elements; tolerant of unquoted attrs) */
+  var HTML_VOID = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1, input: 1, link: 1, meta: 1, param: 1, source: 1, track: 1, wbr: 1 };
+  var HTML_RAW = { pre: 1, script: 1, style: 1, textarea: 1 };
+  function htmlFormat(html) {
+    var s = String(html), out = [], depth = 0, i = 0;
+    function push(line) { if (line.trim()) out.push(new Array(depth + 1).join('  ') + line.trim()); }
+    var text = '';
+    function flushText() { var t = text.replace(/\s+/g, ' ').trim(); text = ''; if (t) push(t); }
+    while (i < s.length) {
+      if (s[i] === '<') {
+        if (s.slice(i, i + 4) === '<!--') { var ce = s.indexOf('-->', i); if (ce < 0) return { ok: false, err: 'unterminated comment' }; flushText(); push(s.slice(i, ce + 3)); i = ce + 3; continue; }
+        var te = s.indexOf('>', i);
+        if (te < 0) return { ok: false, err: 'unterminated tag' };
+        var tag = s.slice(i, te + 1);
+        var tm = /^<\/?\s*([a-zA-Z][a-zA-Z0-9-]*)/.exec(tag);
+        if (!tm) { text += tag; i = te + 1; continue; }
+        var name = tm[1].toLowerCase(), closing = /^<\//.test(tag), selfClose = /\/>$/.test(tag) || HTML_VOID[name];
+        if (HTML_RAW[name] && !closing) {
+          flushText();
+          var closeRe = new RegExp('</' + name + '\\s*>', 'i');
+          var rest = s.slice(te + 1), cm = closeRe.exec(rest);
+          var body = cm ? rest.slice(0, cm.index) : rest;
+          out.push(new Array(depth + 1).join('  ') + tag);
+          if (body.trim()) out.push(body.replace(/^\n+|\s+$/g, ''));
+          if (cm) { out.push(new Array(depth + 1).join('  ') + rest.slice(cm.index, cm.index + cm[0].length)); i = te + 1 + cm.index + cm[0].length; }
+          else i = s.length;
+          continue;
+        }
+        flushText();
+        if (closing) { depth = Math.max(0, depth - 1); push(tag); }
+        else { push(tag); if (!selfClose) depth++; }
+        i = te + 1;
+      } else {
+        var lt = s.indexOf('<', i);
+        text += lt < 0 ? s.slice(i) : s.slice(i, lt);
+        i = lt < 0 ? s.length : lt;
+      }
+    }
+    flushText();
+    return { ok: true, out: out.join('\n') + '\n' };
+  }
+  function htmlMinify(html) {
+    var s = String(html).replace(/<!--(?!\[if)[\s\S]*?-->/g, '');
+    var parts = s.split(/(<(?:pre|script|style|textarea)[\s\S]*?<\/(?:pre|script|style|textarea)>)/i);
+    for (var i = 0; i < parts.length; i += 2) parts[i] = parts[i].replace(/\s+/g, ' ');
+    return { ok: true, out: parts.join('').replace(/>\s+</g, '><').trim() };
+  }
+
+  /* JSON ↔ PHP array */
+  function jsonToPHP(v) {
+    function esc(s) { return "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
+    function emit(x, ind) {
+      var pad = new Array(ind + 1).join('    '), pad2 = new Array(ind + 2).join('    ');
+      if (x === null) return 'null';
+      if (typeof x === 'boolean') return x ? 'true' : 'false';
+      if (typeof x === 'number') return String(x);
+      if (typeof x === 'string') return esc(x);
+      if (Array.isArray(x)) {
+        if (!x.length) return '[]';
+        return '[\n' + x.map(function (e) { return pad2 + emit(e, ind + 1); }).join(',\n') + ',\n' + pad + ']';
+      }
+      var keys = Object.keys(x);
+      if (!keys.length) return '[]';
+      return '[\n' + keys.map(function (k) { return pad2 + esc(k) + ' => ' + emit(x[k], ind + 1); }).join(',\n') + ',\n' + pad + ']';
+    }
+    return { ok: true, out: emit(v, 0) + ';\n' };
+  }
+  function phpToJSON(text) {
+    var src = String(text).trim().replace(/^<\?php\s*/, '').replace(/^\$[A-Za-z_]\w*\s*=\s*/, '').replace(/;\s*$/, ''), pos = 0;
+    function err(m) { return { ok: false, err: m + ' at position ' + pos }; }
+    function skip() { while (pos < src.length && /[\s,]/.test(src[pos])) pos++; }
+    function str() {
+      var q = src[pos++], out = '';
+      while (pos < src.length) {
+        var c = src[pos++];
+        if (c === q) return { ok: true, out: out };
+        if (c === '\\') {
+          if (pos >= src.length) break;
+          var e = src[pos++];
+          if (e === 'n') out += '\n'; else if (e === 't') out += '\t'; else if (e === 'r') out += '\r';
+          else if (e === '\\') out += '\\'; else if (e === "'") out += "'"; else if (e === '"') out += '"';
+          else if (e === '$') out += '$'; else out += e;
+        } else out += c;
+      }
+      return err('unterminated string');
+    }
+    function value() {
+      skip();
+      if (pos >= src.length) return err('unexpected end');
+      if (src[pos] === '[' || /^array\s*\(/i.test(src.slice(pos, pos + 7))) {
+        var closing;
+        if (src[pos] === '[') { pos++; closing = ']'; }
+        else { pos += src.slice(pos).indexOf('(') + 1; closing = ')'; }
+        var arr = [], obj = {}, assoc = false, idx = 0;
+        for (;;) {
+          skip();
+          if (src[pos] === closing) { pos++; return { ok: true, out: assoc ? obj : arr }; }
+          if (pos >= src.length) return err('unterminated array');
+          var v = value(); if (!v.ok) return v;
+          skip();
+          if (src[pos] === '=' && src[pos + 1] === '>') {
+            assoc = true;
+            pos += 2; skip();
+            var v2 = value(); if (!v2.ok) return v2;
+            obj[String(v.out)] = v2.out;
+          } else {
+            if (assoc) return err('mixing keyed and unkeyed entries');
+            arr.push(v.out); idx++;
+          }
+          skip();
+          if (src[pos] === ',') pos++;
+        }
+      }
+      if (src[pos] === "'" || src[pos] === '"') return str();
+      var m = /^-?\d+(\.\d+)?([eE][+-]?\d+)?/.exec(src.slice(pos));
+      if (m) { pos += m[0].length; return { ok: true, out: Number(m[0]) }; }
+      var w = /^[A-Za-z_]+/.exec(src.slice(pos));
+      if (w) {
+        pos += w[0].length;
+        var lw = w[0].toLowerCase();
+        if (lw === 'true') return { ok: true, out: true };
+        if (lw === 'false') return { ok: true, out: false };
+        if (lw === 'null') return { ok: true, out: null };
+        return err('unexpected word "' + w[0] + '"');
+      }
+      return err('unexpected character "' + src[pos] + '"');
+    }
+    var r = value();
+    if (!r.ok) return r;
+    skip();
+    if (pos < src.length) return err('trailing text');
+    return { ok: true, obj: r.out };
+  }
+
+  /* Gradient and box-shadow CSS builders */
+  function gradientCss(type, angle, c1, p1, c2, p2) {
+    angle = Math.round(((+angle) % 360 + 360) % 360) || 0;
+    p1 = Math.max(0, Math.min(100, Math.round(+p1) || 0));
+    p2 = Math.max(0, Math.min(100, Math.round(+p2) || 0));
+    if (type === 'radial') return 'radial-gradient(circle, ' + c1 + ' ' + p1 + '%, ' + c2 + ' ' + p2 + '%)';
+    return 'linear-gradient(' + angle + 'deg, ' + c1 + ' ' + p1 + '%, ' + c2 + ' ' + p2 + '%)';
+  }
+  function hexToRgba(hex, alpha) {
+    var p = parseColor(hex);
+    if (!p.ok) return null;
+    var parts = p.rgb.split(',').map(Number);
+    return 'rgba(' + parts[0] + ', ' + parts[1] + ', ' + parts[2] + ', ' + Math.max(0, Math.min(1, +alpha)) + ')';
+  }
+  function shadowCss(x, y, blur, spread, color, inset) {
+    return (inset ? 'inset ' : '') + Math.round(+x || 0) + 'px ' + Math.round(+y || 0) + 'px ' + Math.max(0, Math.round(+blur || 0)) + 'px ' + Math.round(+spread || 0) + 'px ' + color;
+  }
+
+  /* Cheatsheet reference data (command — meaning) */
+  var GIT_CHEATS = [
+    ['git status', 'Show changed and untracked files.'],
+    ['git log --oneline --graph --all', 'Compact history with the branch graph.'],
+    ['git diff', 'Unstaged changes. git diff --staged for staged ones.'],
+    ['git diff main...feature', 'What the feature branch changed since it forked.'],
+    ['git switch -c name', 'Create and switch to a new branch.'],
+    ['git restore file', 'Discard local changes to a file.'],
+    ['git restore --staged file', 'Unstage a file, keep the changes.'],
+    ['git commit --amend', 'Rewrite the last commit (not after pushing).'],
+    ['git stash / git stash pop', 'Park changes and bring them back.'],
+    ['git rebase -i HEAD~3', 'Squash, reword or reorder the last 3 commits.'],
+    ['git cherry-pick <hash>', 'Copy one commit onto the current branch.'],
+    ['git revert <hash>', 'New commit that undoes an old one (safe when pushed).'],
+    ['git reset --hard HEAD', 'Throw away all local changes.'],
+    ['git clean -fd', 'Delete untracked files and folders.'],
+    ['git fetch --prune', 'Update remote refs and drop deleted branches.'],
+    ['git branch -d name', 'Delete a merged branch (-D forces).'],
+    ['git tag -a v1.0 -m "msg"', 'Annotated tag; push with git push origin v1.0.'],
+    ['git blame file', 'Who changed each line and when.'],
+    ['git show <hash>', 'The diff and message of one commit.'],
+    ['git bisect start', 'Binary-search history for the commit that broke something.'],
+    ['git worktree add ../x branch', 'A second checkout of the same repo in another folder.'],
+    ['git remote -v', 'List remotes and their URLs.'],
+    ['git config --global user.name "X"', 'Set the author name for new commits.'],
+    ['git reflog', 'History of HEAD moves; recover lost commits.']
+  ];
+  var DOCKER_CHEATS = [
+    ['docker run -d --name x -p 8080:80 nginx', 'Start nginx detached, map host 8080 to container 80.'],
+    ['docker ps / docker ps -a', 'Running containers / all containers.'],
+    ['docker logs -f x', 'Follow container logs.'],
+    ['docker exec -it x sh', 'Shell inside a running container.'],
+    ['docker stop x / docker start x', 'Stop / start a container.'],
+    ['docker rm x', 'Delete a stopped container (-f forces).'],
+    ['docker images', 'List downloaded images.'],
+    ['docker pull image:tag', 'Download an image.'],
+    ['docker build -t name .', 'Build an image from the Dockerfile here.'],
+    ['docker tag src dst', 'Retag an image.'],
+    ['docker push user/name', 'Push to a registry.'],
+    ['docker system prune', 'Remove stopped containers, unused networks, dangling images.'],
+    ['docker system df', 'Disk used by images, containers and volumes.'],
+    ['docker volume ls / docker volume rm v', 'List / delete volumes.'],
+    ['docker network ls', 'List networks.'],
+    ['docker inspect x', 'Full JSON details of a container or image.'],
+    ['docker stats', 'Live CPU/memory of running containers.'],
+    ['docker cp x:/path ./local', 'Copy files between container and host.'],
+    ['docker compose up -d', 'Start the compose file services.'],
+    ['docker compose logs -f', 'Follow compose logs.'],
+    ['docker compose down', 'Stop and remove compose services.'],
+    ['docker save -o img.tar name', 'Export an image to a tar file.'],
+    ['docker load -i img.tar', 'Import an image tar.'],
+    ['docker run --rm -it img sh', 'Throwaway container: removed on exit.']
+  ];
+  var LINUX_CHEATS = [
+    ['ls -lah', 'List files with details and sizes.'],
+    ['cd -', 'Back to the previous directory.'],
+    ['pwd', 'Where am I.'],
+    ['cp -r src dst', 'Copy a folder recursively.'],
+    ['mv a b', 'Move or rename.'],
+    ['rm -rf dir', 'Delete a folder and everything in it (no undo).'],
+    ['mkdir -p a/b/c', 'Create nested folders.'],
+    ['find . -name "*.log"', 'Find files by name.'],
+    ['grep -rn "text" .', 'Search text in files.'],
+    ['cat / less file', 'Show a file (less pages it).'],
+    ['tail -f app.log', 'Follow a growing log.'],
+    ['head -n 20 file', 'First 20 lines.'],
+    ['chmod 755 file / chmod +x file', 'Change permissions / make executable.'],
+    ['chown user:group file', 'Change owner.'],
+    ['ln -s target link', 'Symlink.'],
+    ['df -h', 'Free disk space.'],
+    ['du -sh *', 'Size of each item here.'],
+    ['free -h', 'Memory use.'],
+    ['top / htop', 'Processes by CPU and memory.'],
+    ['ps aux | grep node', 'Find a process.'],
+    ['kill -9 PID', 'Force-kill a process.'],
+    ['tar -xzf a.tgz / tar -czf a.tgz dir', 'Extract / create a tar.gz.'],
+    ['curl -I url', 'Headers only. curl -L follows redirects.'],
+    ['ssh user@host', 'Remote shell.'],
+    ['scp file user@host:/path', 'Copy over SSH.'],
+    ['systemctl status name', 'Service state; restart with systemctl restart name.'],
+    ['journalctl -u name -f', 'Follow a service log (systemd).'],
+    ['export VAR=value', 'Environment variable for this shell.'],
+    ['history | grep cmd', 'Find a past command; Ctrl+R searches too.']
+  ];
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -5321,6 +5568,21 @@
       imgFile: 'Choose image', imgW: 'Width', imgH: 'Height', imgKeep: 'Keep aspect ratio', imgFmt: 'Format', imgQ: 'JPEG/WebP quality', imgGo: 'Convert and download',
       imgOrig: 'Original', imgOut2: 'Output', imgErr: 'Image failed: ', imgBig: 'That image is too large.', imgNoImg: 'Choose an image first.',
       imgB64H: 'Base64 data URL', imgB64To: 'Image to Base64', imgB64From: 'Preview and download',
+      hfmt: 'HTML formatter and minifier', hfmtD: 'Pretty-prints HTML with two-space indentation, or minifies it (comments removed, whitespace collapsed). Understands void elements like <br> and <img> and leaves pre, script, style and textarea content untouched.',
+      hfmtPh: 'paste HTML here', hfmtErr: 'HTML problem: ',
+      php: 'JSON \u2194 PHP array converter', phpD: 'Writes a JSON value as a PHP short array, and reads PHP arrays back (short [...] and array(...) syntax, quoted strings, numbers, booleans, null). A leading "$var =" and "<?php" are tolerated.',
+      phpPh: 'JSON here, or a PHP array', phpToPHP: 'JSON to PHP', phpToJSON: 'PHP to JSON', phpErr: 'Convert failed: ',
+      grad: 'CSS gradient generator', gradD: 'Linear or radial two-colour gradient with a live preview. Copy the ready CSS line.',
+      gradType: 'Type', gradAngle: 'Angle', gradFrom: 'From colour', gradTo: 'To colour',
+      shad: 'Box shadow generator', shadD: 'Builds a box-shadow value with a live preview: offsets, blur, spread, colour, opacity and inset.',
+      shadBlur: 'blur', shadSpread: 'spread', shadColor: 'colour', shadAlpha: 'opacity', shadInset: 'inset',
+      emo: 'Emoji picker', emoD: 'Almost a thousand common emoji with name search. Click one to copy it. Runs entirely on this page.',
+      emoPh: 'search, e.g. heart or rocket', emoNone: 'Nothing found.',
+      cs2: 'Command cheatsheets', cs2D: 'The Git, Docker and Linux commands you actually reach for, each with a one-line meaning. Pick a topic and type to filter.',
+      cs2Ph: 'filter commands, e.g. log or delete', cs2None: 'Nothing found.',
+      fk: 'Favicon pack generator', fkD: 'From one image it cuts a centred square crop and exports favicon-16, 32, 48, 180 (Apple touch icon), 192 and 512 PNGs plus the link tags, as a zip. Everything happens on your device.',
+      fkFile: 'Choose image', fkGo: 'Make pack (.zip)', fkErr: 'Image failed: ',
+      fkDone: 'Saved favicon-pack.zip: {n} files inside.', fkNeed: 'Choose an image first; a square one of at least 512x512 works best.',
     },
     ar: {
       wbJs: "مختبر JavaScript",
@@ -5530,6 +5792,21 @@
       imgFile: 'اختر صورة', imgW: 'العرض', imgH: 'الارتفاع', imgKeep: 'حافظ على النسبة', imgFmt: 'الصيغة', imgQ: 'جودة JPEG/WebP', imgGo: 'حوّل ونزّل',
       imgOrig: 'الأصل', imgOut2: 'الناتج', imgErr: 'فشلت الصورة: ', imgBig: 'هذه الصورة كبيرة جدًا.', imgNoImg: 'اختر صورة أولًا.',
       imgB64H: 'رابط بيانات Base64', imgB64To: 'صورة إلى Base64', imgB64From: 'عاين ونزّل',
+      hfmt: 'منسّق وضاغط HTML', hfmtD: 'ينسّق HTML بمسافة بادئة من مسافتين، أو يضغطه (إزالة التعليقات وطي المسافات). يفهم العناصر الفارغة مثل <br> و<img> ويترك محتوى pre وscript وstyle وtextarea كما هو.',
+      hfmtPh: 'الصق HTML هنا', hfmtErr: 'مشكلة في HTML: ',
+      php: 'محوّل JSON \u2194 مصفوفات PHP', phpD: 'يكتب قيمة JSON كمصفوفة PHP قصيرة، ويقرأ مصفوفات PHP بالعكس (الصيغة القصيرة [...] وarray(...)، نصوص مقتبسة، أرقام، قيم منطقية، null). يتغاضى عن "$var =" و"<?php" في البداية.',
+      phpPh: 'JSON هنا، أو مصفوفة PHP', phpToPHP: 'JSON إلى PHP', phpToJSON: 'PHP إلى JSON', phpErr: 'فشل التحويل: ',
+      grad: 'مولّد تدرجات CSS', gradD: 'تدرج خطي أو قطري بلونين مع معاينة حية. انسخ سطر CSS الجاهز.',
+      gradType: 'النوع', gradAngle: 'الزاوية', gradFrom: 'من لون', gradTo: 'إلى لون',
+      shad: 'مولّد ظل الصناديق', shadD: 'يبني قيمة box-shadow مع معاينة حية: الإزاحات، التمويه، الانتشار، اللون، الشفافية والداخلي.',
+      shadBlur: 'تمويه', shadSpread: 'انتشار', shadColor: 'اللون', shadAlpha: 'الشفافية', shadInset: 'داخلي',
+      emo: 'منتقي الإيموجي', emoD: 'نحو ألف إيموجي شائع مع بحث بالاسم. انقر أي واحد لنسخه. يعمل كليًا على هذه الصفحة.',
+      emoPh: 'ابحث، مثل heart أو rocket', emoNone: 'لا نتائج.',
+      cs2: 'قوائم أوامر مرجعية', cs2D: 'أوامر Git وDocker وLinux التي تحتاجها فعلًا، مع سطر شرح لكل منها. اختر الموضوع واكتب للترشيح.',
+      cs2Ph: 'رشّح الأوامر، مثل log أو delete', cs2None: 'لا نتائج.',
+      fk: 'مولّد حزمة أيقونة الموقع', fkD: 'من صورة واحدة يقصّ مربعًا ممركزًا ويصدّر PNG بمقاسات ١٦ و٣٢ و٤٨ و١٨٠ (أيقونة آبل) و١٩٢ و٥١٢ مع وسوم الربط، في ملف مضغوط. كل شيء يتم على جهازك.',
+      fkFile: 'اختر صورة', fkGo: 'اصنع الحزمة (.zip)', fkErr: 'فشلت الصورة: ',
+      fkDone: 'حُفظ favicon-pack.zip: {n} ملفات بداخله.', fkNeed: 'اختر صورة أولًا؛ مربعة لا تقل عن ٥١٢×٥١٢ أفضل.',
     }
   };
 
@@ -7900,6 +8177,172 @@
       rd.readAsDataURL(f);
     });
 
+    /* ---- HTML formatter / minifier UI ---- */
+    wrap.appendChild(el('h2', { text: S.hfmt }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.hfmtD }));
+    var hfIn = el('textarea', { class: 'dt', placeholder: S.hfmtPh, 'aria-label': S.hfmt, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(hfIn);
+    var hfOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.fmt, onclick: function () { show(hfOut, htmlFormat(hfIn.value), S.hfmtErr); } }),
+      el('button', { type: 'button', text: S.min, onclick: function () { show(hfOut, htmlMinify(hfIn.value), S.hfmtErr); } })
+    ]));
+    wrap.appendChild(hfOut);
+
+    /* ---- JSON ↔ PHP UI ---- */
+    wrap.appendChild(el('h2', { text: S.php }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.phpD }));
+    var phpIn = el('textarea', { class: 'dt', placeholder: S.phpPh, 'aria-label': S.php, dir: 'ltr', spellcheck: 'false' });
+    wrap.appendChild(phpIn);
+    var phpOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [
+      el('button', { type: 'button', text: S.phpToPHP, onclick: function () {
+        var j; try { j = JSON.parse(phpIn.value); } catch (e) { phpOut.classList.add('err'); phpOut.textContent = S.phpErr + e.message; return; }
+        show(phpOut, jsonToPHP(j), S.phpErr);
+      } }),
+      el('button', { type: 'button', text: S.phpToJSON, onclick: function () {
+        var r = phpToJSON(phpIn.value);
+        if (!r.ok) { phpOut.classList.add('err'); phpOut.textContent = S.phpErr + r.err; return; }
+        phpOut.classList.remove('err');
+        phpOut.textContent = JSON.stringify(r.obj, null, 2);
+      } })
+    ]));
+    wrap.appendChild(phpOut);
+
+    /* ---- Gradient generator UI ---- */
+    wrap.appendChild(el('h2', { text: S.grad }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.gradD }));
+    var gradType = el('select', { class: 'dt', 'aria-label': S.gradType }, [['linear', 'linear'], ['radial', 'radial']].map(function (t) { return el('option', { value: t[0], text: t[1] }); }));
+    var gradAngle = el('input', { type: 'range', min: '0', max: '360', value: '135', 'aria-label': S.gradAngle, dir: 'ltr' });
+    var gradC1 = el('input', { class: 'dt', type: 'text', value: '#0b5c7a', 'aria-label': S.gradFrom, dir: 'ltr', style: 'max-width:8em' });
+    var gradC2 = el('input', { class: 'dt', type: 'text', value: '#12c2a3', 'aria-label': S.gradTo, dir: 'ltr', style: 'max-width:8em' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [gradType, el('span', { class: 'muted', text: S.gradAngle }), gradAngle, gradC1, gradC2]));
+    var gradPrev = el('div', { style: 'height:90px;border-radius:8px;border:1px solid var(--bd,#ccc);margin:.5em 0' });
+    var gradOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function gradRun() {
+      var p1 = parseColor(gradC1.value), p2 = parseColor(gradC2.value);
+      if (!p1.ok || !p2.ok) { gradOut.classList.add('err'); gradOut.textContent = S.conErr + ((!p1.ok && p1.err) || p2.err); return; }
+      gradOut.classList.remove('err');
+      var css = gradientCss(gradType.value, gradAngle.value, p1.hex, 0, p2.hex, 100);
+      gradPrev.style.background = css;
+      gradOut.textContent = 'background: ' + css + ';';
+    }
+    [gradType, gradAngle, gradC1, gradC2].forEach(function (n) { n.addEventListener('input', gradRun); });
+    gradRun();
+    wrap.appendChild(gradPrev);
+    wrap.appendChild(gradOut);
+
+    /* ---- Box-shadow generator UI ---- */
+    wrap.appendChild(el('h2', { text: S.shad }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.shadD }));
+    function shadNum(label, val, min, max) {
+      return el('label', { class: 'muted' }, [document.createTextNode(label + ' '), el('input', { type: 'number', value: val, min: min, max: max, 'aria-label': label, dir: 'ltr', style: 'max-width:5em' })]);
+    }
+    var shX = shadNum('x', 4, -100, 100), shY = shadNum('y', 4, -100, 100), shB = shadNum(S.shadBlur, 12, 0, 200), shS = shadNum(S.shadSpread, 0, -50, 50);
+    var shC = el('input', { class: 'dt', type: 'text', value: '#000000', 'aria-label': S.shadColor, dir: 'ltr', style: 'max-width:7em' });
+    var shA = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0.3', 'aria-label': S.shadAlpha, dir: 'ltr', style: 'max-width:7em' });
+    var shI = el('input', { type: 'checkbox' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [shX, shY, shB, shS, shC, el('span', { class: 'muted', text: S.shadAlpha }), shA, el('label', { class: 'muted' }, [shI, document.createTextNode(' ' + S.shadInset)])]));
+    var shPrev = el('div', { style: 'height:70px;width:70%;margin:.6em auto;background:var(--card,#fff);border:1px solid var(--bd,#ccc);border-radius:8px' });
+    var shOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function shRun() {
+      var rgba = hexToRgba(shC.value, shA.value);
+      if (!rgba) { shOut.classList.add('err'); shOut.textContent = S.conErr + 'bad colour'; return; }
+      shOut.classList.remove('err');
+      var css = shadowCss(shX.querySelector('input').value, shY.querySelector('input').value, shB.querySelector('input').value, shS.querySelector('input').value, rgba, shI.checked);
+      shPrev.style.boxShadow = css;
+      shOut.textContent = 'box-shadow: ' + css + ';';
+    }
+    [shX, shY, shB, shS, shC, shA, shI].forEach(function (n) { n.addEventListener('input', shRun); n.addEventListener('change', shRun); });
+    shRun();
+    wrap.appendChild(shPrev);
+    wrap.appendChild(shOut);
+
+    /* ---- Emoji picker UI ---- */
+    wrap.appendChild(el('h2', { text: S.emo }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.emoD }));
+    var emoIn = el('input', { class: 'dt', type: 'search', placeholder: S.emoPh, 'aria-label': S.emo, dir: 'ltr' });
+    var emoInfo = el('p', { class: 'muted', role: 'status' });
+    var emoGrid = el('div', { class: 'dtout', dir: 'ltr', style: 'line-height:1.9;max-height:260px;overflow:auto' });
+    var EMOJI_DATA = window.DevEmoji || [];
+    function emoRun() {
+      var q = normalizeSearch(emoIn.value || '');
+      emoGrid.textContent = '';
+      var hits = 0;
+      EMOJI_DATA.forEach(function (e) {
+        if (hits >= 200) return;
+        if (q && e[1].indexOf(q) < 0) return;
+        hits++;
+        emoGrid.appendChild(el('button', { type: 'button', text: e[0], title: e[2], 'aria-label': e[2], style: 'font-size:1.25rem;background:none;border:none;cursor:pointer;padding:.1em', onclick: function () {
+          var done = function () { emoInfo.textContent = e[0] + ' ' + S.copied; };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(e[0]).then(done, function () {});
+          else { var ta = document.createElement('textarea'); ta.value = e[0]; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (x) {} document.body.removeChild(ta); }
+        } }));
+      });
+      if (!hits) emoGrid.textContent = S.emoNone;
+    }
+    emoIn.addEventListener('input', emoRun);
+    emoRun();
+    wrap.appendChild(emoIn);
+    wrap.appendChild(emoInfo);
+    wrap.appendChild(emoGrid);
+
+    /* ---- Command cheatsheets UI ---- */
+    wrap.appendChild(el('h2', { text: S.cs2 }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cs2D }));
+    var cs2Sel = el('select', { class: 'dt', 'aria-label': S.cs2 }, [['git', 'Git'], ['docker', 'Docker'], ['linux', 'Linux']].map(function (t) { return el('option', { value: t[0], text: t[1] }); }));
+    var cs2In = el('input', { class: 'dt', type: 'search', placeholder: S.cs2Ph, 'aria-label': S.cs2, dir: 'ltr' });
+    var cs2Out = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function cs2Run() {
+      var data = cs2Sel.value === 'git' ? GIT_CHEATS : cs2Sel.value === 'docker' ? DOCKER_CHEATS : LINUX_CHEATS;
+      var rows = refFilter(data, cs2In.value);
+      cs2Out.textContent = rows.length ? rows.map(function (r) { return r[0] + '\n    ' + r[1]; }).join('\n') : S.cs2None;
+    }
+    cs2Sel.addEventListener('change', cs2Run); cs2In.addEventListener('input', cs2Run);
+    cs2Run();
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cs2Sel, cs2In]));
+    wrap.appendChild(cs2Out);
+
+    /* ---- Favicon pack UI ---- */
+    wrap.appendChild(el('h2', { text: S.fk }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.fkD }));
+    var fkFile = el('input', { type: 'file', accept: 'image/*', 'aria-label': S.fkFile });
+    var fkInfo = el('p', { class: 'muted', role: 'status', dir: 'ltr' });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [fkFile, el('button', { type: 'button', text: S.fkGo, onclick: function () {
+      var f = fkFile.files && fkFile.files[0];
+      if (!f) { fkInfo.className = 'err'; fkInfo.textContent = S.fkNeed; return; }
+      fkInfo.className = 'muted'; fkInfo.textContent = '...';
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        var sizes = [16, 32, 48, 180, 192, 512], files = {}, pending = sizes.length;
+        sizes.forEach(function (sz) {
+          var cv = document.createElement('canvas'); cv.width = sz; cv.height = sz;
+          var side = Math.min(im.naturalWidth, im.naturalHeight);
+          var sx = (im.naturalWidth - side) / 2, sy = (im.naturalHeight - side) / 2;
+          cv.getContext('2d').drawImage(im, sx, sy, side, side, 0, 0, sz, sz);
+          cv.toBlob(function (blob) {
+            blob.arrayBuffer().then(function (buf) {
+              files[sz === 180 ? 'apple-touch-icon.png' : 'favicon-' + sz + 'x' + sz + '.png'] = new Uint8Array(buf);
+              if (--pending === 0) finish();
+            });
+          }, 'image/png');
+        });
+        function finish() {
+          files['snippet.html'] = new TextEncoder().encode('<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">\n<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n');
+          var zipped = fflate.zipSync(files, { level: 6 });
+          var a = el('a', { href: URL.createObjectURL(new Blob([zipped], { type: 'application/zip' })), download: 'favicon-pack.zip' });
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+          fkInfo.className = 'muted';
+          fkInfo.textContent = S.fkDone.replace('{n}', String(sizes.length + 1));
+        }
+        URL.revokeObjectURL(url);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); fkInfo.className = 'err'; fkInfo.textContent = S.fkErr + 'not a readable image'; };
+      im.src = url;
+    } })]));
+    wrap.appendChild(fkInfo);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -8006,6 +8449,9 @@
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
            urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults,
            bkEscape: bkEscape, bkUnescape: bkUnescape,
+           htmlFormat: htmlFormat, htmlMinify: htmlMinify, jsonToPHP: jsonToPHP, phpToJSON: phpToJSON,
+           gradientCss: gradientCss, hexToRgba: hexToRgba, shadowCss: shadowCss,
+           GIT_CHEATS: GIT_CHEATS, DOCKER_CHEATS: DOCKER_CHEATS, LINUX_CHEATS: LINUX_CHEATS,
            aesEncrypt: aesEncrypt, aesDecrypt: aesDecrypt, bytesToB64: bytesToB64, b64ToBytes: b64ToBytes,
            uniInspect: uniInspect, uniBlockName: uniBlockName, mdToHtml: mdToHtml,
            semverParse: semverParse, semverCompare: semverCompare, dockerRunToCompose: dockerRunToCompose,
