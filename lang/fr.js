@@ -1182,7 +1182,7 @@
  "qsD": "Objets JSON plats vers query strings d'URL et inversement. Les tableaux deviennent des clés répétées ; les objets imbriqués sont rejetés avec un conseil d'aplatir d'abord.",
  "qsErr": "Query string : ",
  "exif": "Visionneuse de métadonnées EXIF",
- "exifD": "Lit les détails de l'appareil et de la photo (marque, modèle, date, exposition, ISO, focale, GPS) depuis un JPEG sur votre appareil. L'image n'est jamais téléversée ; l'édition ou la suppression des métadonnées n'est pas prise en charge.",
+ "exifD": "Lit les détails de l'appareil et de la photo (marque, modèle, date, exposition, ISO, focale, GPS) depuis un JPEG sur votre appareil. L'image n'est jamais téléversée ; l'édition ou la suppression des métadonnées n'est pas prise en charge. Les coordonnées GPS n'apparaissent que si le fichier les stocke ; elles sont lues, jamais recherchées.",
  "exifFile": "Choisir un JPEG",
  "exifErr": "EXIF : ",
  "c2i": "Code en image",

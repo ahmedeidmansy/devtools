@@ -1833,6 +1833,39 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(r1.fields.Model, 'EOS Test');
   assert.strictEqual(D.exifParse(new Uint8Array([1, 2, 3, 4]).buffer).ok, false);
   assert.strictEqual(D.exifParse(new Uint8Array(Buffer.from('ffd8ffe000104a4649460000', 'hex')).buffer).ok, false);
+  // malformed: truncated APP1 and absurd segment length
+  assert.strictEqual(D.exifParse(new Uint8Array(Buffer.from('ffd8ffe10020', 'hex')).buffer).ok, false);
+  assert.strictEqual(D.exifParse(new Uint8Array(Buffer.from('ffd8ffe1ffff4578696600004949', 'hex')).buffer).ok, false);
+  // big-endian TIFF with GPS coordinates
+  (function () {
+    var d2 = [], dOff = 8 + 2 + 1 * 12 + 4 + 2 + 4 * 12 + 4;
+    function be16(v) { var b = Buffer.alloc(2); b.writeUInt16BE(v); return b; }
+    function be32(v) { var b = Buffer.alloc(4); b.writeUInt32BE(v); return b; }
+    function entryBE(tag, type, count, valBytes) {
+      var e = Buffer.alloc(12);
+      be16(tag).copy(e, 0); be16(type).copy(e, 2); be32(count).copy(e, 4);
+      if (valBytes.length <= 4) valBytes.copy(e, 8); else { be32(dOff).copy(e, 8); d2.push(valBytes); dOff += valBytes.length; }
+      return e;
+    }
+    function rationalBE(n, d) { var b = Buffer.alloc(8); b.writeUInt32BE(n, 0); b.writeUInt32BE(d, 4); return b; }
+    function strBE(t) { return Buffer.from(t + '\0', 'latin1'); }
+    var gpsIfdOff = 8 + 2 + 1 * 12 + 4;
+    var ifd0BE = Buffer.concat([be16(1), entryBE(0x8825, 4, 1, be32(gpsIfdOff)), Buffer.alloc(4)]);
+    var gpsIfd = Buffer.concat([
+      be16(4),
+      entryBE(1, 2, 2, strBE('N')),
+      entryBE(2, 5, 3, Buffer.concat([rationalBE(51, 1), rationalBE(30, 1), rationalBE(0, 1)])),
+      entryBE(3, 2, 2, strBE('W')),
+      entryBE(4, 5, 3, Buffer.concat([rationalBE(0, 1), rationalBE(4, 1), rationalBE(30, 1)])),
+      Buffer.alloc(4)
+    ]);
+    var tiffBE = Buffer.concat([Buffer.from('MM\0*', 'latin1'), be32(8), ifd0BE, gpsIfd, Buffer.concat(d2)]);
+    var app1BE = Buffer.concat([Buffer.from([0xff, 0xe1]), be16(tiffBE.length + 8), Buffer.from('Exif\0\0', 'latin1'), tiffBE]);
+    var jpegBE = Buffer.concat([Buffer.from([0xff, 0xd8]), app1BE, Buffer.from([0xff, 0xda])]);
+    var rg = D.exifParse(jpegBE.buffer.slice(jpegBE.byteOffset, jpegBE.byteOffset + jpegBE.length));
+    assert.ok(rg.ok, rg.err);
+    assert.strictEqual(rg.fields.GPSDecimal, '51.500000, -0.075000');
+  })();
   // code-to-image tokenizer + opts
   var toks = D.codeImageTokens('const x = "s"; // c', 'js');
   assert.strictEqual(toks[0].t + ':' + toks[0].v, 'keyword:const');

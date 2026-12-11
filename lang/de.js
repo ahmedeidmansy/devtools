@@ -1182,7 +1182,7 @@
  "qsD": "Flache JSON-Objekte zu URL-Query-Strings und zurück. Arrays werden zu wiederholten Schlüsseln; verschachtelte Objekte werden mit dem Hinweis abgelehnt, sie zu flachen.",
  "qsErr": "Query-String: ",
  "exif": "EXIF-Metadaten-Viewer",
- "exifD": "Liest Kamera- und Foto-Details (Hersteller, Modell, Datum, Belichtung, ISO, Brennweite, GPS) aus einem JPEG auf Ihrem Gerät. Das Bild wird nie hochgeladen; Bearbeiten oder Entfernen der Metadaten wird nicht unterstützt.",
+ "exifD": "Liest Kamera- und Foto-Details (Hersteller, Modell, Datum, Belichtung, ISO, Brennweite, GPS) aus einem JPEG auf Ihrem Gerät. Das Bild wird nie hochgeladen; Bearbeiten oder Entfernen der Metadaten wird nicht unterstützt. GPS-Koordinaten erscheinen nur, wenn die Datei sie selbst speichert; sie werden gelesen, niemals nachgeschlagen.",
  "exifFile": "JPEG wählen",
  "exifErr": "EXIF: ",
  "c2i": "Code zu Bild",
