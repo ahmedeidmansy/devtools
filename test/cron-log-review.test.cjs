@@ -1,0 +1,12 @@
+const A=require('node:assert/strict');const {cronMatcher}=require('../devtools.js'),{cronReview}=require('../local-projects.js');
+const audit=(exp='*/15 9 * * *',from='2026-01-01T09:00Z',to='2026-01-01T10:00Z',grace=10,log='',now='2026-01-01T10:00:00Z')=>cronReview(exp,from,to,grace,log,Date.parse(now),cronMatcher);
+const checked=audit(undefined,undefined,undefined,20,'2026-01-01T09:00Z ok\n2026-01-01T09:15Z failed');
+A.deepEqual(checked.counts,{ok:1,failed:1,missing:1,pending:1}); A.deepEqual(checked.rows.map(x=>x.at),['2026-01-01T09:00Z','2026-01-01T09:15Z','2026-01-01T09:30Z','2026-01-01T09:45Z']);
+A.equal(audit(undefined,undefined,undefined,0,'2026-01-01T10:00Z ok').error,'line');
+A.equal(audit(undefined,undefined,undefined,0,'2026-01-01T09:03Z ok').error,'line');
+A.equal(audit(undefined,undefined,undefined,0,'2026-01-01T09:00Z ok\n2026-01-01T09:00Z failed').line,2);
+A.equal(audit('* * * * *','2026-02-30T09:00Z','2026-03-03T10:00Z').error,'window');
+A.equal(audit('invalid').error,'cron');
+A.equal(audit(undefined,undefined,undefined,1.1).error,'grace');
+A.deepEqual(audit('0 10 * * *').counts,{ok:0,failed:0,missing:0,pending:0});
+console.log('Cron review: UTC bounds and grace, known outcomes, malformed dates, duplicate and out-of-window records, empty schedule.');

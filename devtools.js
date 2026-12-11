@@ -239,7 +239,7 @@
     }
     return { ok: true, set: set };
   }
-  function cronNext(expr, from, count) {
+  function cronMatcher(expr, utc) {
     var f = String(expr).trim().split(/\s+/);
     if (f.length !== 5) return { ok: false, err: 'expected 5 fields (minute hour day-of-month month day-of-week)' };
     var mn = cronField(f[0], 0, 59), hr = cronField(f[1], 0, 23),
@@ -252,17 +252,21 @@
     dow.set[0] = dow.set[0] || dow.set[7]; dow.set[7] = false; // 0 and 7 are both Sunday
     var domStar = f[2] === '*', dowStar = f[4] === '*';
     function dayOk(d) {
-      var dOk = dom.set[d.getDate() - 1], wOk = dow.set[d.getDay()];
+      var dOk = dom.set[(utc ? d.getUTCDate() : d.getDate()) - 1], wOk = dow.set[utc ? d.getUTCDay() : d.getDay()];
       if (!domStar && !dowStar) return dOk || wOk; // standard cron: restricted dom+dow means OR
       return dOk && wOk;
     }
+    return { ok:true, test:function(d) { return mn.set[utc ? d.getUTCMinutes() : d.getMinutes()] && hr.set[utc ? d.getUTCHours() : d.getHours()] && mo.set[utc ? d.getUTCMonth() : d.getMonth()] && dayOk(d); } };
+  }
+  function cronNext(expr, from, count) {
+    var matcher = cronMatcher(expr, false); if(!matcher.ok)return matcher;
     // Walk elapsed minutes, not wall-clock setters, so both occurrences of a fall-back hour count.
     var start = Math.floor(from.getTime() / 60000) * 60000 + 60000;
     var runs = [], limit = new Date(from.getTime()); limit.setFullYear(limit.getFullYear() + 4);
     var d = new Date(start), last = limit.getTime();
     for (var tick = start; runs.length < count && tick < last; tick += 60000) {
       d.setTime(tick);
-      if (mn.set[d.getMinutes()] && hr.set[d.getHours()] && mo.set[d.getMonth()] && dayOk(d)) runs.push(new Date(tick));
+      if (matcher.test(d)) runs.push(new Date(tick));
     }
     if (!runs.length) return { ok: false, err: 'no run found in the next 4 years (check day-of-month and month fields)' };
     return { ok: true, runs: runs };
@@ -4653,7 +4657,7 @@
     ]));
     wrap.appendChild(kOut);
 
-    var crIn = el('input', { class: 'dt', type: 'text', placeholder: S.cronPh, 'aria-label': S.cron, dir: 'ltr' });
+    var crIn = el('input', { id: 'lp-cron-expression', class: 'dt', type: 'text', placeholder: S.cronPh, 'aria-label': S.cron, dir: 'ltr' });
     var crOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
     wrap.appendChild(el('h2', { text: S.cron }));
     wrap.appendChild(el('p', { class: 'muted', text: S.cronD }));
@@ -4667,7 +4671,7 @@
       }, text: S.cronBtn })
     ]));
     wrap.appendChild(crOut);
-    window.LocalProjects.cronUI(langCode, crIn, crOut, cronNext).forEach(function(n) { wrap.appendChild(n); });
+    window.LocalProjects.cronUI(langCode, crIn, crOut, cronNext, cronMatcher).forEach(function(n) { wrap.appendChild(n); });
 
     var cvIn = el('textarea', { class: 'dt', placeholder: S.csvPh, 'aria-label': S.csv, dir: 'ltr' });
     var cvOut = el('div', { class: 'dtout', 'aria-live': 'polite' });
@@ -6194,5 +6198,5 @@
   }
 
   return { srScan: srScan, srExport: srExport, fmtJSON: fmtJSON, minJSON: minJSON, b64encode: b64encode, b64decode: b64decode,
-           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults };
+           urlEncode: urlEncode, urlDecode: urlDecode, uuid4: uuid4, tsToDate: tsToDate, dateToTs: dateToTs, regexTest: regexTest, parseColor: parseColor, rgbToHex: rgbToHex, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, lineDiff: lineDiff, jwtDecode: jwtDecode, hashText: hashText, convertBase: convertBase, caseConvert: caseConvert, normalizeSearch: normalizeSearch, toolMatches: toolMatches, TOOLS_META: TOOLS_META, cronNext: cronNext, cronMatcher: cronMatcher, parseCSV: parseCSV, csvToJSON: csvToJSON, jsonToCSV: jsonToCSV, htmlEncode: htmlEncode, htmlEncodeAll: htmlEncodeAll, htmlDecode: htmlDecode, genPassword: genPassword, loremGen: loremGen, textStats: textStats, jsonEscape: jsonEscape, jsonUnescape: jsonUnescape, slugify: slugify, hasWebGPU: hasWebGPU, buildRegexExplainPrompt: buildRegexExplainPrompt, mdRender: mdRender, yamlToJSON: yamlToJSON, jsonToYAML: jsonToYAML, hmacSign: hmacSign, ulid: ulid, nanoid: nanoid, orderSections: orderSections, sqlFormat: sqlFormat, tzConvert: tzConvert, tsFromJSON: tsFromJSON, qrEncode: qrEncode, openapiValidate: openapiValidate, MERMAID_SAMPLES: MERMAID_SAMPLES, jsonGraphBuild: jsonGraphBuild, jsonGraphLayout: jsonGraphLayout, jsonGraphSvg: jsonGraphSvg, jgPath: jgPath, dbmlParse: dbmlParse, ddlToDbml: ddlToDbml, connParse: connParse, fcCompare: fcCompare, binParse: binParse, cpcParseLog: cpcParseLog, cpcParseGit: cpcParseGit, cpcGuessPrice: cpcGuessPrice, cpcCost: cpcCost, cpcAttribute: cpcAttribute, cpcReport: cpcReport, agrImports: agrImports, agrBuild: agrBuild, agrCycles: agrCycles, agrFolders: agrFolders, agrSummary: agrSummary, agrZip: agrZip, agrLayout: agrLayout, mclParse: mclParse, mclLock: mclLock, mclLockText: mclLockText, mclDiff: mclDiff, mclFlags: mclFlags, mclReport: mclReport, mclCanon: mclCanon, acSim: acSim, acSpikes: acSpikes, acParseEvents: acParseEvents, acChartSvg: acChartSvg, acMoney: acMoney, acRouting: acRouting, AC_PRICES: AC_PRICES, rdScan: rdScan, rdRedact: rdRedact, rdRestore: rdRestore, rdEntropy: rdEntropy, vbEngine: vbEngine, vbMemory: vbMemory, vbModel: vbModel, vbCrossover: vbCrossover, vbAdvise: vbAdvise, vbChartSvg: vbChartSvg, vbFmtMs: vbFmtMs, vbFmtBytes: vbFmtBytes, hexToBytes: hexToBytes, disRun: disRun, fcFirstDiff: fcFirstDiff, fcHexDump: fcHexDump, fcIsText: fcIsText, fcIgnored: fcIgnored, connBuild: connBuild, dbmlSvg: dbmlSvg, dbmlSql: dbmlSql, diffRows: diffRows, wordDiff: wordDiff, diffUnified: diffUnified, sqlResultCSV: sqlResultCSV, qrSvg: qrSvg, qrRsDivisor: qrRsDivisor, qrRsRemainder: qrRsRemainder, mockGenerate: mockGenerate, mockParseSchema: mockParseSchema, cidrInfo: cidrInfo, jsonPathQuery: jsonPathQuery, dateDiff: dateDiff, chmodCalc: chmodCalc, asciiTable: asciiTable, STR: STR, page: page, jsonDiff: jsonDiff, jdShort: jdShort, jsonSchemaValidate: jsonSchemaValidate, envParse: envParse, envCompare: envCompare, curlParse: curlParse, curlConvert: curlConvert, curlToFetch: curlToFetch, curlToPython: curlToPython, curlToRaw: curlToRaw, harParse: harParse, harAnalyze: harAnalyze, harFindSensitive: harFindSensitive, harRedact: harRedact, CHN_STEPS: CHN_STEPS, CHN_CATS: CHN_CATS, CHN_PRESETS: CHN_PRESETS, vbQuant: vbQuant, acCompareModels: acCompareModels, acCsv: acCsv, cpcStats: cpcStats, cpcCsv: cpcCsv, mclSchemaChanges: mclSchemaChanges, dpCsv: dpCsv, chnRun: chnRun, chnEncode: chnEncode, chnDecode: chnDecode, chnCleanState: chnCleanState, chnDefaults: chnDefaults };
 });

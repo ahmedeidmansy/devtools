@@ -144,3 +144,4 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 @media (prefers-color-scheme:dark){.mdprev .hljs-keyword,.mdprev .hljs-built_in,.mdprev .hljs-literal{color:#f19bcb}.mdprev .hljs-string,.mdprev .hljs-attr{color:#85db99}.mdprev .hljs-title,.mdprev .hljs-number,.mdprev .hljs-type{color:#a1c7ff}.mdprev .hljs-comment{color:#acbec7}}
 .lp-mer-library h3{margin:.25rem 0}
 .lp-mer-library label :is(input,select){box-sizing:border-box;width:min(100%,28rem);min-height:2.5rem;padding:.35rem .55rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:inherit;font:inherit}
+.lp-cron-review label input{box-sizing:border-box;min-height:2.35rem;max-width:100%;padding:.3rem .5rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:inherit;font:inherit}

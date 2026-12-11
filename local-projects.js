@@ -114,14 +114,67 @@
       'BEGIN:VEVENT','UID:cron-'+s+'-'+(hash>>>0).toString(16)+'@devtools.local','DTSTAMP:'+dt,'DTSTART:'+s,
       'SUMMARY:'+esc(summary),'DESCRIPTION:'+esc(expression.trim()),'END:VEVENT']), 'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
   }
-  function cronUI(lang,input,output,cronNext){
+  function utcMinute(value){
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/.test(value))return NaN;
+    const ms=Date.parse(value);
+    return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,16)+'Z'===value?ms:NaN;
+  }
+  function cronReview(expression,start,end,grace,log,now,matcher){
+    const first=utcMinute(start),last=utcMinute(end),min=60000, day=1440*min;
+    if(!Number.isFinite(first)||!Number.isFinite(last)||first>=last||last-first>7*day||last>now)return {error:'window'};
+    if(!Number.isInteger(grace)||grace<0||grace>1440)return {error:'grace'};
+    const compiled=expression.length<=120?matcher(expression,true):{ok:false};if(!compiled.ok)return {error:'cron'};
+    if(log.length>320000)return {error:'size'};
+    const reports=new Map(), rows=[];
+    for(const [i,line] of log.split(/\r?\n/).entries()){
+      if(!line.trim())continue;
+      const m=/^(\S+)\s+(ok|failed)$/.exec(line.trim()), at=m&&utcMinute(m[1]);
+      if(!m||!Number.isFinite(at)||at<first||at>=last||!compiled.test(new Date(at))||reports.has(at))return {error:'line',line:i+1};
+      reports.set(at,m[2]);
+    }
+    const counts={ok:0,failed:0,missing:0,pending:0};
+    for(let at=first;at<last;at+=min){
+      if(!compiled.test(new Date(at)))continue;
+      const state=reports.get(at)||(now>=at+grace*min?'missing':'pending');
+      counts[state]++;rows.push({at:new Date(at).toISOString().slice(0,16)+'Z',state});
+    }
+    return {rows,counts};
+  }
+  function cronReviewUI(lang,input,matcher){
+    const ar=lang==='ar', s=ar?[
+      'راجع سجل تشغيل المهام','مراجعة محلية لمهمة جدولها بتوقيت UTC فقط. اكتب وقت التشغيل المجدول، مش وقت بداية التنفيذ. النتيجة حسب السجل اللي دخلته؛ مفيش مراقبة أو تنبيهات.',
+      'البداية UTC (تشمل)','النهاية UTC (لا تشمل)','مهلة ظهور السجل بالدقائق','سجل التشغيل','راجع السجل','نزّل التقرير CSV','ناجح','فشل','مفيش سجل','لسه في المهلة',
+      'اكتب مدة ماضية صحيحة لحد ٧ أيام، بالصيغة المعروضة.','المهلة لازم تكون رقم صحيح من ٠ إلى ١٤٤٠.','اكتب تعبير Cron صحيح في خانة الأداة فوق.','السجل أكبر من الحد.','راجع السطر رقم','الصيغة: وقت UTC مجدول وحالة ok أو failed. سطر واحد لكل وقت في المدة.','مفيش تشغيل مجدول في المدة دي.','عرض أول ١٠٠ تشغيل. التقرير فيه كل النتائج.'
+    ]:[
+      'Check a job run log','Local review for a job scheduled in UTC only. Use scheduled times, not actual start times. Results depend on the pasted log; no monitoring or alerts.',
+      'Start UTC (inclusive)','End UTC (exclusive)','Log grace period in minutes','Execution log','Check run log','Download report CSV','Succeeded','Failed','Not in the log','Still within grace',
+      'Enter a valid past window up to 7 days in the format shown.','Enter a whole grace period from 0 to 1440 minutes.','Enter a valid cron expression in the main tool above.','The log exceeds the input limit.','Check line','Format: scheduled UTC minute and ok or failed. One row per expected run in the window.','No runs scheduled in this window.','Showing the first 100 runs. The download contains all results.'
+    ];
+    const stamp='2026-01-01T09:00Z', start=E('input',{id:'lp-cron-log-start',type:'text',maxlength:'17',placeholder:stamp,dir:'ltr'}), end=E('input',{id:'lp-cron-log-end',type:'text',maxlength:'17',placeholder:stamp,dir:'ltr'});
+    const grace=E('input',{id:'lp-cron-log-grace',type:'number',min:'0',max:'1440',value:'5',dir:'ltr'});
+    const log=area('lp-cron-log-input',s[5],5), desc=info(s[17]), msg=status('lp-cron-log-status'), list=E('ol',{class:'lp-log',id:'lp-cron-log-results'});
+    log.placeholder=stamp+' ok';log.maxLength=320000;
+    const tags={ok:8,failed:9,missing:10,pending:11};let result=null;
+    const save=button('lp-cron-log-save',s[7],()=>{if(result)download('cron-log-review.csv','scheduled_utc,status\r\n'+result.rows.map(x=>x.at+','+x.state).join('\r\n')+'\r\n','text/csv;charset=utf-8');});save.disabled=true;
+    function clear(){list.replaceChildren();msg.textContent='';result=null;save.disabled=true;}
+    [input,start,end,grace,log].forEach(el=>el.addEventListener('input',clear));
+    const check=button('lp-cron-log-check',s[6],()=>{
+      clear();const r=cronReview(input.value.trim(),start.value.trim(),end.value.trim(),grace.value===''?NaN:Number(grace.value),log.value,Date.now(),matcher);
+      if(r.error){msg.textContent=r.error==='line'?s[16]+' '+r.line+'. '+s[17]:s[{window:12,grace:13,cron:14,size:15}[r.error]];return;}
+      if(!r.rows.length){msg.textContent=s[18];return;}
+      msg.textContent=Object.keys(tags).map(k=>s[tags[k]]+': '+r.counts[k]).join(' · ')+(r.rows.length>100?' · '+s[19]:'');
+      list.append(...r.rows.slice(0,100).map(x=>E('li',{},E('bdi',{dir:'ltr',text:x.at}),E('span',{text:' · '+s[tags[x.state]]}))));result=r;save.disabled=false;
+    });
+    return E('details',{id:'lp-cron-log',class:'lp-box lp-cron-review'},E('summary',{text:s[0]}),info(s[1]),row(label(s[2],start),label(s[3],end),label(s[4],grace)),label(s[5],log),desc,row(check,save),msg,list);
+  }
+  function cronUI(lang,input,output,cronNext,matcher){
     const t=tr(lang);
     return [row(button('lp-cron-export',t[30],()=>{
       const expr=input.value.trim(),now=new Date();
       if(expr.length>120){output.textContent=t[32];return;}
       const r=cronNext(expr,now,20); if(!r.ok){output.textContent=t[32]+' '+r.err;return;}
       download('cron-runs.ics',icsCalendar(r.runs,expr,t[33],now),'text/calendar;charset=utf-8');
-    })),info(t[31])];
+    })),info(t[31]),cronReviewUI(lang,input,matcher)];
   }
   const zip = files => root.fflate.zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,root.fflate.strToU8(v)])),{level:3});
   let renderer=0, diagramMarkup;
@@ -460,5 +513,5 @@
     chooser.addEventListener('change',set);set();
     return [E('h2',{text:s[10]}),info(s[11]),label(s[12],chooser),note,link,out,row(button('lp-recipe-copy',s[16],async()=>{p.textContent=await copy(out)?tr(lang)[6]:tr(lang)[7];}),button('lp-recipe-save',s[17],()=>download(recipes[chooser.value].file,out.value,'application/octet-stream'))),p];
   }
-  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronUI,diagramRender,diagramUI,diagramName,qrSingleButton,qrBatchUI,studioUI,gitRows,gitMerge,gitUI,recipesUI};
+  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronReview,cronUI,diagramRender,diagramUI,diagramName,qrSingleButton,qrBatchUI,studioUI,gitRows,gitMerge,gitUI,recipesUI};
 });
