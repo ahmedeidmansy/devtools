@@ -123,6 +123,14 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - SSH key fingerprint (OpenSSH public key type, bits, comment, SHA-256 fingerprint)
 - Gzip text compressor (text to gzip base64 and back, browser compression engine)
 - SVG placeholder image generator (size, colours, label; SVG markup and data URL)
+- PWA manifest builder (manifest.json + link tag, icons, display mode)
+- security.txt generator (RFC 9116: contact, expiry, policy, languages)
+- Line sorter and list compare (natural sort, dedupe, shuffle, only-A/only-B/both)
+- Text shadow generator with live preview
+- Clip-path generator (shape presets or custom polygon/circle/ellipse/inset)
+- HTML table from CSV or JSON (escaped cells, optional class)
+- SAML response decoder (base64, plain or deflated, to pretty XML with issuer and validity)
+- Aspect ratio calculator (simplified ratio, CSS aspect-ratio, padding-top trick)
 
 - Context handoff audit: compare exact phrases from original text with any AI summary or handoff. Distinguishes full-line hits, inline mentions, missing phrases and pins with no source evidence. Includes line references and optional JSON metadata export without the text. Browser-only; cannot judge paraphrases, negation, or intent.
 

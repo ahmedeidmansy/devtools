@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 110, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 118, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 110);
+assert.strictEqual(D.TOOLS_META.length, 118);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 110);
+assert.strictEqual(D.TOOLS_META.length, 118);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1679,4 +1679,84 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(zlib.gunzipSync(Buffer.from(g4.b64, 'base64')).toString(), 'zlib check');
   assert.strictEqual((await D.gzipTextDecode('!!!not base64!!!')).ok, false);
   console.log('wave-6 async additions ok');
+})().catch(function (e) { console.error(e); process.exit(1); });
+
+// ---- wave-7 additions ----
+(function () {
+  // PWA manifest
+  var m1 = D.buildManifest({ name: 'My App', startUrl: '/', display: 'standalone', theme: '#3367d6', bg: '#ffffff', icon: '/icons/icon' });
+  assert.ok(m1.ok);
+  var mj = JSON.parse(m1.json);
+  assert.strictEqual(mj.short_name, 'My App');
+  assert.strictEqual(mj.icons.length, 2);
+  assert.strictEqual(mj.icons[0].src, '/icons/icon-192.png');
+  assert.strictEqual(D.buildManifest({ name: 'A Very Long Application Name' }).ok, true);
+  assert.strictEqual(JSON.parse(D.buildManifest({ name: 'A Very Long Application Name' }).json).short_name, 'A Very Long ');
+  assert.strictEqual(D.buildManifest({}).ok, false);
+  assert.ok(m1.link.indexOf('rel="manifest"') >= 0);
+  // security.txt
+  var s1 = D.buildSecurityTxt({ contact: 'mailto:sec@example.com', expires: '2027-12-31', langs: 'en, ar', policy: 'https://example.com/policy' });
+  assert.ok(s1.ok && s1.txt.indexOf('Contact: mailto:sec@example.com') === 0);
+  assert.ok(s1.txt.indexOf('Expires: 2027-12-31T23:59:59.000Z') >= 0);
+  assert.ok(s1.txt.indexOf('Preferred-Languages: en, ar') >= 0);
+  assert.strictEqual(D.buildSecurityTxt({ contact: '', expires: '2027-01-01' }).ok, false);
+  assert.strictEqual(D.buildSecurityTxt({ contact: 'mailto:a@b.c', expires: 'not a date' }).ok, false);
+  // line ops
+  assert.strictEqual(D.lineOp('asc', 'b\na\nc').out, 'a\nb\nc');
+  assert.strictEqual(D.lineOp('desc', 'b\na\nc').out, 'c\nb\na');
+  assert.strictEqual(D.lineOp('natural', 'item10\nitem2\nitem1').out, 'item1\nitem2\nitem10');
+  assert.strictEqual(D.lineOp('len', 'ccc\na\nbb').out, 'a\nbb\nccc');
+  assert.strictEqual(D.lineOp('dedupe', 'a\nb\na\na').out, 'a\nb');
+  assert.strictEqual(D.lineOp('clean', '  a  \n\n b \n   ').out, 'a\nb');
+  assert.strictEqual(D.lineOp('rev', 'a\nb\nc').out, 'c\nb\na');
+  var sh = D.lineOp('shuffle', 'a\nb\nc\nd\ne');
+  assert.strictEqual(sh.count, 5);
+  assert.strictEqual(D.lineOp('bogus', 'x').ok, false);
+  var lc = D.lineCompare('a\nb\nc', 'b\nc\nd');
+  assert.deepStrictEqual(lc.onlyA, ['a']);
+  assert.deepStrictEqual(lc.onlyB, ['d']);
+  assert.deepStrictEqual(lc.both, ['b', 'c']);
+  // text shadow
+  assert.strictEqual(D.buildTextShadow({ x: 2, y: 2, blur: 4, color: '#000000' }).css, 'text-shadow: 2px 2px 4px #000000;');
+  assert.strictEqual(D.buildTextShadow({ x: 1, y: 1, blur: -1, color: '#000' }).ok, false);
+  assert.strictEqual(D.buildTextShadow({ x: 'a', y: 1, blur: 1, color: '#000' }).ok, false);
+  // clip-path
+  assert.strictEqual(D.clipPathCss('triangle').value, 'polygon(50% 0%, 0% 100%, 100% 100%)');
+  assert.strictEqual(D.clipPathCss('polygon(50% 0%, 100% 100%, 0% 100%)').ok, true);
+  assert.strictEqual(D.clipPathCss('circle(50% at 50% 50%)').ok, true);
+  assert.strictEqual(D.clipPathCss('url(javascript:alert(1))').ok, false);
+  assert.strictEqual(D.clipPathCss('bogus').ok, false);
+  // html table
+  var t1 = D.htmlTable({ src: 'name,role\nAnn,dev\nBob,ops', fmt: 'csv' });
+  assert.ok(t1.ok && t1.rows === 2 && t1.cols === 2);
+  assert.ok(t1.html.indexOf('<th>name</th>') >= 0 && t1.html.indexOf('<td>Bob</td>') >= 0);
+  var t2 = D.htmlTable({ src: '[{"a":1,"b":"<x>"}]', fmt: 'json', cls: 'grid' });
+  assert.ok(t2.ok && t2.html.indexOf('class="grid"') >= 0 && t2.html.indexOf('&lt;x&gt;') >= 0);
+  assert.strictEqual(D.htmlTable({ src: '{}', fmt: 'json' }).ok, false);
+  assert.strictEqual(D.htmlTable({ src: '', fmt: 'csv' }).ok, false);
+  // aspect ratio
+  var a1 = D.aspectRatio(1920, 1080);
+  assert.ok(a1.ok && a1.ratio === '16:9' && a1.decimal === 1.778 && a1.css === 'aspect-ratio: 16 / 9;' && a1.padding === '56.25%');
+  assert.strictEqual(D.aspectRatio(1, 1).ratio, '1:1');
+  assert.strictEqual(D.aspectRatio(0, 5).ok, false);
+  assert.strictEqual(D.aspectRatio('x', 5).ok, false);
+  // xml pretty
+  assert.strictEqual(D.xmlPretty('<a><b>x</b></a>'), '<a>\n  <b>\n    x\n  </b>\n</a>');
+  console.log('wave-7 sync additions ok');
+})();
+
+(async function () {
+  var zlib = require('zlib');
+  // SAML plain base64
+  var xml = '<?xml version="1.0"?><samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"><saml:Issuer>https://idp.example.com</saml:Issuer><saml:Subject><saml:NameID>user@example.com</saml:NameID></saml:Subject><saml:Conditions NotBefore="2026-01-01T00:00:00Z" NotOnOrAfter="2027-01-01T00:00:00Z"/></saml:Assertion></samlp:Response>';
+  var r1 = await D.samlDecode(Buffer.from(xml, 'utf8').toString('base64'));
+  assert.ok(r1.ok && r1.issuer === 'https://idp.example.com' && r1.nameId === 'user@example.com' && r1.notOnOrAfter === '2027-01-01T00:00:00Z');
+  assert.ok(r1.xml.indexOf('\n  <saml:Assertion') >= 0, 'pretty printed');
+  // SAML deflated + SAMLResponse= wrapper
+  var def = zlib.deflateRawSync(Buffer.from(xml, 'utf8'));
+  var r2 = await D.samlDecode('https://sp.example.com/acs?SAMLResponse=' + encodeURIComponent(def.toString('base64')));
+  assert.ok(r2.ok && r2.nameId === 'user@example.com', 'deflated redirect binding');
+  assert.strictEqual((await D.samlDecode('')).ok, false);
+  assert.strictEqual((await D.samlDecode('aGVsbG8gd29ybGQ')).ok, false);
+  console.log('wave-7 async additions ok');
 })().catch(function (e) { console.error(e); process.exit(1); });

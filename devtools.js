@@ -3487,6 +3487,14 @@
     { search: 'ssh key fingerprint public ed25519 rsa ecdsa openssh مفتاح بصمة عام' },
     { search: 'gzip deflate compress decompress text base64 ضغط نص فك' },
     { search: 'svg placeholder image dummy mockup dimensions size صورة مؤقتة أبعاد نموذج' },
+    { search: 'pwa manifest json app install icons theme تطبيق ويب تثبيت أيقونات' },
+    { search: 'security txt rfc 9116 vulnerability disclosure contact أمان ثغرات إبلاغ' },
+    { search: 'sort lines dedupe unique compare lists shuffle فرز أسطر تكرار مقارنة' },
+    { search: 'text shadow css generator ظل نص مولد' },
+    { search: 'clip path css shape polygon circle mask قص شكل مسار' },
+    { search: 'html table csv json generator markup جدول تحويل' },
+    { search: 'saml response decoder base64 xml sso assertion فك استجابة تسجيل' },
+    { search: 'aspect ratio calculator width height css padding نسبة عرض ارتفاع' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -6068,6 +6076,202 @@
     return { ok: true, svg: svg, dataUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
   }
 
+  /* ---- Wave 7: PWA manifest, security.txt, line list tools, CSS text-shadow,
+     CSS clip-path, HTML table from CSV/JSON, SAML decoder, aspect ratio ---- */
+
+  /* PWA manifest.json builder */
+  function buildManifest(o) {
+    o = o || {};
+    var name = String(o.name || '').trim();
+    if (!name) return { ok: false, err: 'name is required' };
+    var short = String(o.short || '').trim() || (name.length <= 12 ? name : name.slice(0, 12));
+    var display = ['fullscreen', 'standalone', 'minimal-ui', 'browser'].indexOf(o.display) >= 0 ? o.display : 'standalone';
+    var hex = function (v, dflt) { return /^#[0-9a-f]{6}$/i.test(String(v || '').trim()) ? String(v).trim() : dflt; };
+    var startUrl = String(o.startUrl || '').trim() || '.';
+    var m = { name: name, short_name: short, start_url: startUrl, display: display, background_color: hex(o.bg, '#ffffff'), theme_color: hex(o.theme, '#ffffff') };
+    var icon = String(o.icon || '').trim().replace(/\/+$/, '');
+    if (icon) m.icons = [
+      { src: icon + '-192.png', sizes: '192x192', type: 'image/png' },
+      { src: icon + '-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }
+    ];
+    return { ok: true, json: JSON.stringify(m, null, 2) + '\n', link: '<link rel="manifest" href="/manifest.json">' };
+  }
+
+  /* security.txt generator (RFC 9116) */
+  function buildSecurityTxt(o) {
+    o = o || {};
+    var contact = String(o.contact || '').trim();
+    if (!contact) return { ok: false, err: 'contact is required (mailto: or https:)' };
+    var exp = String(o.expires || '').trim();
+    var expD = new Date(exp.length === 10 ? exp + 'T23:59:59Z' : exp);
+    if (!exp || isNaN(expD.getTime())) return { ok: false, err: 'expires must be a date like 2027-12-31' };
+    var lines = ['Contact: ' + contact, 'Expires: ' + expD.toISOString()];
+    if (String(o.langs || '').trim()) lines.push('Preferred-Languages: ' + String(o.langs).trim());
+    if (String(o.policy || '').trim()) lines.push('Policy: ' + String(o.policy).trim());
+    if (String(o.ack || '').trim()) lines.push('Acknowledgments: ' + String(o.ack).trim());
+    if (String(o.canonical || '').trim()) lines.push('Canonical: ' + String(o.canonical).trim());
+    return { ok: true, txt: lines.join('\n') + '\n' };
+  }
+
+  /* Line list operations and two-list compare */
+  function natChunks(s) {
+    return String(s).split(/(\d+)/).map(function (c, i) { return i % 2 ? { n: BigInt(c) } : { t: c.toLowerCase() }; });
+  }
+  function natCmp(a, b) {
+    var ca = natChunks(a), cb = natChunks(b);
+    for (var i = 0; i < Math.min(ca.length, cb.length); i++) {
+      var x = ca[i], y = cb[i];
+      if (x.n !== undefined && y.n !== undefined) { if (x.n < y.n) return -1; if (x.n > y.n) return 1; }
+      else {
+        var xt = x.t !== undefined ? x.t : String(x.n), yt = y.t !== undefined ? y.t : String(y.n);
+        if (xt < yt) return -1; if (xt > yt) return 1;
+      }
+    }
+    return ca.length - cb.length;
+  }
+  function lineOp(op, text) {
+    var lines = String(text).split('\n'), i;
+    if (op === 'clean') lines = lines.map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; });
+    else if (op === 'dedupe') { var seen = Object.create(null), out = []; lines.forEach(function (l) { if (!seen[l]) { seen[l] = 1; out.push(l); } }); lines = out; }
+    else if (op === 'asc') lines = lines.slice().sort(function (a, b) { return a.localeCompare(b); });
+    else if (op === 'desc') lines = lines.slice().sort(function (a, b) { return b.localeCompare(a); });
+    else if (op === 'natural') lines = lines.slice().sort(natCmp);
+    else if (op === 'len') lines = lines.slice().sort(function (a, b) { return a.length - b.length || a.localeCompare(b); });
+    else if (op === 'rev') lines = lines.slice().reverse();
+    else if (op === 'shuffle') { lines = lines.slice(); for (i = lines.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = lines[i]; lines[i] = lines[j]; lines[j] = t; } }
+    else return { ok: false, err: 'unknown op' };
+    return { ok: true, out: lines.join('\n'), count: lines.length };
+  }
+  function lineCompare(a, b) {
+    var norm = function (t) { return String(t).split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; }); };
+    var A = norm(a), B = norm(b), setA = Object.create(null), setB = Object.create(null);
+    A.forEach(function (l) { setA[l] = 1; }); B.forEach(function (l) { setB[l] = 1; });
+    return { ok: true,
+      onlyA: A.filter(function (l) { return !setB[l]; }),
+      onlyB: B.filter(function (l) { return !setA[l]; }),
+      both: A.filter(function (l) { return setB[l]; }) };
+  }
+
+  /* CSS text-shadow builder */
+  function buildTextShadow(o) {
+    o = o || {};
+    var x = +o.x, y = +o.y, blur = +o.blur;
+    if (!isFinite(x) || !isFinite(y) || !isFinite(blur)) return { ok: false, err: 'x, y and blur must be numbers' };
+    if (blur < 0) return { ok: false, err: 'blur cannot be negative' };
+    var c = parseColor(o.color || '#000000');
+    if (!c.ok) return { ok: false, err: 'colour: ' + c.err };
+    var css = 'text-shadow: ' + x + 'px ' + y + 'px ' + blur + 'px ' + c.hex + ';';
+    return { ok: true, css: css, value: x + 'px ' + y + 'px ' + blur + 'px ' + c.hex };
+  }
+
+  /* CSS clip-path shapes */
+  var CLIP_SHAPES = {
+    triangle: 'polygon(50% 0%, 0% 100%, 100% 100%)',
+    diamond: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)',
+    pentagon: 'polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)',
+    hexagon: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
+    'arrow-right': 'polygon(0% 20%, 60% 20%, 60% 0%, 100% 50%, 60% 100%, 60% 80%, 0% 80%)',
+    star: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+    circle: 'circle(50% at 50% 50%)',
+    ellipse: 'ellipse(45% 30% at 50% 50%)',
+    inset: 'inset(10% 10% 10% 10% round 8px)'
+  };
+  function clipPathCss(input) {
+    var s = String(input || '').trim();
+    if (CLIP_SHAPES[s]) return { ok: true, css: 'clip-path: ' + CLIP_SHAPES[s] + ';', value: CLIP_SHAPES[s] };
+    if (/^(polygon|circle|ellipse|inset)\([0-9%.,()\s a-z-]+\)$/i.test(s) && s.length < 300)
+      return { ok: true, css: 'clip-path: ' + s + ';', value: s };
+    return { ok: false, err: 'unknown shape or unsafe custom value' };
+  }
+
+  /* HTML table from CSV or JSON array of objects */
+  function htmlTable(opts) {
+    opts = opts || {};
+    var src = String(opts.src || ''), header, rows, i;
+    if (opts.fmt === 'json') {
+      var parsed;
+      try { parsed = JSON.parse(src); } catch (e) { return { ok: false, err: 'Invalid JSON: ' + e.message }; }
+      if (!Array.isArray(parsed) || !parsed.length || typeof parsed[0] !== 'object' || parsed[0] === null || Array.isArray(parsed[0]))
+        return { ok: false, err: 'JSON must be an array of objects' };
+      header = Object.keys(parsed[0]);
+      rows = parsed.map(function (r) { return header.map(function (c) { var v = r[c]; return v == null ? '' : String(v); }); });
+    } else {
+      var csv = parseCSV(src);
+      if (!csv.ok) return { ok: false, err: csv.err };
+      var all = csv.rows.filter(function (r) { return r.length > 1 || r[0] !== ''; });
+      if (!all.length) return { ok: false, err: 'no rows found' };
+      header = all[0]; rows = all.slice(1);
+    }
+    var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var cls = String(opts.cls || '').trim().replace(/[^a-zA-Z0-9_ -]/g, '');
+    var open = '<table' + (cls ? ' class="' + esc(cls) + '"' : '') + '>';
+    var thead = '  <thead>\n    <tr>' + header.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>\n  </thead>';
+    var body = rows.map(function (r) {
+      return '    <tr>' + header.map(function (_, ci) { return '<td>' + esc(r[ci] !== undefined ? r[ci] : '') + '</td>'; }).join('') + '</tr>';
+    }).join('\n');
+    return { ok: true, html: open + '\n' + thead + '\n  <tbody>\n' + body + '\n  </tbody>\n</table>', rows: rows.length, cols: header.length };
+  }
+
+  /* SAML response decoder: base64 (POST binding) or deflated base64 (redirect binding) to pretty XML */
+  function xmlPretty(xml) {
+    xml = String(xml).replace(/>\s+</g, '><').trim();
+    var tokens = xml.split(/(<[^>]+>)/), out = [], pad = 0, i;
+    for (i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      if (!t) continue;
+      var ind = '  '.repeat(pad);
+      if (t[0] === '<') {
+        if (t[1] === '/') { pad = Math.max(0, pad - 1); out.push('  '.repeat(pad) + t); }
+        else if (/\/>$/.test(t) || t[1] === '!' || t[1] === '?') out.push(ind + t);
+        else { out.push(ind + t); pad++; }
+      } else {
+        var txt = t.trim();
+        if (txt) out.push(ind + txt);
+      }
+    }
+    return out.join('\n');
+  }
+  function samlDecode(input) {
+    var s = String(input || '').trim();
+    if (!s) return Promise.resolve({ ok: false, err: 'empty input' });
+    var m = s.match(/SAMLResponse=([^&\s]+)/);
+    if (m) s = m[1];
+    try { s = decodeURIComponent(s); } catch (e) { /* not encoded */ }
+    s = s.replace(/\s+/g, '');
+    var bytes;
+    try { bytes = chnB64ToBytes(s); } catch (e) { return Promise.resolve({ ok: false, err: 'base64 does not decode' }); }
+    var finish = function (xml) {
+      if (!/^\s*</.test(xml)) return { ok: false, err: 'decoded bytes are not XML' };
+      var grab = function (re) { var mm = xml.match(re); return mm ? mm[1] : null; };
+      return { ok: true, xml: xmlPretty(xml),
+        issuer: grab(/<(?:\w+:)?Issuer[^>]*>([^<]+)</),
+        nameId: grab(/<(?:\w+:)?NameID[^>]*>([^<]+)</),
+        notBefore: grab(/NotBefore="([^"]+)"/), notOnOrAfter: grab(/NotOnOrAfter="([^"]+)"/) };
+    };
+    var text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { text = null; }
+    if (text !== null && /^\s*</.test(text)) return Promise.resolve(finish(text));
+    if (typeof DecompressionStream === 'undefined') return Promise.resolve({ ok: false, err: 'noapi' });
+    return chnStream('deflate-raw', 'd', bytes).then(function (b) {
+      var xml = new TextDecoder().decode(b);
+      return finish(xml);
+    }, function (e) { return { ok: false, err: 'neither plain nor deflated base64 XML (' + String((e && e.message) || e) + ')' }; });
+  }
+
+  /* Aspect ratio calculator */
+  function aspectRatio(w, h) {
+    w = +w; h = +h;
+    if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return { ok: false, err: 'width and height must be positive numbers' };
+    var scale = 10000, a = Math.round(w * scale), b = Math.round(h * scale);
+    var gcd = function (x, y) { while (y) { var t = x % y; x = y; y = t; } return x; };
+    var g = gcd(a, b);
+    var rw = a / g, rh = b / g;
+    if (rw > 1000 || rh > 1000) { rw = Math.round(w / h * 100) / 100; rh = 1; }
+    var dec = w / h;
+    return { ok: true, ratio: rw + ':' + rh, decimal: Math.round(dec * 1000) / 1000,
+      css: 'aspect-ratio: ' + rw + ' / ' + rh + ';', padding: (Math.round(h / w * 10000) / 100) + '%' };
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -6323,6 +6527,23 @@
       kbPh: 'focus here and press keys',
       pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
       palFile: 'Choose image', palNone: 'No visible pixels found.',
+      mani: 'PWA manifest builder', maniD: 'Builds a manifest.json for an installable web app: names, start URL, display mode, colours and icon paths. Copy the file and the link tag.',
+      maniName: 'App name', maniShort: 'Short name (optional)', maniStart: 'Start URL', maniDisp: 'Display', maniTheme: 'Theme colour', maniBg: 'Background colour', maniIcon: 'Icon path prefix (optional, /icons/icon)',
+      st: 'security.txt generator', stD: 'Writes an RFC 9116 security.txt: where researchers report vulnerabilities. Contact and an expiry date are required; publish it at /.well-known/security.txt.',
+      stContact: 'Contact (mailto: or https:)', stExpires: 'Expires (YYYY-MM-DD)', stPolicy: 'Policy URL (optional)', stAck: 'Acknowledgments URL (optional)', stLangs: 'Preferred languages (optional, en, ar)', stErr: 'security.txt: ',
+      ln: 'Line sorter and list compare', lnD: 'Sort, dedupe, clean and shuffle lines, then compare two lists for items only in A, only in B or in both.',
+      lnAsc: 'A to Z', lnDesc: 'Z to A', lnNat: 'Natural sort', lnLen: 'By length', lnRev: 'Reverse', lnShuffle: 'Shuffle', lnDedupe: 'Dedupe', lnClean: 'Trim and drop empty',
+      lnCmp: 'Compare with list B', lnB: 'List B', lnOnlyA: 'Only in A', lnOnlyB: 'Only in B', lnBoth: 'In both',
+      tsh: 'Text shadow generator', tshD: 'Offsets, blur and colour for a CSS text-shadow with a live preview.',
+      tshX: 'X offset', tshY: 'Y offset', tshBlur: 'Blur', tshColor: 'Colour',
+      cp: 'Clip-path generator', cpD: 'Clip an element to a shape with CSS clip-path: pick a preset or paste a custom polygon(), circle(), ellipse() or inset(). Live preview included.',
+      cpCustom: 'Custom value (optional)',
+      ht: 'HTML table from CSV or JSON', htD: 'Turns CSV text or a JSON array of objects into an HTML table with thead and tbody. Cells are escaped; add a class name for your stylesheet.',
+      htCls: 'Class name (optional)', htJson: 'JSON input', htErr: 'Table: ',
+      saml: 'SAML response decoder', samlD: 'Decodes a SAMLResponse parameter or raw base64 (plain or deflated) into readable XML and shows issuer, NameID and validity window. Assertions stay on your device.',
+      samlErr: 'SAML: ',
+      asr: 'Aspect ratio calculator', asrD: 'Width and height to a simplified ratio, decimal, aspect-ratio CSS and the padding-top percentage trick.',
+      asrW: 'Width', asrH: 'Height', asrErr: 'Ratio: ',
       shd: 'Colour shade scale generator', shdD: 'Turns one colour into an 11-stop scale (50-950, like Tailwind) by mixing towards white and black. Copy the result as CSS variables or a Tailwind config snippet.',
       shdCss: 'CSS variables', shdTw: 'Tailwind snippet',
       cb: 'Cubic-bezier easing editor', cbD: 'Tune a CSS cubic-bezier timing function with presets and a live preview. x1 and x2 stay within 0-1; y may overshoot for bounce effects.',
@@ -6597,6 +6818,23 @@
       kbPh: 'ركّز هنا واضغط المفاتيح',
       pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
+      mani: 'منشئ ملف manifest لتطبيقات PWA', maniD: 'يبني ملف manifest.json لتطبيق ويب قابل للتثبيت: الأسماء ورابط البدء ووضع العرض والألوان ومسارات الأيقونات. انسخ الملف ووسم الرابط.',
+      maniName: 'اسم التطبيق', maniShort: 'الاسم المختصر (اختياري)', maniStart: 'رابط البدء', maniDisp: 'العرض', maniTheme: 'لون السمة', maniBg: 'لون الخلفية', maniIcon: 'سابقة مسار الأيقونات (اختياري، /icons/icon)',
+      st: 'مولّد security.txt', stD: 'يكتب ملف security.txt وفق RFC 9116: أين يبلّغ الباحثون عن الثغرات. جهة الاتصال وتاريخ الانتهاء مطلوبان؛ انشره على /.well-known/security.txt.',
+      stContact: 'جهة الاتصال (mailto: أو https:)', stExpires: 'ينتهي (YYYY-MM-DD)', stPolicy: 'رابط السياسة (اختياري)', stAck: 'رابط الشكر (اختياري)', stLangs: 'اللغات المفضّلة (اختياري، en, ar)', stErr: 'security.txt: ',
+      ln: 'مرتّب الأسطر ومقارن القوائم', lnD: 'رتّب الأسطر وأزل التكرار ونظّفها وخلطها، ثم قارن قائمتين لمعرفة عناصر A فقط وB فقط والمشتركة.',
+      lnAsc: 'أ إلى ي', lnDesc: 'ي إلى أ', lnNat: 'ترتيب طبيعي', lnLen: 'حسب الطول', lnRev: 'عكس', lnShuffle: 'خلط', lnDedupe: 'إزالة التكرار', lnClean: 'قصّ وإسقاط الفارغ',
+      lnCmp: 'قارن مع القائمة B', lnB: 'القائمة B', lnOnlyA: 'في A فقط', lnOnlyB: 'في B فقط', lnBoth: 'في كلتيهما',
+      tsh: 'مولّد ظل النص', tshD: 'إزاحات وتموّج ولون لظل نص CSS مع معاينة حيّة.',
+      tshX: 'إزاحة X', tshY: 'إزاحة Y', tshBlur: 'التموّج', tshColor: 'اللون',
+      cp: 'مولّد clip-path', cpD: 'اقصص عنصرًا إلى شكل بخاصية clip-path في CSS: اختر قالبًا أو الصق polygon() أو circle() أو ellipse() أو inset() مخصّصًا. معاينة حيّة مضمّنة.',
+      cpCustom: 'قيمة مخصّصة (اختياري)',
+      ht: 'جدول HTML من CSV أو JSON', htD: 'يحوّل نص CSV أو مصفوفة JSON من الكائنات إلى جدول HTML مع thead وtbody. الخلايا مهرّبة؛ أضف اسم فئة لملف الأنماط.',
+      htCls: 'اسم الفئة (اختياري)', htJson: 'إدخال JSON', htErr: 'جدول: ',
+      saml: 'مفكّك استجابة SAML', samlD: 'يفكّك معامل SAMLResponse أو base64 خامًا (عاديًّا أو مضغوطًا) إلى XML مقروء ويعرض المُصدر وNameID ونافذة الصلاحية. التأكيدات تبقى على جهازك.',
+      samlErr: 'SAML: ',
+      asr: 'حاسبة نسبة العرض إلى الارتفاع', asrD: 'العرض والارتفاع إلى نسبة مبسّطة وعدد عشري وخاصية aspect-ratio في CSS وخدعة نسبة padding-top.',
+      asrW: 'العرض', asrH: 'الارتفاع', asrErr: 'النسبة: ',
       shd: 'مولّد مقياس درجات اللون', shdD: 'يحوّل لونًا واحدًا إلى مقياس من 11 درجة (50-950 مثل Tailwind) بمزجه نحو الأبيض والأسود. انسخ النتيجة كمتغيّرات CSS أو مقتطف إعدادات Tailwind.',
       shdCss: 'متغيّرات CSS', shdTw: 'مقتطف Tailwind',
       cb: 'محرّر منحنى cubic-bezier', cbD: 'اضبط دالة التوقيت cubic-bezier في CSS مع قوالب جاهزة ومعاينة حيّة. يبقى x1 وx2 بين 0 و1، ويمكن لـ y تجاوز الحدود لتأثير الارتداد.',
@@ -9658,6 +9896,172 @@
     wrap.appendChild(phOut);
     phShow();
 
+    /* ---- PWA manifest builder UI ---- */
+    wrap.appendChild(el('h2', { text: S.mani }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.maniD }));
+    var maniName = el('input', { class: 'dt', type: 'text', placeholder: S.maniName, 'aria-label': S.maniName });
+    var maniShort = el('input', { class: 'dt', type: 'text', placeholder: S.maniShort, 'aria-label': S.maniShort });
+    var maniStart = el('input', { class: 'dt', type: 'text', value: '/', 'aria-label': S.maniStart, dir: 'ltr' });
+    var maniDisp = el('select', { class: 'dt', 'aria-label': S.maniDisp }, ['standalone', 'fullscreen', 'minimal-ui', 'browser'].map(function (d) { return el('option', { value: d, text: d }); }));
+    var maniTheme = el('input', { type: 'color', value: '#3367d6', 'aria-label': S.maniTheme });
+    var maniBg = el('input', { type: 'color', value: '#ffffff', 'aria-label': S.maniBg });
+    var maniIcon = el('input', { class: 'dt', type: 'text', placeholder: S.maniIcon, 'aria-label': S.maniIcon, dir: 'ltr' });
+    var maniOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function maniShow() {
+      var r = buildManifest({ name: maniName.value, short: maniShort.value, startUrl: maniStart.value, display: maniDisp.value, theme: maniTheme.value, bg: maniBg.value, icon: maniIcon.value });
+      if (!maniName.value.trim()) { maniOut.classList.remove('err'); maniOut.textContent = ''; return; }
+      maniOut.classList.toggle('err', !r.ok);
+      maniOut.textContent = r.ok ? 'manifest.json:\n' + r.json + '\n' + r.link : r.err;
+    }
+    [maniName, maniShort, maniStart, maniIcon].forEach(function (n) { n.addEventListener('input', maniShow); });
+    [maniDisp, maniTheme, maniBg].forEach(function (n) { n.addEventListener('change', maniShow); });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [maniName, maniShort]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [maniStart, maniDisp, maniTheme, maniBg]));
+    wrap.appendChild(maniIcon);
+    wrap.appendChild(maniOut);
+
+    /* ---- security.txt UI ---- */
+    wrap.appendChild(el('h2', { text: S.st }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.stD }));
+    var stContact = el('input', { class: 'dt', type: 'text', placeholder: S.stContact, 'aria-label': S.stContact, dir: 'ltr' });
+    var stExpires = el('input', { class: 'dt', type: 'text', placeholder: S.stExpires, 'aria-label': S.stExpires, dir: 'ltr' });
+    var stPolicy = el('input', { class: 'dt', type: 'text', placeholder: S.stPolicy, 'aria-label': S.stPolicy, dir: 'ltr' });
+    var stAck = el('input', { class: 'dt', type: 'text', placeholder: S.stAck, 'aria-label': S.stAck, dir: 'ltr' });
+    var stLangs = el('input', { class: 'dt', type: 'text', placeholder: S.stLangs, 'aria-label': S.stLangs, dir: 'ltr' });
+    var stOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function stShow() {
+      if (!stContact.value.trim() && !stExpires.value.trim()) { stOut.classList.remove('err'); stOut.textContent = ''; return; }
+      var r = buildSecurityTxt({ contact: stContact.value, expires: stExpires.value, policy: stPolicy.value, ack: stAck.value, langs: stLangs.value, canonical: location.origin + '/.well-known/security.txt' });
+      stOut.classList.toggle('err', !r.ok);
+      stOut.textContent = r.ok ? r.txt : S.stErr + r.err;
+    }
+    [stContact, stExpires, stPolicy, stAck, stLangs].forEach(function (n) { n.addEventListener('input', stShow); });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [stContact, stExpires]));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [stPolicy, stAck, stLangs]));
+    wrap.appendChild(stOut);
+
+    /* ---- Line sorter and list compare UI ---- */
+    wrap.appendChild(el('h2', { text: S.ln }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.lnD }));
+    var lnIn = el('textarea', { class: 'dt', placeholder: 'banana\napple\nitem10\nitem2\napple', 'aria-label': S.ln, dir: 'ltr', spellcheck: 'false', style: 'min-height:90px' });
+    var lnBIn = el('textarea', { class: 'dt', placeholder: S.lnB, 'aria-label': S.lnB, dir: 'ltr', spellcheck: 'false', style: 'min-height:60px' });
+    var lnOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function lnRun(op) {
+      var r = lineOp(op, lnIn.value);
+      lnOut.classList.toggle('err', !r.ok);
+      lnOut.textContent = r.ok ? r.out + '\n\n(' + r.count + ')' : r.err;
+    }
+    var lnBtns = [['asc', S.lnAsc], ['desc', S.lnDesc], ['natural', S.lnNat], ['len', S.lnLen], ['rev', S.lnRev], ['shuffle', S.lnShuffle], ['dedupe', S.lnDedupe], ['clean', S.lnClean]]
+      .map(function (p) { return el('button', { type: 'button', text: p[1], onclick: function () { lnRun(p[0]); } }); });
+    lnBtns.push(el('button', { type: 'button', text: S.lnCmp, onclick: function () {
+      var r = lineCompare(lnIn.value, lnBIn.value);
+      lnOut.classList.remove('err');
+      lnOut.textContent = S.lnOnlyA + ' (' + r.onlyA.length + ')\n' + r.onlyA.join('\n') + '\n\n' +
+        S.lnOnlyB + ' (' + r.onlyB.length + ')\n' + r.onlyB.join('\n') + '\n\n' +
+        S.lnBoth + ' (' + r.both.length + ')\n' + r.both.join('\n');
+    } }));
+    wrap.appendChild(lnIn);
+    wrap.appendChild(el('div', { class: 'dtrow', style: 'flex-wrap:wrap' }, lnBtns));
+    wrap.appendChild(lnBIn);
+    wrap.appendChild(lnOut);
+
+    /* ---- Text shadow generator UI ---- */
+    wrap.appendChild(el('h2', { text: S.tsh }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.tshD }));
+    var tsX = el('input', { class: 'dt', type: 'number', value: '2', step: '0.5', 'aria-label': S.tshX, dir: 'ltr', style: 'width:6em' });
+    var tsY = el('input', { class: 'dt', type: 'number', value: '2', step: '0.5', 'aria-label': S.tshY, dir: 'ltr', style: 'width:6em' });
+    var tsBlur = el('input', { class: 'dt', type: 'number', value: '4', min: '0', step: '0.5', 'aria-label': S.tshBlur, dir: 'ltr', style: 'width:6em' });
+    var tsColor = el('input', { type: 'color', value: '#000000', 'aria-label': S.tshColor });
+    var tsPrev = el('div', { text: 'Aa إب あ', style: 'font-size:2.2em;margin:.4em 0;text-align:center' });
+    var tshOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function tsShow() {
+      var r = buildTextShadow({ x: tsX.value, y: tsY.value, blur: tsBlur.value, color: tsColor.value });
+      tshOut.classList.toggle('err', !r.ok);
+      tshOut.textContent = r.ok ? r.css : r.err;
+      if (r.ok) tsPrev.style.textShadow = r.value;
+    }
+    [tsX, tsY, tsBlur].forEach(function (n) { n.addEventListener('input', tsShow); });
+    tsColor.addEventListener('input', tsShow);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [tsX, tsY, tsBlur, tsColor]));
+    wrap.appendChild(tsPrev);
+    wrap.appendChild(tshOut);
+    tsShow();
+
+    /* ---- Clip-path generator UI ---- */
+    wrap.appendChild(el('h2', { text: S.cp }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cpD }));
+    var cpSel = el('select', { class: 'dt', 'aria-label': S.cp }, Object.keys(CLIP_SHAPES).map(function (k) { return el('option', { value: k, text: k }); }));
+    var cpCustom = el('input', { class: 'dt', type: 'text', placeholder: S.cpCustom + ' polygon(50% 0%, 100% 100%, 0% 100%)', 'aria-label': S.cpCustom, dir: 'ltr', spellcheck: 'false' });
+    var cpPrev = el('div', { style: 'width:9em;height:7em;background:linear-gradient(135deg,#3b82f6,#8b5cf6);margin:.4em auto' });
+    var cpOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function cpShow() {
+      var r = clipPathCss(cpCustom.value.trim() || cpSel.value);
+      cpOut.classList.toggle('err', !r.ok);
+      cpOut.textContent = r.ok ? r.css : r.err;
+      if (r.ok) cpPrev.style.clipPath = r.value;
+    }
+    cpSel.addEventListener('change', cpShow);
+    cpCustom.addEventListener('input', cpShow);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cpSel, cpCustom]));
+    wrap.appendChild(cpPrev);
+    wrap.appendChild(cpOut);
+    cpShow();
+
+    /* ---- HTML table from CSV/JSON UI ---- */
+    wrap.appendChild(el('h2', { text: S.ht }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.htD }));
+    var htIn = el('textarea', { class: 'dt', placeholder: 'name,role\nAnn,dev\nBob,ops', 'aria-label': S.ht, dir: 'ltr', spellcheck: 'false', style: 'min-height:90px' });
+    var htCls = el('input', { class: 'dt', type: 'text', placeholder: S.htCls, 'aria-label': S.htCls, dir: 'ltr', style: 'width:14em' });
+    var htJson = el('input', { type: 'checkbox', id: 'ht-json', style: 'width:auto' });
+    var htOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function htShow() {
+      if (!htIn.value.trim()) { htOut.classList.remove('err'); htOut.textContent = ''; return; }
+      var r = htmlTable({ src: htIn.value, fmt: htJson.checked ? 'json' : 'csv', cls: htCls.value });
+      htOut.classList.toggle('err', !r.ok);
+      htOut.textContent = r.ok ? r.html : S.htErr + r.err;
+    }
+    [htIn, htCls].forEach(function (n) { n.addEventListener('input', htShow); });
+    htJson.addEventListener('change', htShow);
+    wrap.appendChild(htIn);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [htCls, el('label', { 'for': 'ht-json' }, [htJson, document.createTextNode(' ' + S.htJson)])]));
+    wrap.appendChild(htOut);
+
+    /* ---- SAML decoder UI ---- */
+    wrap.appendChild(el('h2', { text: S.saml }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.samlD }));
+    var samlIn = el('textarea', { class: 'dt', placeholder: 'SAMLResponse=PHNhbWxw... or raw base64', 'aria-label': S.saml, dir: 'ltr', spellcheck: 'false', style: 'min-height:90px' });
+    var samlOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    samlIn.addEventListener('input', function () {
+      if (!samlIn.value.trim()) { samlOut.classList.remove('err'); samlOut.textContent = ''; return; }
+      samlDecode(samlIn.value).then(function (r) {
+        if (!r.ok) { samlOut.classList.add('err'); samlOut.textContent = S.samlErr + (r.err === 'noapi' ? S.gzNoApi : r.err); return; }
+        var lines = [];
+        if (r.issuer) lines.push('Issuer: ' + r.issuer);
+        if (r.nameId) lines.push('NameID: ' + r.nameId);
+        if (r.notBefore || r.notOnOrAfter) lines.push('Conditions: ' + (r.notBefore || '?') + ' → ' + (r.notOnOrAfter || '?'));
+        samlOut.classList.remove('err');
+        samlOut.textContent = (lines.length ? lines.join('\n') + '\n\n' : '') + r.xml;
+      });
+    });
+    wrap.appendChild(samlIn);
+    wrap.appendChild(samlOut);
+
+    /* ---- Aspect ratio calculator UI ---- */
+    wrap.appendChild(el('h2', { text: S.asr }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.asrD }));
+    var arW = el('input', { class: 'dt', type: 'number', value: '1920', min: '0', step: 'any', 'aria-label': S.asrW, dir: 'ltr', style: 'width:8em' });
+    var arH = el('input', { class: 'dt', type: 'number', value: '1080', min: '0', step: 'any', 'aria-label': S.asrH, dir: 'ltr', style: 'width:8em' });
+    var asrOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function arShow() {
+      var r = aspectRatio(arW.value, arH.value);
+      asrOut.classList.toggle('err', !r.ok);
+      asrOut.textContent = r.ok ? r.ratio + '  =  ' + r.decimal + '\n' + r.css + '\npadding-top: ' + r.padding : S.asrErr + r.err;
+    }
+    [arW, arH].forEach(function (n) { n.addEventListener('input', arShow); });
+    wrap.appendChild(el('div', { class: 'dtrow' }, [arW, arH]));
+    wrap.appendChild(asrOut);
+    arShow();
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -9770,7 +10174,7 @@
            idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,
            mdTableParse: mdTableParse, mdTableToJSON: mdTableToJSON, mdTableToCSV: mdTableToCSV, jsonToMdTable: jsonToMdTable,
            emailHeadersParse: emailHeadersParse, emailHeadersAnalyze: emailHeadersAnalyze,
-           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder,
+           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio,
            passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
            iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
            ogTags: ogTags, svgOptimize: svgOptimize,
