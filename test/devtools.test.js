@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 126, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 127, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 126);
+assert.strictEqual(D.TOOLS_META.length, 127);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 126);
+assert.strictEqual(D.TOOLS_META.length, 127);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -1888,4 +1888,34 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.ok(D.KUBECTL_CHEATS.some(function (r) { return r[0].indexOf('rollout undo') > 0; }));
   assert.ok(D.KUBECTL_CHEATS.some(function (r) { return r[0].indexOf('port-forward') > 0; }));
   console.log('kubectl cheatsheet ok');
+})();
+
+// ---- wave-10 additions ----
+(function () {
+  // CODE128: pattern table structural checks + standard checksum example
+  assert.strictEqual(D.CODE128_PATTERNS.length, 107);
+  D.CODE128_PATTERNS.forEach(function (p, i) {
+    if (i === 106) { assert.strictEqual(p, '2331112', 'stop pattern'); return; }
+    assert.ok(/^[1-4]{6}$/.test(p), 'pattern ' + i);
+    var sum = 0; for (var j = 0; j < 6; j++) sum += +p[j];
+    assert.strictEqual(sum, 11, 'pattern ' + i + ' sums to 11 modules');
+  });
+  // "HELLO": start B=104, H=40,E=37,L=44,L=44,O=47 -> (104+40+74+132+176+235)%103 = 40
+  var b1 = D.code128B('HELLO');
+  assert.ok(b1.ok && b1.check === 40, 'checksum HELLO = 40, got ' + b1.check);
+  var expectBits = '';
+  [104, 40, 37, 44, 44, 47, 40, 106].forEach(function (c, ci) {
+    var p = D.CODE128_PATTERNS[c];
+    for (var j = 0; j < p.length; j++) expectBits += (j % 2 === 0 ? '1' : '0').repeat(+p[j]);
+  });
+  assert.strictEqual(b1.bits, expectBits);
+  assert.strictEqual(b1.bits.length, 11 * 7 + 13);
+  var sv = D.code128Svg('ABC-123', { height: 60 });
+  assert.ok(sv.ok && sv.svg.indexOf('<svg') === 0 && sv.svg.indexOf('ABC-123') >= 0 && sv.svg.indexOf('</svg>') > 0);
+  var svEsc = D.code128Svg('A<B&C');
+  assert.ok(svEsc.ok && svEsc.svg.indexOf('A&lt;B&amp;C') >= 0);
+  assert.strictEqual(D.code128B('').ok, false);
+  assert.strictEqual(D.code128B('hello\u00e9').ok, false);
+  assert.strictEqual(D.code128B('x'.repeat(81)).ok, false);
+  console.log('wave-10 additions ok');
 })();

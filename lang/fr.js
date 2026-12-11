@@ -1191,4 +1191,8 @@
  "c2iTheme": "Thème",
  "c2iLang": "Langage",
  "c2iDl": "Télécharger le PNG",
+ "bc": "Générateur de code-barres CODE128",
+ "bcD": "Encode l'ASCII imprimable en code-barres CODE128 (jeu B) avec la somme de contrôle standard, dessiné en SVG sur votre appareil. Les motifs des barres sont vérifiés contre la table CODE128 publiée.",
+ "bcErr": "Code-barres : ",
+ "bcShow": "Afficher le texte sous les barres",
 };

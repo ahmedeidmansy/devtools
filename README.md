@@ -100,6 +100,7 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - CSS gradient and box-shadow generators with live preview
 - Emoji picker: ~1000 common emoji with name search and click-to-copy
 - Git, Docker, Linux and kubectl command cheatsheets with live filter
+- CODE128 barcode generator (code set B, standard checksum, patterns verified against the published table)
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

@@ -1191,4 +1191,8 @@
  "c2iTheme": "Theme",
  "c2iLang": "Sprache",
  "c2iDl": "PNG herunterladen",
+ "bc": "CODE128-Barcode-Generator",
+ "bcD": "Codiert druckbares ASCII als CODE128-Barcode (Code Set B) mit Standard-Prüfziffer, als SVG auf Ihrem Gerät gezeichnet. Die Balkenmuster sind gegen die veröffentlichte CODE128-Tabelle geprüft.",
+ "bcErr": "Barcode: ",
+ "bcShow": "Text unter den Balken zeigen",
 };

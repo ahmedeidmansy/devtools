@@ -3503,6 +3503,7 @@
     { search: 'json query string url parameters converter استعلام رابط تحويل' },
     { search: 'exif metadata viewer jpeg camera gps photo بيانات صورة كاميرا' },
     { search: 'code to image snippet png screenshot share carbon شيفرة صورة مشاركة' },
+    { search: 'barcode code128 generator svg product label باركود مولد ملصق' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -6655,6 +6656,51 @@
     return { ok: true, width: W, height: H, theme: opts.theme };
   }
 
+  /* ---- Wave 10: CODE128 barcode generator ---- */
+
+  /* CODE128 bar-width patterns, verified against the published standard table */
+  var CODE128_PATTERNS = ['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+  function code128B(text) {
+    var s = String(text || '');
+    if (!s) return { ok: false, err: 'empty input' };
+    if (s.length > 80) return { ok: false, err: 'over 80 characters' };
+    var codes = [], i;
+    for (i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 32 || c > 126) return { ok: false, err: 'only printable ASCII fits code set B (char ' + (i + 1) + ')' };
+      codes.push(c - 32);
+    }
+    var sum = 104;
+    for (i = 0; i < codes.length; i++) sum += codes[i] * (i + 1);
+    var check = sum % 103;
+    var modules = CODE128_PATTERNS[104] + codes.map(function (c) { return CODE128_PATTERNS[c]; }).join('') + CODE128_PATTERNS[check] + CODE128_PATTERNS[106];
+    var bits = '', bi;
+    for (i = 0; i < modules.length; i++) bits += (i % 2 === 0 ? '1' : '0').repeat(+modules[i]);
+    return { ok: true, bits: bits, check: check };
+  }
+  function code128Svg(text, opts) {
+    var r = code128B(text);
+    if (!r.ok) return r;
+    opts = opts || {};
+    var mw = 2, height = Math.min(200, Math.max(30, Math.round(+opts.height) || 80)), quiet = 10, showText = opts.showText !== false;
+    var textH = showText ? 18 : 0;
+    var W = (r.bits.length + quiet * 2) * mw, H = height + textH;
+    var rects = [], x = quiet * mw, i = 0;
+    while (i < r.bits.length) {
+      if (r.bits[i] === '1') {
+        var j = i;
+        while (j < r.bits.length && r.bits[j] === '1') j++;
+        rects.push('<rect x="' + x + '" y="0" width="' + (j - i) * mw + '" height="' + height + '"/>');
+        x += (j - i) * mw; i = j;
+      } else { x += mw; i++; }
+    }
+    var esc = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' +
+      '<rect width="' + W + '" height="' + H + '" fill="#ffffff"/><g fill="#000000">' + rects.join('') + '</g>' +
+      (showText ? '<text x="' + (W / 2) + '" y="' + (height + 14) + '" font-family="monospace" font-size="14" text-anchor="middle">' + esc + '</text>' : '') + '</svg>';
+    return { ok: true, svg: svg, width: W, height: H, bits: r.bits };
+  }
+
   var STR = {
     en: {
       wbJs: "JavaScript scratchpad",
@@ -6910,6 +6956,8 @@
       kbPh: 'focus here and press keys',
       pal: 'Colour palette from an image', palD: 'Reads an image on a canvas on your device and lists its dominant colours as hex values with shares. The image is never uploaded.',
       palFile: 'Choose image', palNone: 'No visible pixels found.',
+      bc: 'CODE128 barcode generator', bcD: 'Encodes printable ASCII as a CODE128 barcode (code set B) with the standard checksum, drawn as SVG on your device. The bar patterns are checked against the published CODE128 table.',
+      bcErr: 'Barcode: ', bcShow: 'Show text under bars',
       exif: 'EXIF metadata viewer', exifD: 'Reads camera and photo details (make, model, date, exposure, ISO, focal length, GPS) from a JPEG on your device. GPS coordinates appear only when the file itself stores them; they are read, never looked up. The image is never uploaded; editing or removing metadata is not supported.',
       exifFile: 'Choose JPEG', exifErr: 'EXIF: ',
       c2i: 'Code to image', c2iD: 'Renders a code snippet as a PNG with a window frame, theme and simple syntax colouring, drawn on a canvas on your device. Nothing is uploaded.',
@@ -7216,6 +7264,8 @@
       kbPh: 'ركّز هنا واضغط المفاتيح',
       pal: 'لوحة ألوان من صورة', palD: 'يقرأ صورة على لوحة رسم في جهازك ويسرد ألوانها الغالبة بصيغة hex مع النسب. الصورة لا تُرفع أبدًا.',
       palFile: 'اختر صورة', palNone: 'لا توجد بكسلات مرئية.',
+      bc: 'مولّد باركود CODE128', bcD: 'يرمز ASCII المطبوع كباركود CODE128 (مجموعة B) مع المجموع الاختباري القياسي، مرسومًا كـ SVG على جهازك. أنماط الأشرطة مُتحقق منها مقابل جدول CODE128 المنشور.',
+      bcErr: 'باركود: ', bcShow: 'أظهر النص تحت الأشرطة',
       exif: 'عارض بيانات EXIF', exifD: 'يقرأ تفاصيل الكاميرا والصورة (الصانع والطراز والتاريخ والتعريض وISO والبعد البؤري وGPS) من ملف JPEG على جهازك. تظهر إحداثيات GPS فقط إذا خزّنها الملف نفسه؛ تُقرأ ولا تُبحث عنها أبدًا. الصورة لا تُرفع أبدًا؛ تحرير البيانات أو إزالتها غير مدعوم.',
       exifFile: 'اختر JPEG', exifErr: 'EXIF: ',
       c2i: 'شيفرة إلى صورة', c2iD: 'يرسم مقتطف شيفرة كصورة PNG بإطار نافذة وسمة وتلوين نحوي بسيط على لوحة رسم في جهازك. لا يُرفع أي شيء.',
@@ -10632,6 +10682,27 @@
     wrap.appendChild(c2iCanvas);
     wrap.appendChild(c2iOut);
 
+    /* ---- CODE128 barcode UI ---- */
+    wrap.appendChild(el('h2', { text: S.bc }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.bcD }));
+    var bcIn = el('input', { class: 'dt', type: 'text', placeholder: 'DEV-TOOLS-128', 'aria-label': S.bc, dir: 'ltr', spellcheck: 'false' });
+    var bcShow = el('input', { type: 'checkbox', id: 'bc-show', checked: 'checked', style: 'width:auto' });
+    var bcPrev = el('div', { style: 'margin:.4em 0;overflow-x:auto', dir: 'ltr' });
+    var bcOut = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
+    function bcRender() {
+      if (!bcIn.value.trim()) { bcPrev.innerHTML = ''; bcOut.classList.remove('err'); bcOut.textContent = ''; return; }
+      var r = code128Svg(bcIn.value, { showText: bcShow.checked });
+      bcOut.classList.toggle('err', !r.ok);
+      if (!r.ok) { bcPrev.innerHTML = ''; bcOut.textContent = S.bcErr + r.err; return; }
+      bcPrev.innerHTML = r.svg;
+      bcOut.textContent = r.width + ' × ' + r.height + ' px · ' + r.bits.length + ' modules';
+    }
+    bcIn.addEventListener('input', bcRender);
+    bcShow.addEventListener('change', bcRender);
+    wrap.appendChild(el('div', { class: 'dtrow' }, [bcIn, el('label', { 'for': 'bc-show' }, [bcShow, document.createTextNode(' ' + S.bcShow)])]));
+    wrap.appendChild(bcPrev);
+    wrap.appendChild(bcOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -10744,7 +10815,7 @@
            idnToPunycode: idnToPunycode, punycodeToIdn: punycodeToIdn, punyEncode: punyEncode, punyDecode: punyDecode,
            mdTableParse: mdTableParse, mdTableToJSON: mdTableToJSON, mdTableToCSV: mdTableToCSV, jsonToMdTable: jsonToMdTable,
            emailHeadersParse: emailHeadersParse, emailHeadersAnalyze: emailHeadersAnalyze,
-           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio, LICENSES: LICENSES, licenseText: licenseText, pxRem: pxRem, blobRadius: blobRadius, emailValidate: emailValidate, htmlToMd: htmlToMd, jsonToQuery: jsonToQuery, queryToJson: queryToJson, EXIF_TAGS: EXIF_TAGS, exifParse: exifParse, C2I_THEMES: C2I_THEMES, C2I_KEYWORDS: C2I_KEYWORDS, codeImageTokens: codeImageTokens, codeImageOpts: codeImageOpts, codeImageRender: codeImageRender,
+           morseEncode: morseEncode, morseDecode: morseDecode, MORSE: MORSE, colorScale: colorScale, EASINGS: EASINGS, bezierYatX: bezierYatX, bezierCss: bezierCss, floatExplore: floatExplore, bitwise: bitwise, bwParse: bwParse, identifyHash: identifyHash, sshParseKey: sshParseKey, sshFingerprint: sshFingerprint, gzipTextEncode: gzipTextEncode, gzipTextDecode: gzipTextDecode, svgPlaceholder: svgPlaceholder, buildManifest: buildManifest, buildSecurityTxt: buildSecurityTxt, lineOp: lineOp, lineCompare: lineCompare, natCmp: natCmp, buildTextShadow: buildTextShadow, CLIP_SHAPES: CLIP_SHAPES, clipPathCss: clipPathCss, htmlTable: htmlTable, xmlPretty: xmlPretty, samlDecode: samlDecode, aspectRatio: aspectRatio, LICENSES: LICENSES, licenseText: licenseText, pxRem: pxRem, blobRadius: blobRadius, emailValidate: emailValidate, htmlToMd: htmlToMd, jsonToQuery: jsonToQuery, queryToJson: queryToJson, EXIF_TAGS: EXIF_TAGS, exifParse: exifParse, C2I_THEMES: C2I_THEMES, C2I_KEYWORDS: C2I_KEYWORDS, codeImageTokens: codeImageTokens, codeImageOpts: codeImageOpts, codeImageRender: codeImageRender, CODE128_PATTERNS: CODE128_PATTERNS, code128B: code128B, code128Svg: code128Svg,
            passPhrase: passPhrase, PPG_WORDS: PPG_WORDS, cronDescribe: cronDescribe, cronFieldParts: cronFieldParts,
            iniParse: iniParse, jsonToINI: jsonToINI, robotsParse: robotsParse, robotsCheck: robotsCheck,
            ogTags: ogTags, svgOptimize: svgOptimize,
