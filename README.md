@@ -116,7 +116,11 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - Keyboard event inspector (key, code, keyCode, modifiers, codepoint)
 - Colour palette from an image (dominant colours with shares, on-device canvas)
 
+- Context handoff audit: compare exact phrases from original text with any AI summary or handoff. Distinguishes full-line hits, inline mentions, missing phrases and pins with no source evidence. Includes line references and optional JSON metadata export without the text. Browser-only; cannot judge paraphrases, negation, or intent.
+
 ## Development
+Handoff checks: `node test/handoff-audit.test.cjs` and (with Chrome and `playwright-core`) `node test/handoff-browser.test.cjs`.
+
 Pure functions live in `devtools.js` and are covered by unit tests:
 
     node test/devtools.test.js

@@ -145,3 +145,10 @@ tr.fcm-diff td:nth-child(2) { color: #b45309; } tr.fcm-onlyA td:nth-child(2) { c
 .lp-mer-library h3{margin:.25rem 0}
 .lp-mer-library label :is(input,select){box-sizing:border-box;width:min(100%,28rem);min-height:2.5rem;padding:.35rem .55rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:inherit;font:inherit}
 .lp-cron-review label input{box-sizing:border-box;min-height:2.35rem;max-width:100%;padding:.3rem .5rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:inherit;font:inherit}
+
+/* Context handoff audit */
+.handoff-label{display:block;font-weight:600;margin:10px 0 5px}
+#handoff-results ol{padding-inline-start:1.45em;margin:8px 0}
+#handoff-results li{padding:10px 12px;border:1px solid var(--bd);border-radius:8px;margin-block:8px;overflow-wrap:anywhere}
+#handoff-results blockquote{margin:4px 0 6px;font-family:ui-monospace,monospace;white-space:pre-wrap}
+#handoff-export:disabled{opacity:.55;cursor:default}
