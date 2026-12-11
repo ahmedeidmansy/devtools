@@ -328,6 +328,51 @@
     const r=root.Diff3.mergeDiff3(a,o,b,{label:{a:'LEFT',o:'BASE',b:'RIGHT'}});
     return {conflict:r.conflict,text:r.result.join('\n')};
   }
+  const integrationStrings={
+    en:['Open local Git repository','Select the .git directory only. Your working files, remotes, hooks and Git configuration are not opened. Read-only; up to 40 commits per local branch.','Select .git directory','Read selected branch','Reading local Git objects…','Current Git branch','Choose a branch','No commits found.','Close snapshot','Commit history','Project setup recipes','Generate starter snippets for your own Docsify, Node.js or Jest project. Nothing is installed, run or uploaded here.','Recipe','Docsify and Mermaid','Node.js environment files','Jest mock clock','Copy snippet','Save snippet','The Docsify example uses version-pinned browser dependencies. Save as index.html and consult the linked guide before adding it to your project.','These examples use built-in Node.js 22+ environment loading. Keep .env out of Git and never paste secrets into this tool.','Uses Jest modern fake timers. The example restores real timers after every test.','Official docs'],
+    ar:['افتح مستودع Git محلي','اختار مجلد .git بس. الأداة مش بتفتح ملفات المشروع أو إعدادات Git أو بيانات المستودع البعيد. قراءة فقط، لحد ٤٠ تعديل لكل فرع.','اختار مجلد .git','اقرأ الفرع المختار','جاري قراءة سجل Git المحلي…','فرع Git الحالي','اختار فرع','مفيش تعديلات في السجل.','اقفل النسخة','سجل التعديلات','أمثلة إعداد المشاريع','جهّز مقاطع كود لمشروعك في Docsify أو Node.js أو Jest. مفيش تثبيت أو تشغيل أو رفع ملفات من هنا.','المثال','Docsify مع Mermaid','ملفات إعدادات Node.js','تثبيت الساعة في اختبارات Jest','انسخ الكود','احفظ الكود','مثال Docsify بيحدد إصدارات المكتبات. احفظه باسم index.html وراجع الشرح قبل إضافته لمشروعك.','الأمثلة بتستخدم تحميل الإعدادات المدمج في Node.js 22 أو أحدث. ما ترفعش .env على Git وما تدخلش أسرار في الأداة.','المثال بيستخدم ساعات Jest التجريبية الحديثة وبيرجع الساعة الحقيقية بعد كل اختبار.','الشرح'],
+    fr:['Ouvrir un dépôt Git local','Choisissez uniquement .git. Aucun fichier de travail, dépôt distant, configuration ou hook ne sera ouvert. Lecture seule, 40 commits par branche.','Choisir le dossier .git','Lire la branche','Lecture des objets Git…','Branche Git actuelle','Choisir une branche','Aucun commit trouvé.','Fermer le dépôt','Historique des commits','Exemples de configuration','Créez des exemples pour Docsify, Node.js ou Jest. Aucune installation, exécution ou transmission.','Exemple','Docsify et Mermaid','Fichiers d’environnement Node.js','Horloge simulée Jest','Copier le code','Enregistrer le code','Versions fixes pour Docsify. Enregistrez index.html et consultez le guide.','Node.js 22+. Gardez les fichiers .env hors de Git et ne collez pas de secrets ici.','Horloge Jest moderne restaurée après chaque test.','Documentation'],
+    de:['Lokales Git-Repository öffnen','Nur .git auswählen. Arbeitsdateien, Remotes, Hooks und Git-Konfiguration werden nicht geöffnet. Nur Lesen, maximal 40 Commits je Branch.','.git-Ordner auswählen','Branch lesen','Git-Objekte werden gelesen…','Aktueller Branch','Branch wählen','Keine Commits gefunden.','Snapshot schließen','Commit-Verlauf','Projektbeispiele','Vorlagen für Docsify, Node.js oder Jest. Keine Installation, Ausführung oder Uploads.','Vorlage','Docsify und Mermaid','Node.js-Umgebungsdateien','Jest-Testuhr','Code kopieren','Code speichern','Feste Docsify-Versionen. Als index.html speichern und Anleitung lesen.','Node.js 22+. .env nicht in Git einchecken oder Geheimnisse hier einfügen.','Moderne Jest-Testuhr; nach jedem Test wird die echte Uhr wiederhergestellt.','Dokumentation'],
+    zh:['打开本地 Git 仓库','仅选择 .git 目录。不会打开工作文件、远程仓库、钩子或配置。只读；每个分支最多 40 条提交。','选择 .git 目录','读取所选分支','正在读取本地 Git 对象…','当前 Git 分支','选择分支','未找到提交。','关闭快照','提交历史','项目配置示例','为 Docsify、Node.js 或 Jest 生成片段。不安装、执行或上传。','示例','Docsify 与 Mermaid','Node.js 环境文件','Jest 模拟时钟','复制代码','保存代码','Docsify 示例固定依赖版本。保存为 index.html 并查看指南。','Node.js 22+。勿将 .env 提交到 Git 或在此粘贴机密。','使用 Jest 现代模拟定时器，每个测试后恢复。','文档'],
+    hi:['स्थानीय Git रिपॉज़िटरी खोलें','सिर्फ़ .git चुनें। वर्किंग फ़ाइलें, रिमोट, हुक या कॉन्फ़िगरेशन नहीं खुलते। केवल पढ़ने के लिए, हर ब्रांच के 40 कमिट तक।','.git फ़ोल्डर चुनें','ब्रांच पढ़ें','स्थानीय Git ऑब्जेक्ट पढ़े जा रहे हैं…','मौजूदा Git ब्रांच','ब्रांच चुनें','कोई कमिट नहीं मिला।','स्नैपशॉट बंद करें','कमिट इतिहास','प्रोजेक्ट सेटअप उदाहरण','Docsify, Node.js या Jest के लिए नमूना कोड बनाएँ। यहाँ इंस्टॉल, रन या अपलोड नहीं होता।','उदाहरण','Docsify और Mermaid','Node.js एनवायरनमेंट फ़ाइलें','Jest नकली घड़ी','कोड कॉपी करें','कोड सहेजें','Docsify उदाहरण की लाइब्रेरी के संस्करण तय हैं। index.html सहेजें और गाइड देखें।','Node.js 22+। .env को Git से बाहर रखें और यहाँ सीक्रेट न डालें।','आधुनिक Jest फ़ेक टाइमर हर टेस्ट के बाद रीसेट होते हैं।','डॉक्यूमेंटेशन'],
+    ko:['로컬 Git 저장소 열기','.git 폴더만 선택하세요. 작업 파일, 원격 저장소, 훅, 설정을 열지 않습니다. 읽기 전용, 브랜치당 최대 40개 커밋.','.git 폴더 선택','브랜치 읽기','로컬 Git 객체를 읽는 중…','현재 Git 브랜치','브랜치 선택','커밋을 찾지 못했습니다.','스냅샷 닫기','커밋 기록','프로젝트 설정 예제','Docsify, Node.js 또는 Jest용 시작 코드를 만듭니다. 설치, 실행, 업로드하지 않습니다.','예제','Docsify와 Mermaid','Node.js 환경 파일','Jest 모의 시계','코드 복사','코드 저장','Docsify 의존성 버전이 고정되어 있습니다. index.html로 저장 후 안내서를 확인하세요.','Node.js 22+ 필요. .env를 Git에 올리거나 비밀을 여기에 붙여넣지 마세요.','최신 Jest 가짜 타이머를 쓰고 테스트마다 실제 타이머를 복원합니다.','문서']
+  };
+  const it=lang=>integrationStrings[lang]||integrationStrings.en;
+  function snapshotUI(lang){
+    const s=it(lang), files=inpFile('lp-git-snapshot','',s[2],true); files.setAttribute('webkitdirectory','');
+    const pane=E('details',{id:'lp-git-snapshot-pane',class:'lp-box'},E('summary',{text:s[0]}),info(s[1]),label(s[2],files));
+    const select=E('select',{id:'lp-git-branches','aria-label':s[6]}), p=status('lp-git-snapshot-status'), history=E('ol',{id:'lp-git-commits',class:'lp-log','aria-label':s[9]});
+    let worker=null, timer, job=0;
+    const selected=E('p',{id:'lp-git-selection',class:'muted lp-note'});
+    const read=button('lp-git-read',s[3],readBranch), close=button('lp-git-close',s[8],clear);
+    read.disabled=true;close.disabled=true;select.disabled=true;
+    function clear(){job++;clearTimeout(timer);if(worker)worker.terminate();worker=null;select.replaceChildren();history.replaceChildren();files.value='';p.textContent='';selected.textContent='';read.disabled=true;close.disabled=true;select.disabled=true;}
+    function send(data){clearTimeout(timer);const seq=++job;p.textContent=s[4];read.disabled=true;worker.postMessage({...data,job:seq});timer=setTimeout(()=>{clear();p.textContent='Timeout: Git snapshot too large or unsupported.';},14000);}
+    function readBranch(){if(!worker||!select.value)return;history.replaceChildren();send({action:'read',ref:select.value});}
+    files.addEventListener('change',()=>{
+      const picked=Array.from(files.files);clear();if(!picked.length)return;
+      worker=new Worker('git-snapshot-worker.js');close.disabled=false;
+      worker.onerror=()=>{clear();p.textContent='Git snapshot engine unavailable.';};
+      worker.onmessage=({data})=>{
+        if(data.job!==job)return;clearTimeout(timer);
+        if(data.error){p.textContent=data.error;read.disabled=!select.options.length;return;}
+        if(data.branches){
+          select.append(E('option',{value:'HEAD',text:'HEAD'+(data.active?' · '+s[5]+': '+data.active:'')}));
+          for(const name of data.branches)select.append(E('option',{value:name,text:name}));
+          select.disabled=false; selected.textContent='.git · '+data.mapped; readBranch();return;
+        }
+        p.textContent=data.rows.length?String(data.rows.length)+' · '+s[9]:s[7];read.disabled=false;
+        for(const r of data.rows){
+          const d=new Date(r.stamp*1000); const stamp=Number.isFinite(d.getTime())?d.toISOString().slice(0,10):'';
+          history.append(E('li',{dir:'auto'},E('code',{text:r.short,title:r.oid}),E('strong',{text:r.subject}),E('span',{class:'muted',text:[r.author,stamp,r.parents.length>1?'↳ '+r.parents.join(', '):''].filter(Boolean).join(' · ')})));
+        }
+      };
+      send({action:'open',files:picked.map(file=>({file,path:file.webkitRelativePath || file.name}))});
+    });
+    pane.addEventListener('toggle',()=>{if(!pane.open&&worker)clear();});
+    pane.disposeSnapshot=clear;
+    pane.append(selected,select,row(read,close),p,history);return pane;
+  }
   function gitUI(lang) {
     const t=tr(lang), log=area('lp-git-log',t[44],4), find=E('input',{type:'search',id:'lp-git-find',placeholder:t[45],dir:'auto'}), file=inpFile('lp-git-file','.txt,.log,.tsv',t[46]);
     const list=E('ol',{class:'lp-log',id:'lp-git-rows'}), p=status('lp-git-status');
@@ -347,7 +392,15 @@
     function merge(){try {const r=gitMerge(...boxes.map(x=>x.value));result.value=r.text;mergeStatus.textContent=t[r.conflict?52:53];save.disabled=false;}catch(_){result.value='';mergeStatus.textContent=t[41]+' (2,000 lines)';save.disabled=true;}}
     const logPanel=E('details',{class:'lp-box',open:''},E('summary',{text:t[44]}),info(t[55]),help,label(t[46],file),log,label(t[45],find),p,list);
     const mergePanel=E('details',{class:'lp-box'},E('summary',{text:t[50]}),E('div',{class:'lp-editors'},...boxes.map((x,i)=>label(t[47+i],x))),row(button('lp-git-run',t[50],merge),save),mergeStatus,result);
-    return [E('h2',{text:t[42]}),info(t[43]),logPanel,mergePanel];
+    return [E('h2',{text:t[42]}),info(t[43]),snapshotUI(lang),logPanel,mergePanel];
   }
-  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronUI,diagramRender,diagramUI,diagramName,qrSingleButton,qrBatchUI,studioUI,gitRows,gitMerge,gitUI};
+  function recipesUI(lang){
+    const s=it(lang), recipes=root.DevProjectRecipes, out=area('lp-recipe-source',s[10],12), p=status('lp-recipe-status');out.readOnly=true;
+    const chooser=E('select',{id:'lp-recipe','aria-label':s[12]}), link=E('a',{target:'_blank',rel:'noopener noreferrer',text:s[21]}), note=info('');
+    ['docsify','env','jest'].forEach((key,i)=>chooser.append(E('option',{value:key,text:s[13+i]})));
+    function set(){out.value=recipes[chooser.value].text;out.scrollTop=0;p.textContent='';link.href=recipes[chooser.value].url;note.textContent=s[18+chooser.selectedIndex];}
+    chooser.addEventListener('change',set);set();
+    return [E('h2',{text:s[10]}),info(s[11]),label(s[12],chooser),note,link,out,row(button('lp-recipe-copy',s[16],async()=>{p.textContent=await copy(out)?tr(lang)[6]:tr(lang)[7];}),button('lp-recipe-save',s[17],()=>download(recipes[chooser.value].file,out.value,'application/octet-stream'))),p];
+  }
+  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronUI,diagramRender,diagramUI,diagramName,qrSingleButton,qrBatchUI,studioUI,gitRows,gitMerge,gitUI,recipesUI};
 });

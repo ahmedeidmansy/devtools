@@ -44,7 +44,7 @@
   }
   function load(c, cb) {
     if (c === 'en' || c === 'ar' || (window.OrthoDevLangs && window.OrthoDevLangs[c])) { cb(true); return; }
-    var s = document.createElement('script'); s.src = 'lang/' + c + '.js?v=' + '41';
+    var s = document.createElement('script'); s.src = 'lang/' + c + '.js?v=' + '42';
     s.onload = function () { cb(!!(window.OrthoDevLangs && window.OrthoDevLangs[c])); }; s.onerror = function () { cb(false); };
     document.head.appendChild(s);
   }

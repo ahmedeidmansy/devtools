@@ -3436,7 +3436,8 @@
     { search: 'har analyzer timings errors cors redact headers cookies tokens network devtools تحليل هار طلبات شبكة أخطاء إخفاء' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
-    { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' }
+    { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
+    { search: 'project recipes docsify mermaid node environment env jest fake timers إعدادات مشروع دوسيفاي نود جيست' }
   ];
 
   /* Lazily created Web Worker running the model off the UI thread; one worker per page. */
@@ -6117,7 +6118,7 @@
     clxNav.appendChild(el('a', { href: '#javascript', text: S.wbJs }));
     clxNav.appendChild(el('a', { href: '#sqlite', text: S.wbSql })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
     wrap.appendChild(searchIn); wrap.appendChild(noRes);
-    secs.push(window.LocalProjects.studioUI(langCode), window.LocalProjects.gitUI(langCode));
+    secs.push(window.LocalProjects.studioUI(langCode), window.LocalProjects.gitUI(langCode), window.LocalProjects.recipesUI(langCode));
     var secDivs = [];
     var favs = loadFavs();
     secs.forEach(function (nodes, i) {
@@ -6161,7 +6162,7 @@
       if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: 51 };
       if (location.hash === '#javascript') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-js-input'); }) };
       if (location.hash === '#sqlite') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-sql-input'); }) };
-      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log','#qr':'#lp-qr-input'};
+      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log','#qr':'#lp-qr-input','#project-setup':'#lp-recipe'};
       if (Object.prototype.hasOwnProperty.call(extras, location.hash)) clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector(extras[location.hash]); }) };
       var calcPage = clxMode.kind !== 'all';
       clxHead.style.display = calcPage && !Object.prototype.hasOwnProperty.call(extras, location.hash) && !['#session-redactor', '#javascript', '#sqlite'].includes(location.hash) ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
@@ -6188,7 +6189,7 @@
     });
 
     wrap.confirmWorkbenchReplace = wbSql.confirmReplace;
-    wrap.disposeWorkbench = function () { window.removeEventListener('hashchange', clxRoute); disposeScratch(); wbSql.dispose(); };
+    wrap.disposeWorkbench = function () { window.removeEventListener('hashchange', clxRoute); disposeScratch(); wbSql.dispose(); var gitPane=wrap.querySelector('#lp-git-snapshot-pane'); if(gitPane)gitPane.disposeSnapshot(); };
     return wrap;
   }
 
