@@ -3634,6 +3634,10 @@
     { search: 'json schema typescript subset optional fields types integer enum' },
     { search: 'json patch preview apply add remove replace test pointer' },
     { search: 'intl number format locale currency percent decimal' },
+    { search: 'quadratic equation roots discriminant complex polynomial' },
+    { search: 'matrix transpose determinant linear algebra JSON' },
+    { search: 'combinations permutations choose binomial exact big integer' },
+    { search: 'linear interpolation extrapolation two points estimate lerp' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7800,6 +7804,22 @@
       w27Money: "Currency",
       w27Percent: "Percent",
       w27ToToc: "Open result in Markdown contents",
+      w28Quadratic: "Quadratic equation roots",
+      w28QuadraticD: "Solve ax² + bx + c = 0 for real or complex roots. Uses floating-point numbers.",
+      w28Matrix: "Matrix transpose or determinant",
+      w28MatrixD: "Transpose a rectangular JSON matrix or approximate the determinant of a square one.",
+      w28Choose: "Combinations and permutations",
+      w28ChooseD: "Compute exact unordered or ordered selections of k items from n distinct items, without replacement.",
+      w28Lerp: "Linear interpolation",
+      w28LerpD: "Find y from two known points and a target x. Marks estimates outside the interval as extrapolation.",
+      w28Coeffs: "Coefficients a b c",
+      w28Array: "JSON array of rows",
+      w28Transpose: "Transpose",
+      w28Det: "Determinant",
+      w28NK: "Values n k",
+      w28Unordered: "Unordered (n choose k)",
+      w28Ordered: "Ordered (permutations)",
+      w28Points: "Five values: x₀ y₀ x₁ y₁ x",
       genBtn: 'Generate',
     },
     ar: {
@@ -8374,6 +8394,22 @@
       w27Money: "عملة",
       w27Percent: "نسبة مئوية",
       w27ToToc: "افتح الناتج في جدول محتويات Markdown",
+      w28Quadratic: "جذور معادلة تربيعية",
+      w28QuadraticD: "حل ax² + bx + c = 0 للجذور الحقيقية أو المركبة. تُستخدم أعداد الفاصلة العائمة.",
+      w28Matrix: "مصفوفة منقولة أو محدّد",
+      w28MatrixD: "انقل مصفوفة JSON مستطيلة أو احسب تقريبًا محدّد مصفوفة مربعة.",
+      w28Choose: "التوافيق والتباديل",
+      w28ChooseD: "احسب العدد الدقيق لاختيارات k عنصر من n عنصرًا مختلفًا بالترتيب أو بدونه ومن دون إرجاع.",
+      w28Lerp: "الاستيفاء الخطي",
+      w28LerpD: "احسب y من نقطتين معلومتين وقيمة x مطلوبة. يُشار إلى النتائج خارج النطاق على أنها استقراء.",
+      w28Coeffs: "المعاملات a b c",
+      w28Array: "مصفوفة صفوف بتنسيق JSON",
+      w28Transpose: "نقل",
+      w28Det: "محدّد",
+      w28NK: "القيم n k",
+      w28Unordered: "بلا ترتيب (اختيار k من n)",
+      w28Ordered: "مرتبة (تباديل)",
+      w28Points: "خمس قيم: x₀ y₀ x₁ y₁ x",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13416,6 +13452,11 @@
     w21Add('w27Patch', [[S.w27Doc,'{"tasks":["first"]}'],[S.w27Ops,'[{"op":"add","path":"/tasks/-","value":"second"}]']], null, function(s){if(s[0].length+s[1].length>150000)throw Error(S.w23Limit);return JSON.stringify(previewJsonEdits(JSON.parse(s[0]),JSON.parse(s[1])),null,2);});
     w21Add('w27Intl', [[S.w27Values,'1234.56 0.1234'],[S.w27Locale,'en-GB'],[S.w27Currency,'GBP']], [['decimal',S.w27Decimal],['currency',S.w27Money],['percent',S.w27Percent]], function(s,mode){return intlNumberPreview(s[0],s[1],mode,s[2].trim());});
 
+    w21Add('w28Quadratic', [[S.w28Coeffs,'1 -3 2']], null, function(s){return JSON.stringify(polynomialRoots(s[0]),null,2);});
+    w21Add('w28Matrix', [[S.w28Array,'[[1,2],[3,4]]']], [['transpose',S.w28Transpose],['det',S.w28Det]], function(s,m){if(s[0].length>50000)throw Error(S.w23Limit);return JSON.stringify(matrixMath(s[0],m),null,2);});
+    w21Add('w28Choose', [[S.w28NK,'12 4']], [['choose',S.w28Unordered],['permutation',S.w28Ordered]], function(s,m){return combinationsExact(s[0],m);});
+    w21Add('w28Lerp', [[S.w28Points,'0 5 10 15 3']], null, function(s){return JSON.stringify(interpolateSamples(s[0]),null,2);});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -15523,6 +15564,45 @@
     return tokens.map(function(t){return t+'\t'+fmt.format(Number(t));}).join('\n');
   }
 
+  /* ---- Mathematical and numeric representation helpers ---- */
+  function polynomialRoots(text) {
+    var p=text.trim().split(/\s+/);if(p.length!==3||!p.every(tableNumber))throw Error('Enter three coefficients a b c');
+    var a=+p[0],b=+p[1],c=+p[2], scale=Math.max(Math.abs(a),Math.abs(b),Math.abs(c));
+    if(!a)throw Error('First coefficient cannot be zero');if(scale>1e150||scale<1e-150){a/=scale;b/=scale;c/=scale;}
+    if(!a)throw Error('Coefficient range too large');
+    var x=b*b-4*a*c, result;
+    if(x<0)result={real:-b/(2*a),imaginaryMagnitude:Math.sqrt(-x)/(2*Math.abs(a))};
+    else if(x===0)result={roots:[-b/(2*a)]};
+    else{var q=-.5*(b+(b>=0?1:-1)*Math.sqrt(x)); result={roots:[q/a,c/q].sort(function(x,y){return x-y;})};}
+    if(!Object.values(result).flat().every(Number.isFinite))throw Error('Result exceeds finite precision');return result;
+  }
+  function matrixMath(text, operation) {
+    var m=JSON.parse(text);if(!Array.isArray(m)||!m.length||m.length>30||!Array.isArray(m[0])||!m[0].length||m[0].length>30||!m.every(function(row){return Array.isArray(row)&&row.length===m[0].length&&row.every(Number.isFinite);}))throw Error('Expected a rectangular matrix up to 30 × 30');
+    if(operation==='transpose')return m[0].map(function(_,c){return m.map(function(r){return r[c];});});
+    if(m.length!==m[0].length)throw Error('Determinant requires a square matrix');
+    var det=1,n=m.length;
+    for(var i=0;i<n;i++){
+      var r=i;for(var j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[r][i]))r=j;
+      if(m[r][i]===0)return 0;
+      if(r!==i){var tmp=m[r];m[r]=m[i];m[i]=tmp;det=-det;}
+      det*=m[i][i];for(j=i+1;j<n;j++){var f=m[j][i]/m[i][i];for(var k=i+1;k<n;k++)m[j][k]-=f*m[i][k];}
+    }
+    if(!Number.isFinite(det))throw Error('Result exceeds finite precision');return det;
+  }
+  function combinationsExact(text, operation) {
+    var m=/^\s*(\d{1,5})\s+(\d{1,5})\s*$/.exec(text);if(!m||+m[1]>5000||+m[2]>+m[1])throw Error('Use two integers with 0 ≤ k ≤ n ≤ 5000');
+    var n=+m[1],k=+m[2],out=1n;
+    if(operation==='permutation'){for(var i=0;i<k;i++)out*=BigInt(n-i);}
+    else{k=Math.min(k,n-k);for(var j=1;j<=k;j++)out=out*BigInt(n-k+j)/BigInt(j);}
+    return String(out);
+  }
+  function interpolateSamples(text) {
+    var a=text.trim().split(/\s+/);if(a.length!==5||!a.every(tableNumber))throw Error('Enter x₀ y₀ x₁ y₁ x as five finite decimals');
+    var v=a.map(Number);if(v[0]===v[2])throw Error('The two known x coordinates must be different');
+    var t=(v[4]-v[0])/(v[2]-v[0]),y=v[1]+t*(v[3]-v[1]);if(!Number.isFinite(y))throw Error('Result exceeds finite precision');
+    return {value:y,extrapolated:t<0||t>1};
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15591,5 +15671,6 @@
            localConfig: localConfig, translationKeyDiff: translationKeyDiff,
            jsonPointerSelect: jsonPointerSelect, pathsToTree: pathsToTree, segmentUnicode: segmentUnicode, jsonApiDocs: jsonApiDocs,
            schemaTsSubset: schemaTsSubset, previewJsonEdits: previewJsonEdits, intlNumberPreview: intlNumberPreview,
+           polynomialRoots: polynomialRoots, matrixMath: matrixMath, combinationsExact: combinationsExact, interpolateSamples: interpolateSamples,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });
