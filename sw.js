@@ -1,9 +1,11 @@
-const CACHE = 'devtools-v40';
+const CACHE = 'devtools-v41';
 const FILES = ['./', 'index.html', 'style.css', 'devtools.js', 'boot.js', 'ai-worker.js', 'schema-worker.js', 'browser-workbench.js', 'js-sandbox-worker.mjs', 'sqlite-workbench-worker.js', 'local-projects.js', 'diagram-frame.js', 'vendor/readme/markdown-it.min.js', 'vendor/readme/highlight.min.js', 'vendor/fflate/fflate.js', 'vendor/diff3/diff3.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('devtools-v') === 0 && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Owner-managed QR targets must come from the current deployment, never an old offline cache.
+  if (new URL(e.request.url).pathname.startsWith(new URL('go/', self.registration.scope).pathname)) return;
   e.respondWith(fetch(e.request).then(async r => {
     if (r.ok || r.type === 'opaque') {
       try { const cache = await caches.open(CACHE); await cache.put(e.request, r.clone()); } catch (_) { /* HTTP response is usable even if storage is full. */ }

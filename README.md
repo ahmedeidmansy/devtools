@@ -117,3 +117,11 @@ Author: @ahmedeidmansy. MIT licence.
 Tests: `node test/devtools.test.js` and (with `playwright-core` and Chrome/Chromium installed) `node test/local-projects.test.cjs`.
 
 The local workflows use markdown-it 15.0.3 (MIT) and Highlight.js 11.12.0 (BSD-3-Clause) in `vendor/readme/`, fflate 0.8.4 (MIT) in `vendor/fflate/`, and node-diff3 4.0.0 (MIT) in `vendor/diff3/`. Licences are included. All are served locally.
+
+### Owner-editable QR destinations on this site
+
+QR codes can use a stable DevTools link without new hosting, analytics, or a domain purchase. The reusable landing page is installed but **no alias is active by default**. Once you decide what to point to, a repository maintainer adds the chosen slug and an approved destination name in `go/targets.js` and lets GitHub Pages redeploy. Destination names are restricted to DevTools itself; see `go/route.js` for the list. The printed QR always contains the same `/devtools/go/?id=your-slug` URL. After redeploy, change only the mapped destination, not the slug, to redirect existing printed copies. The browser landing page is not a server-side HTTP 302; it does not count scans, and it does not accept a destination supplied in a URL. There is no signup or separate cost for this route on the existing public Pages site. Allow time for deployment and test the printed code after every change.
+
+The QR tool also exports individual PNGs and batches of up to 24 local text payloads as a PNG/SVG ZIP. Static Page Studio can export its own 680 × 400 scriptless local layout as a PNG on browsers that support canvas export; long content is clipped. It cannot take a screenshot of a website.
+
+To test the local exports with an independent QR decoder, install the optional test packages (`npm install --no-save --package-lock=false playwright-core pngjs jsqr`) and run `node test/local-exports.test.cjs`. The test also checks both owner-route destinations using local fixtures; it does not enable any production alias.

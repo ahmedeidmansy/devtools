@@ -4945,24 +4945,29 @@
     qrLevel.value = 'M';
     var qrBox = el('div', { class: 'dtout', 'aria-live': 'polite', dir: 'ltr' });
     var qrDl = el('button', { type: 'button', text: S.qrDl, style: 'display:none' });
+    qrIn.id = 'lp-qr-input';
+    var qrPng = window.LocalProjects.qrSingleButton(langCode); qrPng.hidden = true;
     var qrSvgText = '';
+    function qrInvalidate() { qrDl.style.display = 'none'; qrPng.hidden = true; qrPng.qrCode = null; }
+    qrIn.addEventListener('input', qrInvalidate); qrLevel.addEventListener('change', qrInvalidate);
     wrap.appendChild(el('h2', { text: S.qr }));
     wrap.appendChild(el('p', { class: 'muted', text: S.qrD }));
     wrap.appendChild(qrIn);
     wrap.appendChild(el('div', { class: 'dtrow' }, [qrLevel, el('button', { onclick: function () {
       var q = qrEncode(qrIn.value, qrLevel.value);
       qrBox.classList.toggle('err', !q.ok);
-      if (!q.ok) { qrBox.textContent = S.qrErr + q.err; qrDl.style.display = 'none'; return; }
+      if (!q.ok) { qrBox.textContent = S.qrErr + q.err; qrInvalidate(); return; }
       qrSvgText = qrSvg(q, 4);
       qrBox.innerHTML = qrSvgText;
       var sv = qrBox.firstChild; sv.setAttribute('width', '240'); sv.setAttribute('height', '240'); sv.setAttribute('role', 'img'); sv.setAttribute('aria-label', 'QR');
       qrBox.appendChild(el('div', { class: 'muted', text: S.qrInfo.replace('{v}', q.version).replace(/\{n\}/g, q.size).replace('{m}', q.mask) }));
-      qrDl.style.display = '';
-    }, text: S.qrBtn }), qrDl]));
+      qrDl.style.display = ''; qrPng.qrCode = q; qrPng.hidden = false;
+    }, text: S.qrBtn }), qrDl, qrPng]));
     qrDl.addEventListener('click', function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([qrSvgText], { type: 'image/svg+xml' })); a.download = 'qr.svg'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     });
     wrap.appendChild(qrBox);
+    window.LocalProjects.qrBatchUI(langCode, qrLevel, qrEncode, qrSvg).forEach(function(n) { wrap.appendChild(n); });
 
     var mkSchema = el('textarea', { class: 'dt', 'aria-label': S.mk, dir: 'ltr' });
     mkSchema.value = 'id:id\nname:name\nemail:email\nage:int(18,65)\ncity:city\njoined:date(2020-01-01,2025-12-31)\nactive:bool';
@@ -6156,7 +6161,7 @@
       if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: 51 };
       if (location.hash === '#javascript') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-js-input'); }) };
       if (location.hash === '#sqlite') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-sql-input'); }) };
-      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log'};
+      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log','#qr':'#lp-qr-input'};
       if (Object.prototype.hasOwnProperty.call(extras, location.hash)) clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector(extras[location.hash]); }) };
       var calcPage = clxMode.kind !== 'all';
       clxHead.style.display = calcPage && !Object.prototype.hasOwnProperty.call(extras, location.hash) && !['#session-redactor', '#javascript', '#sqlite'].includes(location.hash) ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';

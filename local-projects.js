@@ -204,8 +204,89 @@
     const csp="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'";
     return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><style>'+previewCSS(css).replace(/<\/style/gi,'<\\/style')+'</style>'+template.innerHTML;
   }
+  const qrStrings={
+    en:['Save PNG','Batch QR export','One payload per line, up to 24 lines; 512 UTF-8 bytes per line. Keeps input order and respects the selected correction level.','QR payloads','Make PNG and SVG ZIP','ZIP ready','Enter 1–24 nonempty lines.','Line exceeds 512 UTF-8 bytes.','Some lines failed. The ZIP contains only successful codes.','Codes do not track scans. For a destination you can change, encode a stable URL you control.','Save preview PNG','Save a screenshot of the 680 × 400 local screenshot layout. Long content is clipped; no websites or external assets are captured.','This browser could not save the PNG. Try Chrome or save the page sources.','Preview PNG saved.'],
+    ar:['احفظ PNG','تصدير مجموعة رموز QR','اكتب قيمة في كل سطر، لحد ٢٤ سطر، و٥١٢ بايت لكل سطر. الترتيب ومستوى تصحيح الأخطاء زي ما اخترتهم.','محتوى رموز QR','اعمل ملف ZIP فيه PNG وSVG','ملف ZIP جاهز','اكتب من ١ لـ٢٤ سطر مش فاضي.','السطر أطول من ٥١٢ بايت.','فيه سطور فشلت. الملف فيه الرموز الناجحة بس.','الرموز مش بتسجل عمليات المسح. لو عايز تغير الوجهة، استخدم رابط ثابت تحت سيطرتك.','احفظ لقطة المعاينة PNG','احفظ لقطة محلية بمقاس ٦٨٠ × ٤٠٠. الجزء اللي برّه الصورة مش هيظهر، ومفيش تصوير لمواقع أو تحميل مصادر خارجية.','المتصفح ما قدرش يحفظ الصورة. جرّب كروم أو نزّل ملفات الصفحة.','تم حفظ لقطة المعاينة.'],
+    fr:['Enregistrer le PNG','Export QR groupé','Un texte par ligne, 24 lignes au plus, 512 octets UTF-8 par ligne. Ordre et correction conservés.','Contenus QR','Créer un ZIP PNG et SVG','ZIP prêt','Saisissez de 1 à 24 lignes non vides.','La ligne dépasse 512 octets UTF-8.','Le ZIP contient uniquement les codes réussis.','Aucun suivi des lectures. Pour pouvoir changer la destination, utilisez une URL stable que vous contrôlez.','Enregistrer l’aperçu en PNG','Capture locale 680 × 400, contenu long tronqué, sans site ni ressource externe.','PNG indisponible dans ce navigateur. Essayez Chrome ou téléchargez les sources.','PNG enregistré.'],
+    de:['PNG speichern','QR-Stapelexport','Ein Inhalt pro Zeile, höchstens 24 Zeilen und 512 UTF-8-Bytes pro Zeile. Reihenfolge und Fehlerkorrektur bleiben erhalten.','QR-Inhalte','PNG und SVG als ZIP erstellen','ZIP bereit','1 bis 24 nicht leere Zeilen eingeben.','Zeile über 512 UTF-8-Bytes.','Das ZIP enthält nur erfolgreiche Codes.','Keine Scan-Verfolgung. Für ein änderbares Ziel eine eigene, feste URL verwenden.','Vorschau als PNG speichern','Lokale Aufnahme 680 × 400. Lange Inhalte werden abgeschnitten. Keine Websites oder externen Ressourcen.','PNG nicht verfügbar. Chrome versuchen oder Quellen speichern.','PNG gespeichert.'],
+    zh:['保存 PNG','批量导出二维码','每行一项，最多 24 行，每行最多 512 个 UTF-8 字节。保留顺序和纠错级别。','二维码内容','创建 PNG 和 SVG 压缩包','压缩包已就绪','请输入 1 至 24 个非空行。','超过 512 个 UTF-8 字节。','压缩包仅包含成功的二维码。','不跟踪扫描。要更改目标，请使用你管理的固定链接。','保存预览 PNG','保存 680 × 400 的本地预览截图。长内容会截断，不截取网站或外部资源。','无法保存 PNG。请试用 Chrome 或下载源码。','已保存 PNG。'],
+    hi:['PNG सहेजें','बैच QR एक्सपोर्ट','हर लाइन में एक मान, अधिकतम 24 लाइनें और प्रति लाइन 512 UTF-8 बाइट। क्रम और सुधार स्तर बना रहता है।','QR सामग्री','PNG और SVG का ZIP बनाएँ','ZIP तैयार है','1 से 24 गैर-खाली लाइनें डालें।','लाइन 512 UTF-8 बाइट से लंबी है।','ZIP में सिर्फ़ सफल कोड हैं।','स्कैन ट्रैक नहीं होते। मंज़िल बदलने के लिए अपना स्थायी URL डालें।','प्रीव्यू PNG सहेजें','680 × 400 की स्थानीय तस्वीर। लंबा हिस्सा कट सकता है। वेबसाइट या बाहरी सामग्री शामिल नहीं होती।','PNG नहीं सहेजा जा सका। Chrome आज़माएँ या स्रोत डाउनलोड करें।','PNG सहेज लिया।'],
+    ko:['PNG 저장','QR 일괄 내보내기','한 줄에 하나, 최대 24줄, 줄마다 UTF-8 512바이트까지. 순서와 오류 정정 수준을 유지합니다.','QR 내용','PNG와 SVG ZIP 만들기','ZIP 준비 완료','비어 있지 않은 줄을 1~24개 입력하세요.','UTF-8 512바이트를 초과했습니다.','ZIP에는 성공한 코드만 들어 있습니다.','스캔을 추적하지 않습니다. 목적지를 바꾸려면 직접 관리하는 고정 URL을 사용하세요.','미리보기 PNG 저장','680 × 400 로컬 미리보기를 저장합니다. 긴 내용은 잘리며 외부 사이트나 리소스는 포함하지 않습니다.','PNG를 저장할 수 없습니다. Chrome을 사용하거나 소스를 저장하세요.','PNG를 저장했습니다.']
+  };
+  const qtr=lang=>qrStrings[lang]||qrStrings.en;
+  function qrCanvas(q) {
+    const scale=Math.min(12,Math.floor(1800/(q.size+8))), c=document.createElement('canvas');
+    c.width=c.height=(q.size+8)*scale;
+    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='black';
+    q.modules.forEach((r,y)=>r.forEach((on,x)=>{if(on)ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);}));
+    return c;
+  }
+  function canvasBlob(c){return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('PNG not available')),'image/png'));}
+  function qrSingleButton(lang){return button('lp-qr-png',qtr(lang)[0],async()=>{
+    const q=document.getElementById('lp-qr-png').qrCode;if(q)download('qr.png',await canvasBlob(qrCanvas(q)),'image/png');
+  });}
+  function qrBatchUI(lang,level,encode,svg){
+    const t=qtr(lang), form=E('details',{class:'lp-box'}), rows=area('lp-qr-batch',t[3],5), p=status('lp-qr-status');
+    rows.maxLength=16000;
+    const list=E('ul',{id:'lp-qr-errors',class:'lp-log'});let generation=0;
+    const run=button('lp-qr-batch-download',t[4],async()=>{
+      const seq=++generation, all=rows.value.split(/\r\n?|\n/).map((value,i)=>({value,i:i+1})).filter(x=>x.value.trim()), ecc=level.value;
+      p.textContent='';list.replaceChildren();
+      if(!all.length||all.length>24){p.textContent=t[6];return;}
+      run.disabled=true;
+      const files=Object.create(null), te=new TextEncoder();let succeeded=0;
+      try{
+        for(const item of all){
+          if(seq!==generation)return;
+          if(te.encode(item.value).length>512){list.append(E('li',{text:'#'+item.i+' · '+t[7]}));continue;}
+          const q=encode(item.value,ecc);if(!q.ok){list.append(E('li',{text:'#'+item.i+' · '+q.err}));continue;}
+          const png=await canvasBlob(qrCanvas(q));if(seq!==generation)return;
+          const k='qr-'+String(item.i).padStart(2,'0');files[k+'.svg']=te.encode(svg(q,4));files[k+'.png']=new Uint8Array(await png.arrayBuffer());succeeded++;
+        }
+        if(seq!==generation)return;
+        if(succeeded)download('qr-codes.zip',root.fflate.zipSync(files,{level:3}),'application/zip');
+        p.textContent=succeeded+' / '+all.length+' · '+t[succeeded===all.length?5:8];
+      }catch(e){if(seq===generation)p.textContent=String(e.message||e);}finally{run.disabled=false;}
+    });
+    rows.addEventListener('input',()=>{++generation;p.textContent='';list.replaceChildren();});
+    level.addEventListener('change',()=>{++generation;p.textContent='';list.replaceChildren();});
+    form.append(E('summary',{text:t[1]}),info(t[2]),label(t[3],rows),row(run),p,list);
+    return [info(t[9]),form];
+  }
+  async function studioPng(markup,css){
+    const WIDTH=680, HEIGHT=400;
+    async function render(body,style){
+      const frame=studioPage(body,style), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      // Use the same sanitized markup and CSS from the preview, serializing as XHTML in an SVG image.
+      const doc=new DOMParser().parseFromString(frame,'text/html'), box=document.createElementNS('http://www.w3.org/1999/xhtml','div');
+      const st=document.createElementNS('http://www.w3.org/1999/xhtml','style');
+      box.className='capture-root';box.style.cssText=`width:${WIDTH}px;height:${HEIGHT}px;box-sizing:border-box;`;
+      const content=document.createElementNS('http://www.w3.org/1999/xhtml','div');content.className='capture-body';
+      // Mirror the most useful document-level selectors when drawing within the image.
+      const authored=new CSSStyleSheet();authored.replaceSync(doc.querySelector('style')?.textContent||'');
+      function mapRules(rules){return [...rules].map(r=>{
+        if(r.type===1){const sel=r.selectorText.replace(/(^|[\s,>+~(])(?:body|html)(?![\w.-])|:root\b/gi,(m,prefix)=> (prefix||'')+'.capture-body');return sel+'{'+r.style.cssText+'}';}
+        if(r.type===4)return '@media '+r.conditionText+'{'+mapRules(r.cssRules)+'}';
+        if(r.type===12)return '@supports '+r.conditionText+'{'+mapRules(r.cssRules)+'}';
+        return r.cssText;
+      }).join('\n');}
+      st.textContent='.capture-body{margin:8px;min-height:100%;box-sizing:border-box;} .capture-root{background:white;color:black;overflow:hidden;} '+mapRules(authored.cssRules);
+      content.append(...[...doc.body.childNodes].map(n=>document.importNode(n,true)));box.append(st,content);
+      svg.setAttribute('width',WIDTH);svg.setAttribute('height',HEIGHT);
+      const fo=document.createElementNS('http://www.w3.org/2000/svg','foreignObject');fo.setAttribute('width',WIDTH);fo.setAttribute('height',HEIGHT);fo.append(box);svg.append(fo);
+      const image=new Image(); image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));await image.decode();
+      const c=document.createElement('canvas');c.width=WIDTH;c.height=HEIGHT;c.getContext('2d').drawImage(image,0,0);return c;
+    }
+    if(!studioPng.support)studioPng.support=(async()=>{
+      const probe=await render('<div class="probe"></div>','.probe{height:20px;background:#c82143}');
+      const pixel=probe.getContext('2d').getImageData(10,10,1,1).data;
+      if(pixel[0]!==200||pixel[1]!==33||pixel[2]!==67||pixel[3]!==255)throw Error('Screenshot canvas not supported');
+    })();
+    await studioPng.support;
+    return canvasBlob(await render(markup,css));
+  }
   function studioUI(lang) {
-    const t=tr(lang), html=area('lp-studio-html',t[36],7), css=area('lp-studio-css',t[37],8), p=status('lp-studio-status');
+    const t=tr(lang), q=qtr(lang), html=area('lp-studio-html',t[36],7), css=area('lp-studio-css',t[37],8), p=status('lp-studio-status');
     html.value=studioInitialHTML;css.value=studioInitialCSS;
     const frame=E('iframe',{id:'lp-studio-preview',title:t[40],sandbox:'',class:'lp-studio-frame'});
     function valid(){const ok=html.value.length<=100000&&css.value.length<=100000;p.textContent=ok?'':t[41];return ok;}
@@ -216,8 +297,13 @@
       const text=studioPage(html.value,'').replace("style-src 'unsafe-inline'", "style-src 'unsafe-inline' 'self'").replace('<style></style>','<link rel="stylesheet" href="style.css">');
       download('static-page.zip',zip({'index.html':text,'style.css':previewCSS(css.value)}),'application/zip');
     });
+    const png=button('lp-studio-png',q[10],async()=>{
+      if(!valid())return; png.disabled=true;const h=html.value,c=css.value;
+      try {const blob=await studioPng(h,c);if(html.value!==h||css.value!==c)return;download('static-preview.png',blob,'image/png');p.textContent=q[13];}
+      catch (_) {p.textContent=q[12];} finally {png.disabled=false;}
+    });
     // Render only when opened so the homepage does not start extra frame work.
-    return [E('h2',{text:t[34]}),info(t[35]),E('div',{class:'lp-editors'},label(t[36],html),label(t[37],css)),row(button('lp-studio-run',t[38],draw),save),p,frame];
+    return [E('h2',{text:t[34]}),info(t[35]),E('div',{class:'lp-editors'},label(t[36],html),label(t[37],css)),row(button('lp-studio-run',t[38],draw),save,png),info(q[11]),p,frame];
   }
   function gitRows(s) {
     const lines=String(s).replace(/\r\n?/g,'\n').split('\n');
@@ -263,5 +349,5 @@
     const mergePanel=E('details',{class:'lp-box'},E('summary',{text:t[50]}),E('div',{class:'lp-editors'},...boxes.map((x,i)=>label(t[47+i],x))),row(button('lp-git-run',t[50],merge),save),mergeStatus,result);
     return [E('h2',{text:t[42]}),info(t[43]),logPanel,mergePanel];
   }
-  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronUI,diagramRender,diagramUI,diagramName,studioUI,gitRows,gitMerge,gitUI};
+  return {readmeStarter,renderMarkdown,readmeUI,icsCalendar,cronUI,diagramRender,diagramUI,diagramName,qrSingleButton,qrBatchUI,studioUI,gitRows,gitMerge,gitUI};
 });
