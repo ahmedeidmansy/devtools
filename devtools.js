@@ -3627,6 +3627,10 @@
     { search: 'translation locale i18n json key diff missing extra types' },
     { search: 'integer number sequence start step count big integer' },
     { search: 'date sequence calendar ISO UTC day step' },
+    { search: 'json pointer rfc6901 resolve select path slash escape تحديد' },
+    { search: 'directory tree from paths nested text markdown folder شجرة مسارات' },
+    { search: 'unicode grapheme cluster segment words sentences emoji مقاطع' },
+    { search: 'openapi markdown operation response documentation no network توثيق واجهة' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7761,6 +7765,22 @@
       w25Target: "Comparison locale JSON",
       w25Start: "Start, integer step, count",
       w25DateInput: "Start date, day step, count",
+      w26Ptr: "JSON Pointer lookup",
+      w26PtrD: "Resolve one RFC 6901 pointer in a local JSON document. A blank pointer selects the whole document.",
+      w26Tree: "Directory tree from paths",
+      w26TreeD: "Turn one path per line into a sorted directory tree. No directory or file is opened.",
+      w26Grapheme: "Unicode text segmentation",
+      w26GraphemeD: "List graphemes, words or sentences and their starting UTF-16 positions, using this browser’s segmentation rules.",
+      w26Api: "OpenAPI to Markdown outline",
+      w26ApiD: "List inline operations, summaries and response descriptions from OpenAPI JSON. References and remote files are not loaded.",
+      w26Json: "JSON source",
+      w26Path: "JSON Pointer",
+      w26Paths: "Paths, one per line",
+      w26Source: "Source text",
+      w26Cluster: "Grapheme clusters",
+      w26Word: "Words and separators",
+      w26Sentence: "Sentences",
+      w26ApiSpec: "OpenAPI JSON",
       genBtn: 'Generate',
     },
     ar: {
@@ -8303,6 +8323,22 @@
       w25Target: "JSON للغة المقارنة",
       w25Start: "البداية، الخطوة الصحيحة، العدد",
       w25DateInput: "تاريخ البداية، خطوة الأيام، العدد",
+      w26Ptr: "البحث بمؤشر JSON Pointer",
+      w26PtrD: "حدّد قيمة محلية في مستند JSON بواسطة مؤشر RFC 6901. المؤشر الفارغ يحدّد المستند كله.",
+      w26Tree: "شجرة مجلدات من المسارات",
+      w26TreeD: "حوّل مسارًا في كل سطر إلى شجرة مجلدات مرتبة. لا تُفتح ملفات أو مجلدات.",
+      w26Grapheme: "تقسيم نص Unicode",
+      w26GraphemeD: "اعرض المقاطع الكتابية أو الكلمات أو الجمل ومواضعها الابتدائية بوحدات UTF-16 حسب قواعد المتصفح.",
+      w26Api: "مخطط Markdown من OpenAPI",
+      w26ApiD: "اعرض العمليات المباشرة والملخصات وأوصاف الاستجابات من OpenAPI JSON. لا تُحمّل المراجع أو الملفات البعيدة.",
+      w26Json: "مصدر JSON",
+      w26Path: "مؤشر JSON Pointer",
+      w26Paths: "مسار لكل سطر",
+      w26Source: "النص المصدر",
+      w26Cluster: "المقاطع الكتابية",
+      w26Word: "الكلمات والفواصل",
+      w26Sentence: "الجمل",
+      w26ApiSpec: "OpenAPI JSON",
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -13327,6 +13363,11 @@
     w21Add('w25Seq', [[S.w25Start,'10 5 4']], null, function(s){return localConfig('number',s[0]);});
     w21Add('w25Dates', [[S.w25DateInput,'2028-02-27 1 5']], null, function(s){return localConfig('date',s[0]);});
 
+    w21Add('w26Ptr', [[S.w26Json,'{"items":["example"],"a/b":{"~key":3}}'],[S.w26Path,'/a~1b/~0key']], null, function(s){if(s[0].length>150000||s[1].length>2000)throw Error(S.w23Limit);return JSON.stringify(jsonPointerSelect(JSON.parse(s[0]),s[1]),null,2);});
+    w21Add('w26Tree', [[S.w26Paths,'src/main.ts\nsrc/utils/format.ts\nREADME.md']], null, function(s){return pathsToTree(s[0]);});
+    w21Add('w26Grapheme', [[S.w26Source,'A 👩‍💻 é']], [['grapheme',S.w26Cluster],['word',S.w26Word],['sentence',S.w26Sentence]], function(s,m){return JSON.stringify(segmentUnicode(s[0],m),null,2);});
+    w21Add('w26Api', [[S.w26ApiSpec,'{"info":{"title":"Example API"},"paths":{"/items":{"get":{"summary":"List items","responses":{"200":{"description":"Success"}}}}}}']], null, function(s){if(s[0].length>350000)throw Error(S.w23Limit);return jsonApiDocs(JSON.parse(s[0]));});
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -15323,6 +15364,52 @@
     return {missing:Array.from(x.keys()).filter(function(k){return !y.has(k);}).sort(),extra:Array.from(y.keys()).filter(function(k){return !x.has(k);}).sort(),typeMismatch:Array.from(x.keys()).filter(function(k){return y.has(k)&&x.get(k)!==y.get(k);}).sort()};
   }
 
+  /* ---- Structured documentation helpers ---- */
+  function jsonPointerSelect(root, pointer) {
+    if(pointer==='')return root;
+    if(!pointer.startsWith('/')||/~(?![01])/u.test(pointer))throw Error('Use an RFC 6901 pointer, starting with a slash');
+    return pointer.slice(1).split('/').reduce(function(value,part){
+      var key=part.replace(/~1/g,'/').replace(/~0/g,'~');
+      if(value===null||typeof value!=='object'||(Array.isArray(value)&&!/^(?:0|[1-9]\d*)$/.test(key))||!Object.prototype.hasOwnProperty.call(value,key))throw Error('Pointer does not resolve');
+      return value[key];
+    },root);
+  }
+  function pathsToTree(text) {
+    if(text.length>100000)throw Error('Input exceeds 100000 characters');
+    var root=new Map(), count=0;
+    text.split(/\r?\n/).forEach(function(line){
+      if(!line.trim())return;
+      var parts=line.trim().replace(/\\/g,'/').split('/').filter(Boolean), parent=root;
+      if(!parts.length||parts.length>20||parts.some(function(p){return p==='.'||p==='..';}))throw Error('Use paths up to 20 levels, without dot segments');
+      parts.forEach(function(p){if(!parent.has(p)){if(++count>1000)throw Error('Tree exceeds 1000 entries');parent.set(p,new Map());}parent=parent.get(p);});
+    });
+    var out=[];
+    function walk(map,prefix){Array.from(map.keys()).sort().forEach(function(k,i,all){var last=i===all.length-1,child=map.get(k);out.push(prefix+(last?'└── ':'├── ')+k+(child.size?'/':''));walk(child,prefix+(last?'    ':'│   '));});}
+    walk(root,'');return out.join('\n');
+  }
+  function segmentUnicode(text, granularity) {
+    if(text.length>20000)throw Error('Input exceeds 20000 characters');
+    if(typeof Intl.Segmenter!=='function')throw Error('Intl.Segmenter is unavailable in this browser');
+    var segmenter=new Intl.Segmenter(undefined,{granularity:granularity});
+    return Array.from(segmenter.segment(text),function(x){return {index:x.index,segment:x.segment};});
+  }
+  function jsonApiDocs(data) {
+    if(!data||typeof data!=='object'||!data.paths||Array.isArray(data.paths)||typeof data.paths!=='object')throw Error('Expected an OpenAPI JSON object containing paths');
+    function plain(x){return String(x).replace(/[\r\n]/g,' ').replace(/[\\`<>\[\]*_]/g,'\\$&');}
+    var out=['# '+((data.info&&data.info.title)?plain(data.info.title):'API')], count=0;
+    Object.entries(data.paths).forEach(function(pair){
+      if(pair[0][0]!=='/'||!pair[1]||typeof pair[1]!=='object')return;
+      Object.entries(pair[1]).forEach(function(op){
+        if(!/^(get|put|post|delete|options|head|patch|trace)$/.test(op[0])||!op[1]||typeof op[1]!=='object')return;
+        if(++count>500)throw Error('Documentation exceeds 500 operations');
+        out.push('', '## '+op[0].toUpperCase()+' '+plain(pair[0]));
+        if(typeof op[1].summary==='string')out.push('',plain(op[1].summary));
+        if(op[1].responses&&typeof op[1].responses==='object')Object.keys(op[1].responses).filter(function(code){return /^(?:[1-5](?:\d\d|XX)|default)$/.test(code);}).forEach(function(code){var row=op[1].responses[code];out.push('- **'+code+'**'+(row&&typeof row.description==='string'?': '+plain(row.description):''));});
+      });
+    });
+    if(!count)throw Error('No inline operations found');return out.join('\n');
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -15389,5 +15476,6 @@
            tableRead: tableRead, tableWrite: tableWrite, tableProfile: tableProfile, tablePivot: tablePivot, describeNumbers: describeNumbers,
            coordinateDms: coordinateDms, coordinateDecimal: coordinateDecimal, geoJsonStructure: geoJsonStructure, basicTruthTable: basicTruthTable, formatLocalXml: formatLocalXml,
            localConfig: localConfig, translationKeyDiff: translationKeyDiff,
+           jsonPointerSelect: jsonPointerSelect, pathsToTree: pathsToTree, segmentUnicode: segmentUnicode, jsonApiDocs: jsonApiDocs,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

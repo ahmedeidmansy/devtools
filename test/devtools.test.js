@@ -158,7 +158,7 @@ assert.strictEqual(D.normalizeSearch('  JSON  Formatter '), 'json formatter');
 assert.strictEqual(D.normalizeSearch('أَلْوَان'), 'الوان'); // diacritics stripped, alef variants unified
 assert.strictEqual(D.normalizeSearch('مقارنة'), 'مقارنه'); // ta marbuta -> ha
 assert.strictEqual(D.normalizeSearch('رابطـ'), 'رابط'); // tatweel stripped
-assert.strictEqual(D.TOOLS_META.length, 250, 'one search index per tool');
+assert.strictEqual(D.TOOLS_META.length, 254, 'one search index per tool');
 assert.strictEqual(D.toolMatches('', 'anything'), true);
 assert.strictEqual(D.toolMatches('   ', 'anything'), true);
 // every tool reachable by an English and an Arabic query, uniquely enough
@@ -286,7 +286,7 @@ assert.ok(/one-sentence summary/.test(pr.system));
 var prAr = D.buildRegexExplainPrompt('^a+$', '', 'ar');
 assert.ok(/[\u0600-\u06FF]/.test(prAr.system) && /[\u0600-\u06FF]/.test(prAr.user));
 assert.ok(prAr.user.indexOf('^a+$') >= 0 && prAr.user.indexOf('flags') === -1);
-assert.strictEqual(D.TOOLS_META.length, 250);
+assert.strictEqual(D.TOOLS_META.length, 254);
 var wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ai-worker.js'), 'utf8');
 assert.ok(wsrc.indexOf('Llama-3.2-1B-Instruct-q4f16_1-MLC') >= 0 && wsrc.indexOf('stream: true') >= 0);
 console.log('devtools ai-explainer tests passed');
@@ -319,7 +319,7 @@ assert.strictEqual(D.ulid(-1).ok, false);
 var nid = D.nanoid();
 assert.ok(/^[A-Za-z0-9_-]{21}$/.test(nid.out));
 assert.ok(D.nanoid(8).out.length === 8 && D.nanoid(0).ok === false);
-assert.strictEqual(D.TOOLS_META.length, 250);
+assert.strictEqual(D.TOOLS_META.length, 254);
 console.log('devtools tier-2 tests passed');
 (async () => {
   let hm = await D.hmacSign('SHA-256', 'key', 'The quick brown fox jumps over the lazy dog');
@@ -2651,4 +2651,19 @@ function zip(list){const parts=[],cd=[];let off=0;for(const [name,data,method] o
   assert.strictEqual(D.localConfig('number','9007199254740993 -2 3'),'9007199254740993\n9007199254740991\n9007199254740989');
   assert.strictEqual(D.localConfig('date','2028-02-28 1 3'),'2028-02-28\n2028-02-29\n2028-03-01');
   assert.throws(()=>D.localConfig('date','2027-02-29 1 3'));
+}
+
+// Structured documentation helpers
+{
+  const data=JSON.parse('{"a/b":{"~key":3},"arr":[0],"__proto__":true}');
+  assert.strictEqual(D.jsonPointerSelect(data,'/a~1b/~0key'),3);
+  assert.strictEqual(D.jsonPointerSelect(data,'/__proto__'),true);
+  assert.strictEqual(D.jsonPointerSelect(data,'/arr/0'),0);
+  for(const p of ['/arr/00','/prototype','/a~2b','bad']) assert.throws(()=>D.jsonPointerSelect(data,p));
+  assert.strictEqual(D.pathsToTree('src/a\nREADME\nsrc/b'),'├── README\n└── src/\n    ├── a\n    └── b');
+  assert.throws(()=>D.pathsToTree('../a'));
+  assert.deepStrictEqual(D.segmentUnicode('e\u0301👩‍💻','grapheme'),[{index:0,segment:'e\u0301'},{index:2,segment:'👩‍💻'}]);
+  const api=D.jsonApiDocs({info:{title:'Example <test>'},paths:{'/things':{get:{summary:'Get',responses:{200:{description:'OK'}}}}}});
+  assert.strictEqual(api,'# Example \\<test\\>\n\n## GET /things\n\nGet\n- **200**: OK');
+  assert.throws(()=>D.jsonApiDocs({paths:{'/things':{$ref:'https://example.org/'}}}));
 }
