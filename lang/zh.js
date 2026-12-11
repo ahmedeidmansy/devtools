@@ -1305,6 +1305,11 @@
  "clp": "clamp() 流式尺寸计算器", "clpD": "在两个视口宽度之间流式变化：计算斜率和截距，使数值从最小尺寸线性增长到最大尺寸。", "clpMinS": "最小尺寸 (px)", "clpMaxS": "最大尺寸 (px)", "clpMinV": "起始视口 (px)", "clpMaxV": "结束视口 (px)", "clpBtn": "计算", "clpErr": "请检查数字：",
  "fst": "字体栈构建器", "fstD": "精选的跨平台字体栈（系统 UI、衬线、等宽、人文、阿拉伯语 UI），带示例文本的实时预览。", "fstBtn": "预览", "fstSample": "The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم",
  "spc": "CSS 优先级计算器", "spcD": "选择器按层叠规则计算的 (ID, 类, 类型) 优先级。:where() 计为零；:not()/:is()/:has() 计算其参数。", "spcBtn": "计算", "spcErr": "失败：", "spcIds": "ID", "spcCls": "类/属性/伪类", "spcTags": "类型/伪元素",
+"harm": "配色方案生成器", "harmD": "为任意颜色生成互补、类似、三色与分散互补配色。",
+"harmScheme": "方案", "harmComp": "互补", "harmAna": "类似", "harmTri": "三色", "harmSplit": "分散互补", "harmErr": "无法生成配色: ",
+"cvd": "色盲模拟器", "cvdD": "模拟颜色在红色盲、绿色盲和蓝色盲下的显示效果(线性近似)。", "cvdBtn": "模拟", "cvdErr": "无法模拟: ", "cvdNormal": "正常", "cvdProtan": "红色盲", "cvdDeutan": "绿色盲", "cvdTritan": "蓝色盲",
+"ncol": "CSS 命名颜色", "ncolD": "全部 148 个 CSS 命名颜色及其十六进制值和色样。按名称或 hex 过滤。", "ncolPh": "按名称或 hex 过滤…", "ncolCount": "{n} 种颜色", "ncolMore": "(仅显示前 60 个)",
+"cmyk": "色彩空间(CMYK / HSV / HWB)", "cmykD": "以 CMYK、HSV 和 HWB 显示颜色,并附 hex、RGB 和 HSL。", "cmykBtn": "转换", "cmykErr": "无法转换: ",
  "genBtn": "生成",
 "chnTqpe": "Quoted-printable 编码", "chnTqpd": "Quoted-printable 解码", "chnTa85e": "Ascii85 编码", "chnTa85d": "Ascii85 解码", "chnTrot13": "ROT13", "chnTmd5": "MD5（旧）", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5 转严格 JSON", "chnTjflat": "JSON 展平", "chnTjunflat": "JSON 还原", "chnTl2cs": "行转逗号列表", "chnTc2ln": "逗号列表转行", "chnTdstrip": "去除变音符号", "chnTsmq2s": "弯引号转直引号", "chnTinvs": "清除不可见字符", "chnTdgxlat": "数字转西方 0-9", "chnTwslf": "行尾转 LF", "chnP5": "带注释的 JSONC 转严格 JSON 转 SHA-256", "chnP6": "逗号列表转排序去重行",
 };

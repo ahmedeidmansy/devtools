@@ -184,6 +184,10 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 - clamp() fluid size calculator
 - Font stack builder (curated cross-platform stacks, preview incl. Arabic)
 - CSS specificity calculator
+- Colour harmonies (complementary / analogous / triadic / split)
+- Colour-blindness simulator (protanopia, deuteranopia, tritanopia approximations)
+- CSS named colours reference: all 148 with swatches and filter
+- Colour spaces: CMYK / HSV / HWB alongside hex, RGB, HSL
 - Favicon pack generator: centred square crop to 16/32/48/180/192/512 PNGs plus link tags, as a zip (uses the already-vendored fflate)
 - Passphrase generator: random words from a built-in 1087-word list with the entropy shown
 - Cron expression in words: plain-language reading of a 5-field schedule

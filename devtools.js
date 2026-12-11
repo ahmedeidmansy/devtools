@@ -3587,6 +3587,10 @@
     { search: 'clamp fluid typography calculator responsive حاسبة مرن' },
     { search: 'font stack system fonts css خطوط حزم' },
     { search: 'css specificity calculator selector weight خصوصية محدد' },
+    { search: 'colour harmonies color wheel complementary analogous triadic split تناغم ألوان متكامل متجانس ثلاثي' },
+    { search: 'color blindness simulator colourblind protanopia deuteranopia tritanopia cvd accessibility عمى ألوان محاكاة وصول' },
+    { search: 'css named colors colour names reference hex list rebeccapurple ألوان مسمّاة' },
+    { search: 'cmyk hsv hwb color space convert print ألوان سميك طباعة تحويل' },
     { search: 'javascript js quickjs sandbox scratchpad browser run code console playground مختبر جافاسكريبت تشغيل شيفرة' },
     { search: 'static page studio html css sandbox local editor playground محرر صفحات محلي معاينة' },
     { search: 'git log commits filter three way merge conflicts base left right مراجعة دمج تعارض' },
@@ -7518,6 +7522,11 @@
       clp: 'clamp() fluid size calculator', clpD: 'Fluid sizing between two viewport widths: computes the slope and intercept so the value grows linearly from min size to max size.', clpMinS: 'min size (px)', clpMaxS: 'max size (px)', clpMinV: 'from viewport (px)', clpMaxV: 'to viewport (px)', clpBtn: 'Calculate', clpErr: 'Check the numbers: ',
       fst: 'Font stack builder', fstD: 'Curated cross-platform font stacks (system UI, serif, monospace, humanist, Arabic UI) with a live preview of the sample text.', fstBtn: 'Preview', fstSample: 'The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم',
       spc: 'CSS specificity calculator', spcD: 'The (ID, class, type) specificity of a selector, per the cascade rules. :where() counts as zero; :not()/:is()/:has() count their argument.', spcBtn: 'Calculate', spcErr: 'Failed: ', spcIds: 'IDs', spcCls: 'classes/attrs/pseudo-classes', spcTags: 'types/pseudo-elements',
+      harm: 'Colour harmonies', harmD: 'Complementary, analogous, triadic and split-complementary harmonies for any colour.',
+      harmScheme: 'Scheme', harmComp: 'Complementary', harmAna: 'Analogous', harmTri: 'Triadic', harmSplit: 'Split-complementary', harmErr: 'Could not build harmonies: ',
+      cvd: 'Colour-blindness simulator', cvdD: 'Simulates how a colour appears with protanopia, deuteranopia and tritanopia (linear approximations).', cvdBtn: 'Simulate', cvdErr: 'Could not simulate: ', cvdNormal: 'Normal', cvdProtan: 'Protanopia', cvdDeutan: 'Deuteranopia', cvdTritan: 'Tritanopia',
+      ncol: 'CSS named colours', ncolD: 'All 148 CSS named colours with hex values and swatches. Filter by name or hex.', ncolPh: 'Filter by name or hex…', ncolCount: '{n} colours', ncolMore: '(first 60 shown)',
+      cmyk: 'Colour spaces (CMYK / HSV / HWB)', cmykD: 'Shows a colour in CMYK, HSV and HWB alongside hex, RGB and HSL.', cmykBtn: 'Convert', cmykErr: 'Could not convert: ',
       genBtn: 'Generate',
     },
     ar: {
@@ -7857,6 +7866,11 @@
       clp: 'حاسبة clamp() للمقاسات المرنة', clpD: 'تحجيم مرن بين عرضَي شاشة: يحسب الميل والمقطع ليكبر المقاس خطيًا من الحد الأدنى إلى الأقصى.', clpMinS: 'أصغر مقاس (px)', clpMaxS: 'أكبر مقاس (px)', clpMinV: 'من عرض شاشة (px)', clpMaxV: 'إلى عرض شاشة (px)', clpBtn: 'احسب', clpErr: 'تحقق من الأرقام: ',
       fst: 'منشئ حزم الخطوط', fstD: 'حزم خطوط منتقاة تعمل عبر المنصات (واجهة النظام وserif وmonospace وhumanist وواجهة عربية) مع معاينة حية لنص تجريبي.', fstBtn: 'عاين', fstSample: 'The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم',
       spc: 'حاسبة خصوصية CSS', spcD: 'خصوصية (ID، class، نوع) لمحدد CSS وفق قواعد الكاسكيد. ‎:where()‎ تُحسب صفرًا؛ و:not() و:is() و:has() تُحسب وسيطتها.', spcBtn: 'احسب', spcErr: 'فشل: ', spcIds: 'محددات ID', spcCls: 'أصناف/سمات/أشباه أصناف', spcTags: 'أنواع/أشباه عناصر',
+      harm: 'تناغمات الألوان', harmD: 'تناغمات متكاملة ومتجانسة وثلاثية ومقسّمة لأي لون.',
+      harmScheme: 'النمط', harmComp: 'متكامل', harmAna: 'متجانس', harmTri: 'ثلاثي', harmSplit: 'مقسّم', harmErr: 'تعذّر توليد التناغمات: ',
+      cvd: 'محاكي عمى الألوان', cvdD: 'يحاكي مظهر اللون مع أنواع عمى الألوان (الأحمر والأخضر والأزرق) بتقريب خطي.', cvdBtn: 'محاكاة', cvdErr: 'تعذّرت المحاكاة: ', cvdNormal: 'طبيعي', cvdProtan: 'عمى الأحمر', cvdDeutan: 'عمى الأخضر', cvdTritan: 'عمى الأزرق',
+      ncol: 'الألوان المسمّاة في CSS', ncolD: 'الألوان المسمّاة الـ148 كلها مع قيمها hex وعيناتها. صفِّ بالاسم أو hex.', ncolPh: 'صفِّ بالاسم أو hex…', ncolCount: '{n} لونًا', ncolMore: '(أول 60 معروضة)',
+      cmyk: 'أنظمة الألوان (CMYK / HSV / HWB)', cmykD: 'يعرض اللون بصيغ CMYK وHSV وHWB بجانب hex وRGB وHSL.', cmykBtn: 'تحويل', cmykErr: 'تعذّر التحويل: ',
       genBtn: 'ولّد',
       pgv: 'التحقق من توقيع OpenPGP منفصل', pgvD: 'يفحص توقيعًا منفصلًا مقابل البيانات الموقَّعة حرفيًا والمفتاح العام للموقّع، بنفس مكتبة OpenPGP.js المحلية. المطابقة تثبت فقط أن التوقيع يناسب هذه البيانات وهذا المفتاح؛ وليست حكمًا على الهوية أو الثقة.',
       pgvKey: 'المفتاح العام للموقّع (ASCII-armored)', pgvData: 'البيانات الموقَّعة (النص حرفيًا)', pgvSig: 'التوقيع المنفصل (ASCII-armored)', pgvGo: 'تحقّق', pgvLoad: 'يحمّل OpenPGP.js…', pgvOk: 'التوقيع صالح', pgvBad: 'التوقيع غير صالح', pgvErr: 'OpenPGP: ',
@@ -12308,6 +12322,72 @@
     wrap.appendChild(el('div', { class: 'dtrow' }, [spcIn, el('button', { onclick: function () { var r = specificityCalc(spcIn.value); show(spcOut, r.ok ? { ok: true, out: r.text + '  —  ' + S.spcIds + ' ' + r.a + ' · ' + S.spcCls + ' ' + r.b + ' · ' + S.spcTags + ' ' + r.c } : r, S.spcErr); }, text: S.spcBtn })]));
     wrap.appendChild(spcOut);
 
+    /* ---- wave-18 cards ---- */
+    function w18sw(hex, label) { return el('div', { style: 'text-align:center;font-size:.75em;direction:ltr' }, [el('div', { style: 'width:52px;height:38px;border-radius:6px;border:1px solid #0002;background:' + hex }), el('div', { text: hex }), label ? el('div', { class: 'muted', text: label }) : el('span')]); }
+
+    var harmIn = w17col(S.harm, '#7c5cff');
+    var harmScheme = el('select', { class: 'dt', 'aria-label': S.harmScheme }, [el('option', { value: 'complementary', text: S.harmComp }), el('option', { value: 'analogous', text: S.harmAna }), el('option', { value: 'triadic', text: S.harmTri }), el('option', { value: 'split', text: S.harmSplit })]);
+    var harmPrev = el('div', { style: 'display:flex;gap:8px;margin:.5em 0;flex-wrap:wrap' });
+    var harmOut = w12out();
+    function harmGo() {
+      var r = harmColors(harmIn.value);
+      if (!r.ok) { harmOut.classList.add('err'); harmOut.textContent = S.harmErr + (r.err || ''); return; }
+      harmOut.classList.remove('err');
+      var cols = [r.base];
+      if (r[harmScheme.value] !== undefined) { var v = r[harmScheme.value]; cols = cols.concat(Array.isArray(v) ? v : [v]); }
+      harmPrev.innerHTML = '';
+      cols.forEach(function (c) { harmPrev.appendChild(w18sw(c)); });
+      harmOut.textContent = cols.join('  ');
+    }
+    harmIn.addEventListener('input', harmGo); harmScheme.addEventListener('change', harmGo);
+    wrap.appendChild(el('h2', { text: S.harm }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.harmD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [harmIn, harmScheme]));
+    wrap.appendChild(harmPrev); wrap.appendChild(harmOut);
+
+    var cvdIn = w17col(S.cvd, '#e34a3c');
+    var cvdPrev = el('div', { style: 'display:flex;gap:8px;margin:.5em 0;flex-wrap:wrap' });
+    var cvdOut = w12out();
+    function cvdGo() {
+      var r = cvdSimulate(cvdIn.value);
+      if (!r.ok) { cvdOut.classList.add('err'); cvdOut.textContent = S.cvdErr + (r.err || ''); return; }
+      cvdOut.classList.remove('err');
+      cvdPrev.innerHTML = '';
+      cvdPrev.appendChild(w18sw(r.base, S.cvdNormal));
+      cvdPrev.appendChild(w18sw(r.protan, S.cvdProtan));
+      cvdPrev.appendChild(w18sw(r.deutan, S.cvdDeutan));
+      cvdPrev.appendChild(w18sw(r.tritan, S.cvdTritan));
+      cvdOut.textContent = [S.cvdNormal + ' ' + r.base, S.cvdProtan + ' ' + r.protan, S.cvdDeutan + ' ' + r.deutan, S.cvdTritan + ' ' + r.tritan].join('\n');
+    }
+    cvdIn.addEventListener('input', cvdGo);
+    wrap.appendChild(el('h2', { text: S.cvd }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cvdD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cvdIn, el('button', { onclick: cvdGo, text: S.cvdBtn })]));
+    wrap.appendChild(cvdPrev); wrap.appendChild(cvdOut);
+
+    var ncolIn = el('input', { class: 'dt', type: 'text', placeholder: S.ncolPh, 'aria-label': S.ncol, dir: 'ltr' });
+    var ncolPrev = el('div', { style: 'display:flex;gap:6px;margin:.5em 0;flex-wrap:wrap' });
+    var ncolOut = el('p', { class: 'muted' });
+    function ncolGo() {
+      var r = namedColorFilter(ncolIn.value);
+      ncolPrev.innerHTML = '';
+      r.rows.slice(0, 60).forEach(function (row) { ncolPrev.appendChild(w18sw(row[1], row[0])); });
+      ncolOut.textContent = S.ncolCount.replace('{n}', r.rows.length) + (r.rows.length > 60 ? ' ' + S.ncolMore : '');
+    }
+    ncolIn.addEventListener('input', ncolGo);
+    wrap.appendChild(el('h2', { text: S.ncol }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.ncolD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [ncolIn]));
+    wrap.appendChild(ncolPrev); wrap.appendChild(ncolOut);
+
+    var cmykIn = el('input', { class: 'dt', type: 'text', placeholder: '#0b5c7a', 'aria-label': S.cmyk, dir: 'ltr' });
+    var cmykPrev = el('div', { style: 'width:100%;max-width:280px;height:44px;border-radius:8px;margin:.5em 0;border:1px solid #0002' });
+    var cmykOut = w12out();
+    wrap.appendChild(el('h2', { text: S.cmyk }));
+    wrap.appendChild(el('p', { class: 'muted', text: S.cmykD }));
+    wrap.appendChild(el('div', { class: 'dtrow' }, [cmykIn, el('button', { onclick: function () { var r = colorAll(cmykIn.value.trim()); if (!r.ok) { cmykOut.classList.add('err'); cmykOut.textContent = S.cmykErr + (r.err || ''); return; } cmykOut.classList.remove('err'); cmykPrev.style.background = r.hex; cmykOut.textContent = 'hex ' + r.hex + '  ·  rgb(' + r.rgb + ')  ·  hsl(' + r.hsl + ')\n' + 'cmyk(' + r.cmyk.c + '%, ' + r.cmyk.m + '%, ' + r.cmyk.y + '%, ' + r.cmyk.k + '%)  ·  hsv(' + r.hsv.h + ', ' + r.hsv.s + '%, ' + r.hsv.v + '%)  ·  hwb(' + r.hwb.h + ' ' + r.hwb.w + '% ' + r.hwb.b + '%)'; }, text: S.cmykBtn })]));
+    wrap.appendChild(cmykPrev); wrap.appendChild(cmykOut);
+
     var disposeScratch = wb.addScratch(wrap, el, S);
 
     /* Group the per-tool nodes into filterable sections, then add the live search box. */
@@ -13772,6 +13852,84 @@
     return { ok: true, a: a, b: b, c: c, text: '(' + a + ', ' + b + ', ' + c + ')' };
   }
 
+  /* ---- wave-18: colour harmonies ---- */
+  function harmColors(hex) {
+    var c = parseColor(hex);
+    if (!c.ok) return { ok: false, err: c.err || 'Not a colour' };
+    var parts = c.hsl.replace(/%/g, '').split(/,\s*/);
+    var h = +parts[0], s = +parts[1], l = +parts[2];
+    function rot(deg) { var hh = (h + deg) % 360; var rgb = hslToRgb(hh, s, l); return rgbToHex(rgb[0], rgb[1], rgb[2]); }
+    return { ok: true, base: c.hex, complementary: rot(180), analogous: [rot(30), rot(-30)], triadic: [rot(120), rot(240)], split: [rot(150), rot(210)] };
+  }
+  /* ---- wave-18: colour-blindness simulation (simple linear approximations) ---- */
+  var CVD_MATRICES = {
+    protan: [0.567, 0.433, 0, 0.558, 0.442, 0, 0, 0.242, 0.758],
+    deutan: [0.625, 0.375, 0, 0.7, 0.3, 0, 0, 0.3, 0.7],
+    tritan: [0.95, 0.05, 0, 0, 0.433, 0.567, 0, 0.475, 0.525]
+  };
+  function cvdSimulate(hex) {
+    var c = parseColor(hex);
+    if (!c.ok) return { ok: false, err: c.err || 'Not a colour' };
+    var rgb = c.rgb.split(', ').map(Number), out = { ok: true, base: c.hex };
+    Object.keys(CVD_MATRICES).forEach(function (k) {
+      var m = CVD_MATRICES[k];
+      var r = Math.round(Math.min(255, m[0] * rgb[0] + m[1] * rgb[1] + m[2] * rgb[2]));
+      var g = Math.round(Math.min(255, m[3] * rgb[0] + m[4] * rgb[1] + m[5] * rgb[2]));
+      var b = Math.round(Math.min(255, m[6] * rgb[0] + m[7] * rgb[1] + m[8] * rgb[2]));
+      out[k] = rgbToHex(r, g, b);
+    });
+    return out;
+  }
+  /* ---- wave-18: named CSS colours (data from the css-color-names reference list, matching the CSS Color spec) ---- */
+  var NAMED_COLORS = {"aliceblue":"#f0f8ff","antiquewhite":"#faebd7","aqua":"#00ffff","aquamarine":"#7fffd4","azure":"#f0ffff","beige":"#f5f5dc","bisque":"#ffe4c4","black":"#000000","blanchedalmond":"#ffebcd","blue":"#0000ff","blueviolet":"#8a2be2","brown":"#a52a2a","burlywood":"#deb887","cadetblue":"#5f9ea0","chartreuse":"#7fff00","chocolate":"#d2691e","coral":"#ff7f50","cornflowerblue":"#6495ed","cornsilk":"#fff8dc","crimson":"#dc143c","cyan":"#00ffff","darkblue":"#00008b","darkcyan":"#008b8b","darkgoldenrod":"#b8860b","darkgray":"#a9a9a9","darkgreen":"#006400","darkgrey":"#a9a9a9","darkkhaki":"#bdb76b","darkmagenta":"#8b008b","darkolivegreen":"#556b2f","darkorange":"#ff8c00","darkorchid":"#9932cc","darkred":"#8b0000","darksalmon":"#e9967a","darkseagreen":"#8fbc8f","darkslateblue":"#483d8b","darkslategray":"#2f4f4f","darkslategrey":"#2f4f4f","darkturquoise":"#00ced1","darkviolet":"#9400d3","deeppink":"#ff1493","deepskyblue":"#00bfff","dimgray":"#696969","dimgrey":"#696969","dodgerblue":"#1e90ff","firebrick":"#b22222","floralwhite":"#fffaf0","forestgreen":"#228b22","fuchsia":"#ff00ff","gainsboro":"#dcdcdc","ghostwhite":"#f8f8ff","goldenrod":"#daa520","gold":"#ffd700","gray":"#808080","green":"#008000","greenyellow":"#adff2f","grey":"#808080","honeydew":"#f0fff0","hotpink":"#ff69b4","indianred":"#cd5c5c","indigo":"#4b0082","ivory":"#fffff0","khaki":"#f0e68c","lavenderblush":"#fff0f5","lavender":"#e6e6fa","lawngreen":"#7cfc00","lemonchiffon":"#fffacd","lightblue":"#add8e6","lightcoral":"#f08080","lightcyan":"#e0ffff","lightgoldenrodyellow":"#fafad2","lightgray":"#d3d3d3","lightgreen":"#90ee90","lightgrey":"#d3d3d3","lightpink":"#ffb6c1","lightsalmon":"#ffa07a","lightseagreen":"#20b2aa","lightskyblue":"#87cefa","lightslategray":"#778899","lightslategrey":"#778899","lightsteelblue":"#b0c4de","lightyellow":"#ffffe0","lime":"#00ff00","limegreen":"#32cd32","linen":"#faf0e6","magenta":"#ff00ff","maroon":"#800000","mediumaquamarine":"#66cdaa","mediumblue":"#0000cd","mediumorchid":"#ba55d3","mediumpurple":"#9370db","mediumseagreen":"#3cb371","mediumslateblue":"#7b68ee","mediumspringgreen":"#00fa9a","mediumturquoise":"#48d1cc","mediumvioletred":"#c71585","midnightblue":"#191970","mintcream":"#f5fffa","mistyrose":"#ffe4e1","moccasin":"#ffe4b5","navajowhite":"#ffdead","navy":"#000080","oldlace":"#fdf5e6","olive":"#808000","olivedrab":"#6b8e23","orange":"#ffa500","orangered":"#ff4500","orchid":"#da70d6","palegoldenrod":"#eee8aa","palegreen":"#98fb98","paleturquoise":"#afeeee","palevioletred":"#db7093","papayawhip":"#ffefd5","peachpuff":"#ffdab9","peru":"#cd853f","pink":"#ffc0cb","plum":"#dda0dd","powderblue":"#b0e0e6","purple":"#800080","rebeccapurple":"#663399","red":"#ff0000","rosybrown":"#bc8f8f","royalblue":"#4169e1","saddlebrown":"#8b4513","salmon":"#fa8072","sandybrown":"#f4a460","seagreen":"#2e8b57","seashell":"#fff5ee","sienna":"#a0522d","silver":"#c0c0c0","skyblue":"#87ceeb","slateblue":"#6a5acd","slategray":"#708090","slategrey":"#708090","snow":"#fffafa","springgreen":"#00ff7f","steelblue":"#4682b4","tan":"#d2b48c","teal":"#008080","thistle":"#d8bfd8","tomato":"#ff6347","turquoise":"#40e0d0","violet":"#ee82ee","wheat":"#f5deb3","white":"#ffffff","whitesmoke":"#f5f5f5","yellow":"#ffff00","yellowgreen":"#9acd32"} ;
+  function namedColorFilter(q) {
+    q = String(q || '').toLowerCase().trim();
+    var rows = Object.keys(NAMED_COLORS).map(function (k) { return [k, NAMED_COLORS[k]]; });
+    if (q) rows = rows.filter(function (r) { return r[0].indexOf(q) >= 0 || r[1].indexOf(q) >= 0; });
+    return { ok: true, rows: rows };
+  }
+  /* ---- wave-18: extended colour spaces ---- */
+  function rgbToCmyk(r, g, b) {
+    var k = 1 - Math.max(r, g, b) / 255;
+    if (k === 1) return { c: 0, m: 0, y: 0, k: 100 };
+    return {
+      c: Math.round((1 - r / 255 - k) / (1 - k) * 100),
+      m: Math.round((1 - g / 255 - k) / (1 - k) * 100),
+      y: Math.round((1 - b / 255 - k) / (1 - k) * 100),
+      k: Math.round(k * 100)
+    };
+  }
+  function cmykToRgb(c, m, y, k) {
+    return [Math.round(255 * (1 - c / 100) * (1 - k / 100)), Math.round(255 * (1 - m / 100) * (1 - k / 100)), Math.round(255 * (1 - y / 100) * (1 - k / 100))];
+  }
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+    if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+    return { h: Math.round(h), s: mx === 0 ? 0 : Math.round(d / mx * 100), v: Math.round(mx * 100) };
+  }
+  function hsvToRgb(h, s, v) {
+    s /= 100; v /= 100;
+    var c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c, rgb;
+    if (h < 60) rgb = [c, x, 0]; else if (h < 120) rgb = [x, c, 0]; else if (h < 180) rgb = [0, c, x]; else if (h < 240) rgb = [0, x, c]; else if (h < 300) rgb = [x, 0, c]; else rgb = [c, 0, x];
+    return [Math.round((rgb[0] + m) * 255), Math.round((rgb[1] + m) * 255), Math.round((rgb[2] + m) * 255)];
+  }
+  function rgbToHwb(r, g, b) {
+    var hsv = rgbToHsv(r, g, b);
+    return { h: hsv.h, w: Math.round(Math.min(r, g, b) / 255 * 100), b: Math.round(100 - Math.max(r, g, b) / 255 * 100) };
+  }
+  function hwbToRgb(h, w, bl) {
+    var ratio = w / 100 + bl / 100;
+    var rgb = hsvToRgb(h, 100, 100).map(function (x) { return x / 255; });
+    return rgb.map(function (x) { return Math.round((x * (ratio > 1 ? 1 / ratio : 1) * (1 - w / 100 - bl / 100) + w / 100) * 255); });
+  }
+  function colorAll(hex) {
+    var c = parseColor(hex);
+    if (!c.ok) return { ok: false, err: c.err || 'Not a colour' };
+    var rgb = c.rgb.split(', ').map(Number);
+    return { ok: true, hex: c.hex, rgb: c.rgb, hsl: c.hsl, cmyk: rgbToCmyk(rgb[0], rgb[1], rgb[2]), hsv: rgbToHsv(rgb[0], rgb[1], rgb[2]), hwb: rgbToHwb(rgb[0], rgb[1], rgb[2]) };
+  }
+
   /* ---- OpenPGP helpers (lazy-loaded OpenPGP.js; module passed in so Node tests can inject it) ---- */
   function pgpEncrypt(ogp, pubArmored, text) {
     return ogp.readKey({ armoredKey: pubArmored }).then(function (key) {
@@ -13830,5 +13988,6 @@
            uaParse: uaParse, PORTS: PORTS, portFilter: portFilter, spfBuild: spfBuild, spfCheck: spfCheck, dmarcBuild: dmarcBuild, corsBuild: corsBuild, CC_DIRS: CC_DIRS, ccBuild: ccBuild, ccParse: ccParse, basicAuthHeader: basicAuthHeader, cookieParse: cookieParse, cookieBuild: cookieBuild, sitemapBuild: sitemapBuild, sitemapParse: sitemapParse, objIdParse: objIdParse, SNOW_EPOCHS: SNOW_EPOCHS, snowDecode: snowDecode, alogAnalyze: alogAnalyze, jsonlValidate: jsonlValidate,
            globToRegExp: globToRegExp, globMatch: globMatch, globTestAll: globTestAll, todoExtract: todoExtract, LOC_LANGS: LOC_LANGS, locCount: locCount, CC_TYPES: CC_TYPES, ccParseLine: ccParseLine, changelogGen: changelogGen, ccLint: ccLint, htmlToJsx: htmlToJsx, h2jStyle: h2jStyle, patchApply: patchApply, merge3Texts: merge3Texts, jsonToDDL: jsonToDDL, rowsToInsert: rowsToInsert, jsonFlatten: jsonFlatten, jsonUnflatten: jsonUnflatten, jsonDeepMerge: jsonDeepMerge, jsonPaths: jsonPaths, jsSchemaGen: jsSchemaGen, jsSchemaMerge: jsSchemaMerge, jsoncStrip: jsoncStrip,
            glassCss: glassCss, neumCss: neumCss, gridCss: gridCss, flexCss: flexCss, xfrmCss: xfrmCss, kfCss: kfCss, KF_PRESETS: KF_PRESETS, filterCss: filterCss, spinnerCss: spinnerCss, buttonCss: buttonCss, scrollbarCss: scrollbarCss, clampCalc: clampCalc, FONT_STACKS: FONT_STACKS, specificityCalc: specificityCalc,
+           harmColors: harmColors, CVD_MATRICES: CVD_MATRICES, cvdSimulate: cvdSimulate, NAMED_COLORS: NAMED_COLORS, namedColorFilter: namedColorFilter, rgbToCmyk: rgbToCmyk, cmykToRgb: cmykToRgb, rgbToHsv: rgbToHsv, hsvToRgb: hsvToRgb, rgbToHwb: rgbToHwb, hwbToRgb: hwbToRgb, colorAll: colorAll,
            pgpEncrypt: pgpEncrypt, pgpVerify: pgpVerify };
 });

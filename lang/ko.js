@@ -1305,6 +1305,11 @@
  "clp": "clamp() 유동 크기 계산기", "clpD": "두 뷰포트 너비 사이의 유동 크기: 값이 최소 크기에서 최대 크기로 선형으로 커지도록 기울기와 절편을 계산합니다.", "clpMinS": "최소 크기 (px)", "clpMaxS": "최대 크기 (px)", "clpMinV": "시작 뷰포트 (px)", "clpMaxV": "끝 뷰포트 (px)", "clpBtn": "계산", "clpErr": "숫자를 확인하세요: ",
  "fst": "폰트 스택 빌더", "fstD": "엄선된 크로스 플랫폼 폰트 스택(시스템 UI, 세리프, 모노스페이스, 휴머니스트, 아랍어 UI)과 샘플 텍스트 실시간 미리 보기.", "fstBtn": "미리 보기", "fstSample": "The quick brown fox jumps over the lazy dog · 0123456789 · مرحبا بالعالم",
  "spc": "CSS 명시도 계산기", "spcD": "캐스케이드 규칙에 따른 선택자의 (ID, 클래스, 타입) 명시도. :where()는 0으로 계산하고 :not()/:is()/:has()는 인수를 계산합니다.", "spcBtn": "계산", "spcErr": "실패: ", "spcIds": "ID", "spcCls": "클래스/속성/유사 클래스", "spcTags": "타입/유사 요소",
+"harm": "색상 조화", "harmD": "모든 색상에 대한 보색, 유사색, 삼원색, 분할 보색 조화를 생성합니다.",
+"harmScheme": "스킴", "harmComp": "보색", "harmAna": "유사색", "harmTri": "삼원색", "harmSplit": "분할 보색", "harmErr": "조화를 만들 수 없습니다: ",
+"cvd": "색맹 시뮬레이터", "cvdD": "적록색맹, 청색맹에서 색상이 어떻게 보이는지 시뮬레이션합니다(선형 근사).", "cvdBtn": "시뮬레이션", "cvdErr": "시뮬레이션 실패: ", "cvdNormal": "정상", "cvdProtan": "제1색맹", "cvdDeutan": "제2색맹", "cvdTritan": "청색맹",
+"ncol": "CSS 지정 색상", "ncolD": "hex 값과 견본이 포함된 148개의 CSS 지정 색상 전체. 이름 또는 hex로 필터링합니다.", "ncolPh": "이름 또는 hex로 필터링…", "ncolCount": "{n}개 색상", "ncolMore": "(처음 60개 표시)",
+"cmyk": "색 공간 (CMYK / HSV / HWB)", "cmykD": "색상을 CMYK, HSV, HWB로 hex, RGB, HSL과 함께 표시합니다.", "cmykBtn": "변환", "cmykErr": "변환 실패: ",
  "genBtn": "생성",
 "chnTqpe": "Quoted-printable 인코딩", "chnTqpd": "Quoted-printable 디코딩", "chnTa85e": "Ascii85 인코딩", "chnTa85d": "Ascii85 디코딩", "chnTrot13": "ROT13", "chnTmd5": "MD5 (레거시)", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5를 엄격한 JSON으로", "chnTjflat": "JSON 평탄화", "chnTjunflat": "JSON 복원", "chnTl2cs": "줄을 쉼표 목록으로", "chnTc2ln": "쉼표 목록을 줄로", "chnTdstrip": "발음 구별 부호 제거", "chnTsmq2s": "스마트 따옴표를 직선으로", "chnTinvs": "보이지 않는 문자 제거", "chnTdgxlat": "숫자를 서양 0-9로", "chnTwslf": "줄 끝을 LF로", "chnP5": "주석 있는 JSONC를 엄격한 JSON으로, SHA-256으로", "chnP6": "쉼표 목록을 정렬된 고유 줄로",
 };
