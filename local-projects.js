@@ -260,6 +260,20 @@
     select.addEventListener('change',()=>{control();msg.textContent='';});refresh('');
     return E('section',{class:'lp-box lp-mer-library'},E('h3',{text:s[0]}),info(s[1]),label(s[2],name),row(button('lp-mer-lib-new',s[5],()=>save(false))),label(s[3],select),row(open,update,remove),msg);
   }
+  function personalSharingSetup(lang) {
+    const strings = {
+      en: ['Set up your own storage', 'Open Supabase', 'Sign in to Supabase with your own account and create a project. Keep the project URL and publishable key for setup. Never share a password or secret key.', 'This opens Supabase for setup only. DevTools does not connect the project, upload a diagram, or create a share link here.'],
+      ar: ['جهّز التخزين على حسابك', 'افتح Supabase', 'سجّل دخول بحسابك على Supabase واعمل مشروع باسمك. احتفظ برابط المشروع ومفتاح النشر للإعداد. ما تشاركش كلمة السر أو أي مفتاح سري.', 'ده لينك لإعداد مشروعك على Supabase بس. أداة DevTools هنا مش بتربط المشروع ولا بترفع المخطط ولا بتعمل رابط مشاركة.'],
+      fr: ['Configurer votre propre stockage', 'Ouvrir Supabase', 'Connectez-vous à Supabase avec votre compte et créez un projet. Gardez son URL et sa clé publiable pour la configuration. Ne partagez aucun mot de passe ni clé secrète.', 'Ce lien ouvre Supabase pour la configuration uniquement. DevTools ne connecte pas le projet, ne téléverse pas de diagramme et ne crée pas de lien de partage ici.'],
+      de: ['Eigenen Speicher einrichten', 'Supabase öffnen', 'Melde dich mit deinem eigenen Supabase-Konto an und erstelle ein Projekt. Halte die Projekt-URL und den Publishable Key für die Einrichtung bereit. Gib keine Passwörter oder geheimen Schlüssel weiter.', 'Der Link öffnet nur die Einrichtung in Supabase. DevTools verbindet hier kein Projekt, lädt kein Diagramm hoch und erstellt keinen Freigabelink.'],
+      zh: ['设置自己的存储', '打开 Supabase', '使用自己的账号登录 Supabase 并创建项目。保留项目网址和可发布密钥以便设置。不要分享密码或私密密钥。', '此链接仅用于打开 Supabase 进行设置。DevTools 不会在此连接项目、上传图表或创建分享链接。'],
+      hi: ['अपना स्टोरेज सेट करें', 'Supabase खोलें', 'अपने खाते से Supabase में साइन इन करें और एक प्रोजेक्ट बनाएँ। सेटअप के लिए प्रोजेक्ट URL और पब्लिशेबल कुंजी संभालकर रखें। पासवर्ड या गुप्त कुंजी शेयर न करें।', 'यह लिंक सिर्फ़ सेटअप के लिए Supabase खोलता है। DevTools यहाँ प्रोजेक्ट नहीं जोड़ता, डायग्राम अपलोड नहीं करता और शेयर लिंक नहीं बनाता।'],
+      ko: ['내 저장소 설정', 'Supabase 열기', '본인 계정으로 Supabase에 로그인해 프로젝트를 만드세요. 설정에 필요한 프로젝트 URL과 공개용 키를 보관하세요. 비밀번호나 비밀 키를 공유하지 마세요.', '이 링크는 설정을 위해 Supabase만 엽니다. 여기서 DevTools는 프로젝트를 연결하거나, 다이어그램을 업로드하거나, 공유 링크를 만들지 않습니다.']
+    };
+    const [title, action, steps, scope] = strings[lang] || strings.en;
+    return E('details',{class:'lp-box',id:'lp-mer-own-storage'},E('summary',{text:title}),info(scope),info(steps),
+      E('a',{href:'https://supabase.com/dashboard',target:'_blank',rel:'noopener noreferrer',text:action}));
+  }
   function diagramUI(lang,input,run) {
     const t=tr(lang), source=inpFile('lp-mmd-open','.mmd,.mermaid,.txt',t[28]);
     source.addEventListener('change',async()=>{
@@ -290,7 +304,7 @@
       if(count){payload=data;save.disabled=false;}
     });
     panel.append(E('summary',{text:t[19]}),info(t[23]),label(t[20],file),p,list,row(save));
-    return [personalDiagrams(lang,input,run),label(t[28],source),row(button('lp-mer-source',t[57],()=>download('diagram.mmd',input.value,'text/plain;charset=utf-8'))),panel];
+    return [personalDiagrams(lang,input,run),personalSharingSetup(lang),label(t[28],source),row(button('lp-mer-source',t[57],()=>download('diagram.mmd',input.value,'text/plain;charset=utf-8'))),panel];
   }
   const studioInitialHTML = `<article class="card">\n  <span class="eyebrow">DEVTOOLS / LOCAL STUDIO</span>\n  <h1>Hello, browser.</h1>\n  <p>Edit the HTML and CSS, then refresh this preview.</p>\n</article>`;
   const studioInitialCSS = `body {\n  margin: 0; padding: 2rem 1rem;\n  font: 16px system-ui, sans-serif;\n  background: #e8f6f7; color: #143a46;\n}\n.card {\n  max-width: 36rem; margin: auto; padding: 1.5rem;\n  background: white; border-radius: 1rem;\n}\n.eyebrow { font-size: .7rem; font-weight: bold; letter-spacing: .14em; }`;
