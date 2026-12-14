@@ -48,19 +48,12 @@
     s.onload = function () { cb(!!(window.OrthoDevLangs && window.OrthoDevLangs[c])); }; s.onerror = function () { cb(false); };
     document.head.appendChild(s);
   }
-  var theme = null;
-  var systemTheme = matchMedia('(prefers-color-scheme: dark)');
-  try { theme = localStorage.getItem('devtools-theme'); } catch (e) {}
-  function themeMode() { return theme === 'light' || theme === 'dark' ? theme : systemTheme.matches ? 'dark' : 'light'; }
-  function updateTheme() {
-    var mode = themeMode();
+  function updateTheme(mode) {
     document.documentElement.dataset.theme = mode;
     document.querySelector('meta[name=theme-color]').content = mode === 'dark' ? '#0b1218' : '#f2f5f7';
     var btn = app.querySelector('.themebtn');
     if (btn) { btn.textContent = mode === 'dark' ? '☀' : '☾'; btn.setAttribute('aria-pressed', String(mode === 'dark')); }
   }
-  updateTheme();
-  if (systemTheme.addEventListener) systemTheme.addEventListener('change', updateTheme);
   function render() {
     var S = STR[cur] || STR.en;
     var previous = app.querySelector('header + div');
@@ -71,13 +64,13 @@
     var themeName = {en:'Dark mode', ar:'الوضع الداكن', fr:'Mode sombre', de:'Dunkelmodus', zh:'深色模式', hi:'डार्क मोड', ko:'다크 모드'}[cur];
     var themeBtn = el('button', { class:'themebtn', type:'button', 'aria-label':themeName, title:themeName });
     themeBtn.addEventListener('click', function () {
-      theme = themeMode() === 'dark' ? 'light' : 'dark';
+      var theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem('devtools-theme', theme); } catch (e) {}
-      updateTheme();
+      updateTheme(theme);
     });
     var brand = el('a', {class:'brand', href:'#', 'aria-label':S.title}, [el('img', {class:'brandmark', src:'brand.svg', alt:'', width:'34', height:'34'}), el('span', {dir:'ltr', text:'DevTools'})]);
     app.appendChild(el('header', {}, [brand, el('div', {class:'hdrctl'}, [themeBtn, sel])]));
-    updateTheme();
+    updateTheme(document.documentElement.dataset.theme);
     app.appendChild(window.OrthoDev.page(cur));
     var gh = el('a', { href: 'https://github.com/ahmedeidmansy/devtools', text: 'GitHub' });
     app.appendChild(el('footer', {}, [

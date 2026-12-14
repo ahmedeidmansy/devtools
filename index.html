@@ -1,9 +1,18 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b5c7a">
+<meta name="theme-color" content="#0b1218">
+<script>
+/* Apply a saved light choice before loading styles to avoid flashing dark. */
+try {
+  if (localStorage.getItem('devtools-theme') === 'light') {
+    document.documentElement.dataset.theme = 'light';
+    document.querySelector('meta[name=theme-color]').content = '#f2f5f7';
+  }
+} catch (e) {}
+</script>
 <meta name="description" content="Free client-side developer utilities: JSON formatter, Base64, URL encoding, UUID v4, Unix time. No install, works offline.">
 <title>DevTools</title>
 <link rel="icon" href="brand.svg" type="image/svg+xml">
