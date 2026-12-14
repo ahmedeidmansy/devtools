@@ -1693,4 +1693,5 @@
  "w37Read": "读取当前视口",
  "genBtn": "生成",
 "chnTqpe": "Quoted-printable 编码", "chnTqpd": "Quoted-printable 解码", "chnTa85e": "Ascii85 编码", "chnTa85d": "Ascii85 解码", "chnTrot13": "ROT13", "chnTmd5": "MD5（旧）", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5 转严格 JSON", "chnTjflat": "JSON 展平", "chnTjunflat": "JSON 还原", "chnTl2cs": "行转逗号列表", "chnTc2ln": "逗号列表转行", "chnTdstrip": "去除变音符号", "chnTsmq2s": "弯引号转直引号", "chnTinvs": "清除不可见字符", "chnTdgxlat": "数字转西方 0-9", "chnTwslf": "行尾转 LF", "chnP5": "带注释的 JSONC 转严格 JSON 转 SHA-256", "chnP6": "逗号列表转排序去重行",
+  navPopular: "常用", navBench: "工作台",
 };

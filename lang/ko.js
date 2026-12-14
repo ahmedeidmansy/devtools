@@ -1693,4 +1693,5 @@
  "w37Read": "현재 뷰포트 읽기",
  "genBtn": "생성",
 "chnTqpe": "Quoted-printable 인코딩", "chnTqpd": "Quoted-printable 디코딩", "chnTa85e": "Ascii85 인코딩", "chnTa85d": "Ascii85 디코딩", "chnTrot13": "ROT13", "chnTmd5": "MD5 (레거시)", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5를 엄격한 JSON으로", "chnTjflat": "JSON 평탄화", "chnTjunflat": "JSON 복원", "chnTl2cs": "줄을 쉼표 목록으로", "chnTc2ln": "쉼표 목록을 줄로", "chnTdstrip": "발음 구별 부호 제거", "chnTsmq2s": "스마트 따옴표를 직선으로", "chnTinvs": "보이지 않는 문자 제거", "chnTdgxlat": "숫자를 서양 0-9로", "chnTwslf": "줄 끝을 LF로", "chnP5": "주석 있는 JSONC를 엄격한 JSON으로, SHA-256으로", "chnP6": "쉼표 목록을 정렬된 고유 줄로",
+  navPopular: "인기", navBench: "워크벤치",
 };

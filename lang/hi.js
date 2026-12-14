@@ -1693,4 +1693,5 @@
  "w37Read": "मौजूदा व्यूपोर्ट पढ़ें",
  "genBtn": "बनाएँ",
 "chnTqpe": "Quoted-printable एन्कोड", "chnTqpd": "Quoted-printable डिकोड", "chnTa85e": "Ascii85 एन्कोड", "chnTa85d": "Ascii85 डिकोड", "chnTrot13": "ROT13", "chnTmd5": "MD5 (पुराना)", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5 से स्ट्रिक्ट JSON", "chnTjflat": "JSON समतल", "chnTjunflat": "JSON विस्तारित", "chnTl2cs": "पंक्तियों से कॉमा सूची", "chnTc2ln": "कॉमा सूची से पंक्तियाँ", "chnTdstrip": "डायक्रिटिक्स हटाएँ", "chnTsmq2s": "स्मार्ट से सीधे उद्धरण", "chnTinvs": "अदृश्य वर्ण हटाएँ", "chnTdgxlat": "अंक पश्चिमी 0-9 में", "chnTwslf": "लाइन एंडिंग LF में", "chnP5": "टिप्पणियों वाला JSONC से स्ट्रिक्ट JSON से SHA-256", "chnP6": "कॉमा सूची से क्रमबद्ध अद्वितीय पंक्तियाँ",
+  navPopular: "लोकप्रिय", navBench: "वर्कबेंच",
 };

@@ -7303,7 +7303,7 @@
       re: 'Regex tester', reD: 'Test a JavaScript regular expression against text. Up to 100 matches shown.', rePh: 'pattern, e.g. (\\d+)-(\\d+)', reFlags: 'flags (gim)', test: 'Test', reErr: 'Bad pattern: ', reNone: 'No matches.', reMore: 'first 100 shown',
       col: 'Colour converter', colD: 'Accepts #rgb, #rrggbb, rgb(r,g,b) or hsl(h,s%,l%); shows hex, RGB and HSL.', colPh: 'e.g. #0b5c7a or rgb(11,92,122)', conv: 'Convert', colErr: 'Unrecognised colour: ',
       dif: 'Text diff', difD: 'Compare two texts or files. Side by side or unified, changed words highlighted, optional ignore whitespace or case. Runs on your device.', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
-      search: 'Search tools', noMatch: 'No matching tools.', copy: 'Copy', copied: 'Copied', fav: 'Pin', unfav: 'Unpin', homePinned: 'Pinned tools', homeCats: 'Browse by category', toolsWord: 'tools',
+      navPopular: 'Popular', navBench: 'Workbenches', search: 'Search tools', noMatch: 'No matching tools.', copy: 'Copy', copied: 'Copied', fav: 'Pin', unfav: 'Unpin', homePinned: 'Pinned tools', homeCats: 'Browse by category', toolsWord: 'tools',
       added: 'added', removed: 'removed', difIgS: 'Ignore whitespace', difIgC: 'Ignore case', difSbs: 'Side by side', difUni: 'Unified', difFileA: 'Load first file', difFileB: 'Load second file', difSame: 'The texts are identical.', difChg: 'changed lines', difSw: 'Swap',
       jwt: 'JWT decoder', jwtD: 'Decodes the header and payload of a JSON Web Token and shows the time claims as dates. The signature is NOT verified: decoded does not mean trusted.', jwtPh: 'paste a JWT', dec2: 'Decode', jwtErr: 'Not a JWT: ', jwtSigned: 'signature present (not verified)', jwtUnsigned: 'no signature segment', jwtHeader: 'Header', jwtPayload: 'Payload',
       hash: 'Hash generator', hashD: 'SHA-1, SHA-256, SHA-384 and SHA-512 of any text, from the browser crypto module.', hashPh: 'text to hash', hashBtn: 'Hash', hashErr: 'Hash failed: ',
@@ -8085,7 +8085,7 @@
       re: 'مختبر التعابير النمطية', reD: 'جرّب تعبيرًا نمطيًا بجافاسكربت على نص. تُعرض حتى 100 مطابقة.', rePh: 'النمط، مثل (\\d+)-(\\d+)', reFlags: 'الأعلام (gim)', test: 'اختبر', reErr: 'نمط غير صالح: ', reNone: 'لا مطابقات.', reMore: 'تُعرض أول 100',
       col: 'محوّل الألوان', colD: 'يقبل #rgb أو #rrggbb أو rgb(r,g,b) أو hsl(h,s%,l%) ويعرض hex وRGB وHSL.', colPh: 'مثال: #0b5c7a أو rgb(11,92,122)', conv: 'حوّل', colErr: 'لون غير معروف: ',
       dif: 'مقارنة النصوص', difD: 'قارن نصّين أو ملفّين. جنبًا إلى جنب أو موحّدًا، مع تظليل الكلمات المعدّلة، وخيار تجاهل المسافات أو حالة الأحرف. يعمل على جهازك.', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
-      search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.', copy: 'نسخ', copied: 'تم النسخ', fav: 'تثبيت', unfav: 'إلغاء التثبيت', homePinned: 'أدوات مثبّتة', homeCats: 'تصفّح حسب الفئة', toolsWord: 'أداة',
+      navPopular: 'الأكثر استخدامًا', navBench: 'مساحات العمل', search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.', copy: 'نسخ', copied: 'تم النسخ', fav: 'تثبيت', unfav: 'إلغاء التثبيت', homePinned: 'أدوات مثبّتة', homeCats: 'تصفّح حسب الفئة', toolsWord: 'أداة',
       added: 'مضافة', removed: 'محذوفة', difIgS: 'تجاهل المسافات', difIgC: 'تجاهل حالة الأحرف', difSbs: 'جنبًا إلى جنب', difUni: 'موحّد', difFileA: 'حمّل الملف الأول', difFileB: 'حمّل الملف الثاني', difSame: 'النصّان متطابقان.', difChg: 'أسطر معدّلة', difSw: 'تبديل',
       jwt: 'فاكّ رموز JWT', jwtD: 'يفكّ ترويسة الرمز وحمولته ويعرض حقول الوقت كتواريخ. التوقيع لا يُتحقق منه: الفكّ لا يعني الثقة.', jwtPh: 'ألصق رمز JWT', dec2: 'فكّ', jwtErr: 'ليس رمز JWT: ', jwtSigned: 'التوقيع موجود (غير متحقق منه)', jwtUnsigned: 'لا مقطع توقيع', jwtHeader: 'الترويسة', jwtPayload: 'الحمولة',
       hash: 'مولّد البصمات', hashD: 'SHA-1 وSHA-256 وSHA-384 وSHA-512 لأي نص، من وحدة التشفير في المتصفح.', hashPh: 'النص المراد بصمته', hashBtn: 'ابصم', hashErr: 'فشلت البصمة: ',
@@ -13893,9 +13893,13 @@
     var clxList = el('div', { class: 'dtmenulist' }); clxList.appendChild(el('a', { href: '#calculators', text: S.clxAll }));
     clxMenu.appendChild(clxList); clxNav.appendChild(clxMenu);
     clxNav.appendChild(el('a', { href: '#chain', text: S.chn }));
-    clxNav.appendChild(el('a', { href: '#session-redactor', text: S.srTitle }));
-    clxNav.appendChild(el('a', { href: '#javascript', text: S.wbJs }));
-    clxNav.appendChild(el('a', { href: '#sqlite', text: S.wbSql })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
+    var dtSeg = el('div', { class: 'dtseg' }); [clxAllMenu, clxMenu].forEach(function (m) { dtSeg.appendChild(m); }); dtSeg.appendChild(clxNav.querySelector('a[href="#chain"]'));
+    var dtBench = el('div', { class: 'dtbench', role: 'group', 'aria-label': S.navBench });
+    dtBench.appendChild(el('span', { class: 'dtlabel', text: S.navBench }));
+    [['#session-redactor', S.srTitle, 'AI'], ['#javascript', S.wbJs, 'JS'], ['#sqlite', S.wbSql, 'SQL']].forEach(function (w) {
+      var a = el('a', { href: w[0] }); a.appendChild(el('span', { class: 'dtbi', text: w[2], dir: 'ltr', 'aria-hidden': 'true' })); a.appendChild(el('span', { text: w[1] })); dtBench.appendChild(a);
+    });
+    clxNav.appendChild(dtSeg); clxNav.appendChild(dtBench); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
     var searchBar = el('div', { class: 'dt-search' }, [searchIn, el('kbd', { 'aria-hidden': 'true', text: '/' })]);
     wrap.insertBefore(searchBar, clxNav); wrap.appendChild(noRes);
     secs.push(window.LocalProjects.studioUI(langCode), window.LocalProjects.gitUI(langCode), window.LocalProjects.recipesUI(langCode));
@@ -13970,10 +13974,11 @@
     });
     catalog.appendChild(catGrid);
     var quick = el('div', { class: 'dt-quick' });
+    quick.appendChild(el('span', { class: 'dtlabel', text: S.navPopular }));
     [0, 1, 5, 7].forEach(function (i) {
       quick.appendChild(el('a', { href: '#tool-' + i, text: toolName(i) }));
     });
-    searchBar.after(quick);
+    clxNav.insertBefore(quick, dtBench);
     var finder = el('div', { class: 'dtcatgrid dt-results', 'aria-label': S.clxBack });
     noRes.after(finder);
     function toolName(i) { return secDivs[i].querySelector('h2').firstChild.textContent; }

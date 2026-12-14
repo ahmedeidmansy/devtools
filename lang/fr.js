@@ -1694,4 +1694,5 @@
  "w37Read": "Lire la zone visible actuelle",
  "genBtn": "Générer",
 "chnTqpe": "Quoted-printable encoder", "chnTqpd": "Quoted-printable décoder", "chnTa85e": "Ascii85 encoder", "chnTa85d": "Ascii85 décoder", "chnTrot13": "ROT13", "chnTmd5": "MD5 (hérité)", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5 vers JSON strict", "chnTjflat": "JSON aplatir", "chnTjunflat": "JSON développer", "chnTl2cs": "Lignes vers liste à virgules", "chnTc2ln": "Liste à virgules vers lignes", "chnTdstrip": "Supprimer les diacritiques", "chnTsmq2s": "Guillemets typographiques vers droits", "chnTinvs": "Retirer les caractères invisibles", "chnTdgxlat": "Chiffres vers occidentaux 0-9", "chnTwslf": "Fins de ligne vers LF", "chnP5": "JSONC avec commentaires vers JSON strict vers SHA-256", "chnP6": "Liste à virgules vers lignes uniques triées",
+  navPopular: "Populaires", navBench: "Espaces de travail",
 };

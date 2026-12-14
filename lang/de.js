@@ -1694,4 +1694,5 @@
  "w37Read": "Aktuellen Viewport lesen",
  "genBtn": "Erzeugen",
 "chnTqpe": "Quoted-Printable kodieren", "chnTqpd": "Quoted-Printable dekodieren", "chnTa85e": "Ascii85 kodieren", "chnTa85d": "Ascii85 dekodieren", "chnTrot13": "ROT13", "chnTmd5": "MD5 (veraltet)", "chnTsha3": "SHA3-256", "chnTxxh": "xxHash64", "chnTcrc": "CRC-32", "chnTjsoncf": "JSONC/JSON5 zu striktem JSON", "chnTjflat": "JSON flach machen", "chnTjunflat": "JSON expandieren", "chnTl2cs": "Zeilen zu Kommaliste", "chnTc2ln": "Kommaliste zu Zeilen", "chnTdstrip": "Diakritika entfernen", "chnTsmq2s": "Typografisch zu gerade", "chnTinvs": "Unsichtbare Zeichen entfernen", "chnTdgxlat": "Ziffern zu westlichen 0-9", "chnTwslf": "Zeilenenden zu LF", "chnP5": "JSONC mit Kommentaren zu striktem JSON zu SHA-256", "chnP6": "Kommaliste zu sortierten eindeutigen Zeilen",
+  navPopular: "Beliebt", navBench: "Arbeitsbereiche",
 };

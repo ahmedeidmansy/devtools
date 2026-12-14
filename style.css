@@ -243,7 +243,7 @@ tr.fcm-diff td:nth-child(2){color:#b45309}tr.fcm-onlyA td:nth-child(2){color:#c0
 .dt-quick{display:flex;flex-wrap:wrap;gap:4px 7px;margin:2px 0 14px}
 .dt-quick a{font-size:.82rem;font-weight:650;display:inline-flex;align-items:center;min-height:36px;background:var(--card);border:1px solid var(--bd);border-radius:8px;color:var(--pri);padding:.2rem .63rem;text-decoration:none}
 .dt-quick a:hover{border-color:var(--pri)}
-.dt-quick a:first-child::before{content:'>_';font:700 12px ui-monospace,monospace;margin-inline-end:.45rem;direction:ltr}
+.dt-quick a:nth-child(2)::before{content:'>_';font:700 12px ui-monospace,monospace;margin-inline-end:.45rem;direction:ltr}
 .dtcatgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .dtcatcard{text-align:start;overflow-wrap:anywhere;min-height:55px}
 .dtcaticon{font:700 12px/1.2 ui-monospace,monospace;letter-spacing:.065em;align-self:start;padding:6px 7px;border-radius:6px;background:var(--term);color:var(--mint);margin-bottom:3px}
@@ -277,3 +277,36 @@ html[lang=ar] #app :is(button,select,input[type=search],input[type=number]){font
 html[lang=ar] #app .brand span{font-family:system-ui,"Segoe UI",sans-serif}
 html[lang=ar] #app .dt-hero h1{line-height:1.15}
 html[lang=ar] #app :is(input,textarea)::placeholder{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
+
+/* Home shortcuts and navigation layout (2026-12-14) */
+.dtlabel{font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+[dir=rtl] .dtlabel{letter-spacing:0;text-transform:none;font-size:.82rem}
+.dt-quick{flex-wrap:nowrap;align-items:center;gap:8px;margin:6px 0 16px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.dt-quick::-webkit-scrollbar{display:none}
+.dt-quick .dtlabel{flex:none;margin-inline-end:2px}
+.dt-quick a{flex:none;white-space:nowrap}
+.dtnav{display:flex;flex-direction:column;align-items:stretch;gap:14px;margin:6px 0 18px;padding-top:16px;border-top:1px solid var(--bd)}
+.dtseg{display:flex;position:relative;width:100%}
+.dtseg>.dtmenu{flex:1 1 0;position:static}
+.dtseg>a,.dtseg summary{display:flex;align-items:center;justify-content:center;min-height:46px;padding:8px 14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:.95rem;font-weight:650;border-radius:0;box-shadow:none;text-align:center;white-space:nowrap;cursor:pointer;text-decoration:none}
+.dtseg>a{flex:1 1 0}
+.dtseg>.dtmenu:first-child summary{border-start-start-radius:11px;border-end-start-radius:11px}
+.dtseg>a:last-child{border-start-end-radius:11px;border-end-end-radius:11px}
+.dtseg>*+*>summary,.dtseg>a:last-child{margin-inline-start:-1px}
+.dtseg summary:hover,.dtseg>a:hover,.dtseg details[open]>summary{border-color:var(--pri);color:var(--pri);position:relative;z-index:1;background:color-mix(in srgb,var(--pri) 7%,var(--card))}
+.dtseg .dtmenulist{inset-inline-start:0;inset-inline-end:0;min-width:0;max-width:none}
+.dtbench{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
+.dtbench .dtlabel{grid-column:1/-1}
+.dtbench a{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:52px;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:11px;font-size:.92rem;font-weight:600;text-decoration:none;box-shadow:none;line-height:1.25}
+.dtbench a:hover{border-color:var(--pri);color:var(--pri)}
+.dtbi{flex:none;font:700 11px/1 ui-monospace,monospace;letter-spacing:.05em;padding:7px 6px;min-width:34px;text-align:center;border-radius:6px;background:var(--term);color:var(--mint)}
+@media(max-width:640px){.dtbench{grid-template-columns:1fr}.dtseg>a,.dtseg summary{font-size:.9rem;padding-inline:6px}.dtnav{gap:12px}}
+
+.dtnav{padding-top:0;border-top:0;margin-top:10px}.dt-quick{margin:0}
+.dtnav>*{min-width:0;max-width:100%}#app{overflow-x:clip}
+.dt-quick a:nth-child(2)::before{unicode-bidi:isolate}
+
+@media(max-width:640px){.dt-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:visible}.dt-quick .dtlabel{grid-column:1/-1}.dt-quick a{white-space:normal;min-height:44px;justify-content:center;text-align:center;line-height:1.25;font-size:.86rem}.dt-quick a:nth-child(2)::before{display:none}}
+.dt-quick a:nth-child(2)::before{display:none!important}
+@media(min-width:641px){.dtseg .dtmenulist{inset-inline-end:auto;width:min(380px,100%)}}
+@media(min-width:641px){.dt-quick{flex-wrap:wrap;overflow:visible}.dt-quick .dtlabel{flex-basis:auto}}
