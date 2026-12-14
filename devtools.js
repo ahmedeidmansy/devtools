@@ -7212,6 +7212,15 @@
 
   var STR = {
     en: {
+      catAi: 'AI & agents',
+      catWeb: 'Web & network',
+      catCss: 'CSS & design',
+      catMedia: 'Files & media',
+      catCrypto: 'Crypto & security',
+      catText: 'Text & encoding',
+      catTime: 'Time, dates & numbers',
+      catData: 'JSON, CSV & data',
+      catDev: 'Dev workflow & git',
       wbJs: "JavaScript scratchpad",
       wbJsDesc: "Run a snippet in a fresh, isolated QuickJS engine. Shows console output and the last value. Synchronous JavaScript only: no network, browser APIs, filesystem, shell, npm or Node.js. Up to 32,768 characters. Ctrl/⌘ + Enter to run.",
       wbJsInput: "JavaScript source",
@@ -7280,7 +7289,7 @@
       srHelp: "All matches start selected. Uncheck only if you want the original value to stay in the export.",
       srPreview: "Export preview",
       srDownload: "Download reviewed JSONL",
-      title: 'Developer tools', intro: 'Small utilities for everyday programming. Everything runs on your device; nothing is sent anywhere.',
+      title: 'Developer tools', intro: 'Format, convert and debug right in your browser.',
       json: 'JSON formatter and validator', jsonD: 'Paste JSON, then format it with two-space indentation, minify it, or check it is valid.',
       b64: 'Base64 encode / decode', b64D: 'UTF-8 safe: Arabic and emoji encode and decode correctly.',
       url: 'URL encode / decode', urlD: 'Percent-encode text for a URL query, or decode it back.',
@@ -7294,7 +7303,7 @@
       re: 'Regex tester', reD: 'Test a JavaScript regular expression against text. Up to 100 matches shown.', rePh: 'pattern, e.g. (\\d+)-(\\d+)', reFlags: 'flags (gim)', test: 'Test', reErr: 'Bad pattern: ', reNone: 'No matches.', reMore: 'first 100 shown',
       col: 'Colour converter', colD: 'Accepts #rgb, #rrggbb, rgb(r,g,b) or hsl(h,s%,l%); shows hex, RGB and HSL.', colPh: 'e.g. #0b5c7a or rgb(11,92,122)', conv: 'Convert', colErr: 'Unrecognised colour: ',
       dif: 'Text diff', difD: 'Compare two texts or files. Side by side or unified, changed words highlighted, optional ignore whitespace or case. Runs on your device.', difA: 'First text', difB: 'Second text', compare: 'Compare', difErr: 'Diff failed: ',
-      search: 'Search tools', noMatch: 'No matching tools.', copy: 'Copy', copied: 'Copied', fav: 'Pin', unfav: 'Unpin',
+      search: 'Search tools', noMatch: 'No matching tools.', copy: 'Copy', copied: 'Copied', fav: 'Pin', unfav: 'Unpin', homePinned: 'Pinned tools', homeCats: 'Browse by category', toolsWord: 'tools',
       added: 'added', removed: 'removed', difIgS: 'Ignore whitespace', difIgC: 'Ignore case', difSbs: 'Side by side', difUni: 'Unified', difFileA: 'Load first file', difFileB: 'Load second file', difSame: 'The texts are identical.', difChg: 'changed lines', difSw: 'Swap',
       jwt: 'JWT decoder', jwtD: 'Decodes the header and payload of a JSON Web Token and shows the time claims as dates. The signature is NOT verified: decoded does not mean trusted.', jwtPh: 'paste a JWT', dec2: 'Decode', jwtErr: 'Not a JWT: ', jwtSigned: 'signature present (not verified)', jwtUnsigned: 'no signature segment', jwtHeader: 'Header', jwtPayload: 'Payload',
       hash: 'Hash generator', hashD: 'SHA-1, SHA-256, SHA-384 and SHA-512 of any text, from the browser crypto module.', hashPh: 'text to hash', hashBtn: 'Hash', hashErr: 'Hash failed: ',
@@ -7985,6 +7994,15 @@
       genBtn: 'Generate',
     },
     ar: {
+      catAi: 'الذكاء الاصطناعي والوكلاء',
+      catWeb: 'الويب والشبكات',
+      catCss: 'CSS والتصميم',
+      catMedia: 'الملفات والوسائط',
+      catCrypto: 'التشفير والأمان',
+      catText: 'النصوص والترميز',
+      catTime: 'الوقت والتواريخ والأرقام',
+      catData: 'JSON وCSV والبيانات',
+      catDev: 'سير العمل وGit',
       wbJs: "مختبر JavaScript",
       wbJsDesc: "شغّل مقطع شيفرة في محرّك QuickJS معزول يبدأ من جديد كل مرة. يعرض سجل المخرجات وآخر قيمة. يدعم JavaScript المتزامنة فقط، بدون شبكة أو واجهات المتصفح أو ملفات الجهاز أو أوامر النظام أو npm أو Node.js. الحد ٣٢٬٧٦٨ حرفًا. للتشغيل اضغط Ctrl/⌘ + Enter.",
       wbJsInput: "شيفرة JavaScript",
@@ -8053,7 +8071,7 @@
       srHelp: "كل التطابقات محددة مبدئياً. ألغِ التحديد فقط إذا أردت إبقاء القيمة الأصلية في الملف المصدَّر.",
       srPreview: "معاينة الملف قبل التصدير",
       srDownload: "نزّل ملف JSONL بعد المراجعة",
-      title: 'أدوات المطوّر', intro: 'أدوات صغيرة للبرمجة اليومية. كل شيء يعمل على جهازك ولا يُرسل أي شيء.',
+      title: 'أدوات المطوّر', intro: 'نسّق وحوّل وافحص بياناتك من داخل المتصفح.',
       json: 'منسّق JSON ومتحقّق منه', jsonD: 'ألصق JSON ثم نسّقه بمسافتين، أو اضغطه، أو تحقق من صلاحيته.',
       b64: 'ترميز بيس64 وفكّه', b64D: 'آمن مع UTF-8: العربية والرموز تُرمَّز وتُفكّ بشكل صحيح.',
       url: 'ترميز الروابط وفكّه', urlD: 'رمّز النص بنسب مئوية لاستعلام رابط، أو فكّه.',
@@ -8067,7 +8085,7 @@
       re: 'مختبر التعابير النمطية', reD: 'جرّب تعبيرًا نمطيًا بجافاسكربت على نص. تُعرض حتى 100 مطابقة.', rePh: 'النمط، مثل (\\d+)-(\\d+)', reFlags: 'الأعلام (gim)', test: 'اختبر', reErr: 'نمط غير صالح: ', reNone: 'لا مطابقات.', reMore: 'تُعرض أول 100',
       col: 'محوّل الألوان', colD: 'يقبل #rgb أو #rrggbb أو rgb(r,g,b) أو hsl(h,s%,l%) ويعرض hex وRGB وHSL.', colPh: 'مثال: #0b5c7a أو rgb(11,92,122)', conv: 'حوّل', colErr: 'لون غير معروف: ',
       dif: 'مقارنة النصوص', difD: 'قارن نصّين أو ملفّين. جنبًا إلى جنب أو موحّدًا، مع تظليل الكلمات المعدّلة، وخيار تجاهل المسافات أو حالة الأحرف. يعمل على جهازك.', difA: 'النص الأول', difB: 'النص الثاني', compare: 'قارن', difErr: 'فشلت المقارنة: ',
-      search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.', copy: 'نسخ', copied: 'تم النسخ', fav: 'تثبيت', unfav: 'إلغاء التثبيت',
+      search: 'ابحث في الأدوات', noMatch: 'لا أدوات مطابقة.', copy: 'نسخ', copied: 'تم النسخ', fav: 'تثبيت', unfav: 'إلغاء التثبيت', homePinned: 'أدوات مثبّتة', homeCats: 'تصفّح حسب الفئة', toolsWord: 'أداة',
       added: 'مضافة', removed: 'محذوفة', difIgS: 'تجاهل المسافات', difIgC: 'تجاهل حالة الأحرف', difSbs: 'جنبًا إلى جنب', difUni: 'موحّد', difFileA: 'حمّل الملف الأول', difFileB: 'حمّل الملف الثاني', difSame: 'النصّان متطابقان.', difChg: 'أسطر معدّلة', difSw: 'تبديل',
       jwt: 'فاكّ رموز JWT', jwtD: 'يفكّ ترويسة الرمز وحمولته ويعرض حقول الوقت كتواريخ. التوقيع لا يُتحقق منه: الفكّ لا يعني الثقة.', jwtPh: 'ألصق رمز JWT', dec2: 'فكّ', jwtErr: 'ليس رمز JWT: ', jwtSigned: 'التوقيع موجود (غير متحقق منه)', jwtUnsigned: 'لا مقطع توقيع', jwtHeader: 'الترويسة', jwtPayload: 'الحمولة',
       hash: 'مولّد البصمات', hashD: 'SHA-1 وSHA-256 وSHA-384 وSHA-512 لأي نص، من وحدة التشفير في المتصفح.', hashPh: 'النص المراد بصمته', hashBtn: 'ابصم', hashErr: 'فشلت البصمة: ',
@@ -13778,12 +13796,13 @@
         }catch(e){if(id===generation)failure(e.message);}
       }
       file.addEventListener('change',reset);w19Disposers.push(reset);
+      file.id = 'dt-qr-reader';
       qrReceiveImage=function(image){
         if(file.files.length&&!window.confirm(S.w30ReplaceQr))return;
         var dt=new DataTransfer();dt.items.add(image);file.files=dt.files;
         var section=file.closest('.dtsec');if(section&&section.style.display==='none'){
           var search=wrap.querySelector('input[type=search]');if(search){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}
-          if(section.style.display==='none'&&location.hash){location.hash='';setTimeout(function(){file.scrollIntoView({block:'center'});file.focus({preventScroll:true});},100);}
+          if(section.style.display==='none'){location.hash='#qr-reader';setTimeout(function(){file.scrollIntoView({block:'center'});file.focus({preventScroll:true});},100);}
         }
         file.scrollIntoView({block:'center'});file.focus({preventScroll:true});read();
       };
@@ -13854,13 +13873,20 @@
       else if (cur) cur.push(n);
     }
     wrap.innerHTML = '';
-    wrap.appendChild(kids[0]); wrap.appendChild(kids[1]);
+    var hero = el('section', { class: 'dt-hero' });
+    kids[0].textContent = langCode === 'en' ? 'Small tools. Back to work.' : langCode === 'ar' ? 'أدوات سريعة. وارجع لشغلك.' : S.title;
+    kids[1].textContent = langCode === 'en' ? 'Format, convert and debug right in your browser.' : langCode === 'ar' ? 'نسّق وحوّل وافحص بياناتك من داخل المتصفح.' : S.intro;
+    var heroMark = el('span', { class: 'dt-hero-mark', dir: 'ltr', 'aria-hidden': 'true', text: '>_' });
+    hero.appendChild(heroMark);
+    hero.appendChild(kids[0]); hero.appendChild(kids[1]);
+    wrap.appendChild(hero);
     var noRes = el('p', { class: 'muted', text: S.noMatch, style: 'display:none' });
     var searchIn = el('input', { type: 'search', placeholder: S.search, 'aria-label': S.search });
     var clxIdx = [4, 6, 10, 25, 27, 28, 43, 45, 46], clxMode = { kind: 'all', i: -1 };
     var clxHead = el('h1', { text: S.clxTitle, style: 'display:none;font-size:1.4rem;margin:.6em 0 .2em' }), clxBack = el('a', { href: '#', text: '\u2190 ' + S.clxBack, style: 'display:none' });
     var clxMenu = el('details', { class: 'dtmenu' }), clxNav = el('nav', { class: 'dtnav', 'aria-label': S.clxTitle });
     var clxAllMenu = el('details', { class: 'dtmenu' }), clxAllList = el('div', { class: 'dtmenulist' });
+    clxAllList.appendChild(el('a', { href: '#all', text: S.clxBack }));
     clxAllMenu.appendChild(el('summary', { text: S.clxBack + ' \u25be' })); clxAllMenu.appendChild(clxAllList); clxNav.appendChild(clxAllMenu);
     [clxAllMenu, clxMenu].forEach(function (m, mi) { m.addEventListener('toggle', function () { if (m.open) (mi ? clxAllMenu : clxMenu).removeAttribute('open'); }); });
     clxMenu.appendChild(el('summary', { text: S.clxTitle + ' \u25be' }));
@@ -13870,7 +13896,8 @@
     clxNav.appendChild(el('a', { href: '#session-redactor', text: S.srTitle }));
     clxNav.appendChild(el('a', { href: '#javascript', text: S.wbJs }));
     clxNav.appendChild(el('a', { href: '#sqlite', text: S.wbSql })); wrap.appendChild(clxNav); wrap.appendChild(clxHead); wrap.appendChild(clxBack);
-    wrap.appendChild(searchIn); wrap.appendChild(noRes);
+    var searchBar = el('div', { class: 'dt-search' }, [searchIn, el('kbd', { 'aria-hidden': 'true', text: '/' })]);
+    wrap.insertBefore(searchBar, clxNav); wrap.appendChild(noRes);
     secs.push(window.LocalProjects.studioUI(langCode), window.LocalProjects.gitUI(langCode), window.LocalProjects.recipesUI(langCode));
     secs.push(window.DevHandoffUI(langCode, el));
     secs.push(window.DevRagUI(langCode, el));
@@ -13900,51 +13927,149 @@
         saveFavs(favs);
         pb.setAttribute('aria-pressed', k >= 0 ? 'false' : 'true');
         pb.textContent = k >= 0 ? '\u2606 ' + S.fav : '\u2605 ' + S.unfav;
-        reorder();
+        renderPins();
       });
       if (h) h.appendChild(pb);
       secDivs.push(d); wrap.appendChild(d);
     });
-    function reorder() { orderSections(favs, secDivs.length).forEach(function (ix) { wrap.appendChild(secDivs[ix]); }); }
     clxIdx.forEach(function (ix) { var h = secDivs[ix].querySelector('h2'); clxList.appendChild(el('a', { href: '#calculators/' + ix, text: h.firstChild.textContent })); });
     secDivs.forEach(function (d, di) { d.id = 'dttool-' + di; clxAllList.appendChild(el('a', { href: '#tool-' + di, text: d.querySelector('h2').firstChild.textContent })); });
-    [clxAllList, clxList].forEach(function (l) { l.addEventListener('click', function () { setTimeout(clxRoute, 0); }); });
-    function clxRoute() {
+    [clxAllList, clxList].forEach(function (l) { l.addEventListener('click', function () { l.parentElement.open = false; }); });
+
+    /* ---- Home catalog: brand identity + category cards (redesign 2026-12-14) ---- */
+    var CAT_DEFS = [
+      { slug: 'ai', icon: 'AI', re: /mcp|context compaction|handoff|rag|retrieval evidence|vector search|safe to paste|session redactor|cost simulator|routing savings|accepted change|prompt template|chat messages|architecture graph|ai regex|اقتباس استرجاع|تلخيص سياق/i },
+      { slug: 'web', icon: 'HTTP', re: /cidr|subnet|ipv6|\bdns\b|port number|http|mime|robots|sitemap|hreflang|\butm\b|url|punycode|\bidn\b|email|spf|dmarc|cors|cache-control|cookie|user-agent|user agent|social card|open graph|pwa|manifest|access log|\bhar\b|curl|openapi|status code/i },
+      { slug: 'css', icon: 'CSS', re: /colou?r|color|\bcss\b|gradient|shadow|clip-path|grid generator|flexbox|transform generator|keyframe|filter generator|spinner|button generator|scrollbar|clamp|font stack|specificity|glassmorphism|neumorphism|\bpx\b|\brem\b|border-radius|blob|easing|cubic-bezier|media range|media query|supports condition|custom propert/i },
+      { slug: 'media', icon: 'FILE', re: /image|exif|srcset|object-fit|\bzip\b|\bpdf\b|file metadata|file transfer|duplicate files|folder compare|\bqr\b|barcode|\bsvg\b|pcm audio|ascii art|watermark|\bcrop\b|rotate|\bics\b|vcard|file hash|duplicate files by content/i },
+      { slug: 'crypto', icon: 'KEY', re: /\bhash|\bsha|md5|keccak|xxhash|\bcrc|adler|hmac|\bjwt\b|totp|hotp|bcrypt|pass?word|passphrase|\brsa\b|openpgp|\bpgp\b|\baes\b|pkce|webhook signature|subresource integrity|\bhtpasswd|\bpem\b|\bder\b|x\.509|certificate|ssh key|saml|security header|content-security|encrypt|decrypt|security\.txt/i },
+      { slug: 'text', icon: 'TXT', re: /base64|base32|base58|ascii85|\bz85\b|entities|escape|case converter|slug|lorem|word (counter|frequency)|line sorter|prefix|suffix|diacritic|smart quotes|invisible character|full-width|half-width|digit system|text to (hex|binary)|rot13|caesar|morse|whitespace|line endings|find and replace|comma-separated|markdown|unicode|segmentation|utf-8|latin-1|srt|webvtt|caption|chapter timestamps|fixed-width|indented outline|quoted-printable|text diff|emoji|text statistics/i },
+      { slug: 'time', icon: '123', re: /unix|timestamp|epoch|\bdate|time ?zone|\bcron\b|duration|week number|day of year|relative time|unit converter|percentage|number theory|roman|number to words|ieee|bitwise|quadratic|matrix|combination|permutation|interpolation|least-squares|histogram|statistics|aspect ratio|sequence|ean|isbn|coordinate|base converter|ascii table|number format|boolean|truth table/i },
+      { slug: 'data', icon: '{ }', re: /json|csv|yaml|toml|\bxml\b|ndjson|jsonl|geojson|delimited|pivot|profiler|mock data|query string|\bsql\b|sqlite|dbml|connection string|\.env|\bini\b|properties|records/i },
+      { slug: 'dev', icon: 'GIT', re: /regex|uuid|ulid|nanoid|semver|\bgit\b|gitignore|typescript config|tsconfig|changelog|conventional commit|licen[cs]e|cheatsheet|docker|\benv\b|glob pattern|todo|fixme|line counter|stack (frame|trace)|log level|unified diff|three-way|\bmerge\b|package scripts|posix|directory tree|translation|\bpo\b|keyboard|viewport|\bhtml\b|\bjsx\b|scratchpad|javascript|studio|recipes|chmod|objectid|snowflake|disassembler|\belf\b|plural/i }
+    ];
+    /* Index overrides for tools whose keywords span several categories (indexes are the stable build order of secs). */
+    var CAT_OVERRIDE = { 0:'data', 13:'data', 35:'data', 52:'data', 53:'data', 187:'data', 246:'data', 298:'dev', 299:'dev', 19: 'text', 28: 'dev', 38: 'dev', 40: 'data', 50: 'dev', 55: 'web', 56: 'web', 58: 'data', 76: 'media', 80: 'css', 81: 'text', 98: 'css', 101: 'time', 109: 'css', 110: 'css', 116: 'css', 121: 'media', 124: 'dev', 135: 'text', 142: 'text', 165: 'web', 194: 'css', 215: 'media', 219: 'media', 225: 'dev', 233: 'data', 237: 'data', 238: 'time', 249: 'data', 259: 'time', 266: 'dev', 272: 'dev', 273: 'dev', 275: 'dev', 294: 'media' };
+    var catSets = Object.create(null);
+    secDivs.forEach(function (d, di) {
+      var slug = CAT_OVERRIDE[di] || (function () { var s2 = ((TOOLS_META[di] || {}).search || '') + (di === 300 ? ' handoff' : di === 301 ? ' rag' : ''); for (var ri = 0; ri < CAT_DEFS.length; ri++) if (CAT_DEFS[ri].re.test(s2)) return CAT_DEFS[ri].slug; return 'dev'; })();
+      (catSets[slug] = catSets[slug] || []).push(di);
+    });
+    var catalog = el('div', { class: 'dthome' });
+    var pinnedWrap = el('div', { class: 'dthome-pins', style: 'display:none' });
+    catalog.appendChild(pinnedWrap);
+    catalog.appendChild(el('h2', { class: 'dthome-h', text: S.homeCats }));
+    var catGrid = el('div', { class: 'dtcatgrid' });
+    CAT_DEFS.forEach(function (c) {
+      var set = catSets[c.slug] || []; if (!set.length) return;
+      var a = el('a', { class: 'dtcatcard', href: '#cat/' + c.slug });
+      a.appendChild(el('span', { class: 'dtcaticon', text: c.icon, dir: 'ltr', 'aria-hidden': 'true' }));
+      a.appendChild(el('span', { class: 'dtcatname', text: categoryLabel(c) }));
+      a.appendChild(el('span', { class: 'dtcatcount', text: set.length + ' ' + S.toolsWord }));
+      catGrid.appendChild(a);
+    });
+    catalog.appendChild(catGrid);
+    var quick = el('div', { class: 'dt-quick' });
+    [0, 1, 5, 7].forEach(function (i) {
+      quick.appendChild(el('a', { href: '#tool-' + i, text: toolName(i) }));
+    });
+    searchBar.after(quick);
+    var finder = el('div', { class: 'dtcatgrid dt-results', 'aria-label': S.clxBack });
+    noRes.after(finder);
+    function toolName(i) { return secDivs[i].querySelector('h2').firstChild.textContent; }
+    function toolLink(i) { return el('a', { class: 'dtcatcard dt-hit', href: '#tool-' + i, text: toolName(i) }); }
+    wrap.insertBefore(catalog, noRes.nextSibling);
+    function categoryLabel(c) { return S['cat' + c.slug[0].toUpperCase() + c.slug.slice(1)]; }
+    function catName(slug) { var c = CAT_DEFS.find(function (c) { return c.slug === slug; }); return c ? categoryLabel(c) : S.clxBack; }
+    function renderPins() {
+      pinnedWrap.innerHTML = '';
+      if (!favs.length) { pinnedWrap.style.display = 'none'; return; }
+      pinnedWrap.style.display = '';
+      pinnedWrap.appendChild(el('h2', { class: 'dthome-h', text: S.homePinned }));
+      var pg = el('div', { class: 'dtcatgrid' });
+      favs.forEach(function (i) {
+        var h = secDivs[i] && secDivs[i].querySelector('h2'); if (!h) return;
+        var a = el('a', { class: 'dtcatcard dtpincard', href: '#tool-' + i });
+        a.appendChild(el('span', { class: 'dtcaticon', text: '\u2b50' }));
+        a.appendChild(el('span', { class: 'dtcatname', text: h.firstChild.textContent }));
+        pg.appendChild(a);
+      });
+      pinnedWrap.appendChild(pg);
+    }
+    function clxRoute(event) {
+      if (event) searchIn.value = '';
       var tm = /^#tool-(\d+)$/.exec(location.hash || '');
+      var cm = /^#cat\/([a-z]+)$/.exec(location.hash || '');
       var m = /^#calculators(?:\/(\d+))?$/.exec(location.hash || ''), one = m && m[1] !== undefined ? +m[1] : -1;
       clxMode = m ? (one >= 0 && clxIdx.indexOf(one) >= 0 ? { kind: 'one', i: one } : { kind: 'calcs', i: -1 }) : { kind: 'all', i: -1 };
       if (/^#chain/.test(location.hash || '')) { m = true; clxMode = { kind: 'one', i: 50 }; }
       if (location.hash === '#session-redactor') clxMode = { kind: 'one', i: 51 };
       if (location.hash === '#javascript') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-js-input'); }) };
       if (location.hash === '#sqlite') clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector('#wb-sql-input'); }) };
-      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log','#qr':'#lp-qr-input','#project-setup':'#lp-recipe','#handoff-audit':'#handoff-original','#rag-evidence':'#rag-evidence-source'};
+      var extras = {'#readme':'#lp-md-input','#mermaid':'#lp-mer-input','#cron':'#lp-cron-export','#static-studio':'#lp-studio-html','#git-review':'#lp-git-log','#qr':'#lp-qr-input','#qr-reader':'#dt-qr-reader','#project-setup':'#lp-recipe','#handoff-audit':'#handoff-original','#rag-evidence':'#rag-evidence-source'};
       if (Object.prototype.hasOwnProperty.call(extras, location.hash)) clxMode = { kind: 'one', i: secDivs.findIndex(function (d) { return d.querySelector(extras[location.hash]); }) };
+      if (cm && catSets[cm[1]]) clxMode = { kind: 'cat', slug: cm[1] };
+      if (tm && secDivs[+tm[1]]) clxMode = { kind: 'one', i: +tm[1] };
+      if (clxMode.kind === 'one' && !secDivs[clxMode.i]) clxMode = {kind:'all'};
+      if (location.hash === '#all') clxMode = {kind:'browse'};
       var calcPage = clxMode.kind !== 'all';
-      clxHead.style.display = calcPage && !Object.prototype.hasOwnProperty.call(extras, location.hash) && !['#session-redactor', '#javascript', '#sqlite'].includes(location.hash) ? '' : 'none'; clxBack.style.display = calcPage ? '' : 'none';
-      clxHead.textContent = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2').firstChild.textContent : S.clxTitle;
-      searchIn.style.display = calcPage ? 'none' : ''; clxMenu.removeAttribute('open');
-      clxAllMenu.removeAttribute('open');
-      if (tm && secDivs[+tm[1]]) { searchIn.value = ''; applyFilter(); var tg = secDivs[+tm[1]]; tg.scrollIntoView(); tg.classList.add('dtflash'); setTimeout(function () { tg.classList.remove('dtflash'); }, 1600); return; }
-      applyFilter(); if (calcPage) window.scrollTo(0, 0);
+      hero.hidden = calcPage;
+      quick.hidden = calcPage;
+      wrap.classList.toggle('dt-detail', clxMode.kind === 'one');
+      clxHead.style.display = calcPage && clxMode.kind !== 'one' ? '' : 'none';
+      clxBack.style.display = calcPage ? '' : 'none';
+      clxHead.textContent = clxMode.kind === 'cat' ? catName(clxMode.slug) : clxMode.kind === 'browse' ? S.clxBack : S.clxTitle;
+      document.title = clxMode.kind === 'one' ? toolName(clxMode.i) + ' · DevTools' : S.title + ' · DevTools';
+      searchBar.hidden = clxMode.kind === 'one';
+      clxMenu.open = false;
+      clxAllMenu.open = false;
+      applyFilter();
+      if (event) {
+        window.scrollTo(0, 0);
+        var heading = clxMode.kind === 'one' ? secDivs[clxMode.i].querySelector('h2') : calcPage ? clxHead : kids[0];
+        heading.setAttribute('tabindex', '-1'); heading.focus({preventScroll:true});
+      }
     }
-    reorder();
+    renderPins();
     function applyFilter() {
-      var vis = 0;
+      var q = normalizeSearch(searchIn.value);
+      var home = clxMode.kind === 'all' && !q;
+      catalog.hidden = !home;
+      finder.replaceChildren();
+      var visible = [];
       secDivs.forEach(function (d, di) {
-        var show = clxMode.kind === 'all' ? toolMatches(searchIn.value, d.getAttribute('data-search')) : (clxMode.kind === 'one' ? di === clxMode.i : clxIdx.indexOf(di) >= 0);
-        d.style.display = show ? '' : 'none';
-        if (show) vis++;
+        d.style.display = clxMode.kind === 'one' && di === clxMode.i ? '' : 'none';
+        if (home || clxMode.kind === 'one') return;
+        if (clxMode.kind === 'cat' && !catSets[clxMode.slug].includes(di)) return;
+        if (clxMode.kind === 'calcs' && !clxIdx.includes(di)) return;
+        if (!q || toolMatches(searchIn.value, d.getAttribute('data-search'))) visible.push(di);
       });
-      noRes.style.display = (clxMode.kind === 'all' && !vis && normalizeSearch(searchIn.value)) ? '' : 'none';
+      if (q) visible.sort(function (a, b) {
+        function score(i) { var name = normalizeSearch(toolName(i)); return name === q ? 0 : name.indexOf(q) === 0 ? 1 : name.includes(q) ? 2 : 3; }
+        return score(a) - score(b) || a - b;
+      });
+      visible.forEach(function (i) { finder.appendChild(toolLink(i)); });
+      finder.hidden = !visible.length;
+      noRes.style.display = !home && clxMode.kind !== 'one' && !visible.length ? '' : 'none';
+    }
+    function searchShortcut(e) {
+      if (e.key !== '/' || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.defaultPrevented ||
+          e.target.isContentEditable || e.target.closest('input, textarea, select')) return;
+      e.preventDefault();
+      if (searchBar.hidden) location.hash = '#all';
+      setTimeout(function () { searchIn.focus(); searchIn.select(); }, 0);
     }
     searchIn.addEventListener('input', applyFilter);
     window.addEventListener('hashchange', clxRoute); clxRoute(); chnUFromHash();
+    window.addEventListener('keydown', searchShortcut);
     searchIn.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
       if (e.key === 'Escape') { searchIn.value = ''; applyFilter(); }
+      if (e.key === 'Enter' && finder.firstElementChild) { e.preventDefault(); finder.firstElementChild.click(); }
     });
 
     wrap.confirmWorkbenchReplace = wbSql.confirmReplace;
-    wrap.disposeWorkbench = function () { window.removeEventListener('hashchange', clxRoute); disposeScratch(); w19Disposers.forEach(function (cleanup) { cleanup(); }); wbSql.dispose(); var gitPane=wrap.querySelector('#lp-git-snapshot-pane'); if(gitPane)gitPane.disposeSnapshot(); };
+    wrap.disposeWorkbench = function () { window.removeEventListener('hashchange', clxRoute); window.removeEventListener('keydown', searchShortcut); disposeScratch(); w19Disposers.forEach(function (cleanup) { cleanup(); }); wbSql.dispose(); var gitPane=wrap.querySelector('#lp-git-snapshot-pane'); if(gitPane)gitPane.disposeSnapshot(); };
     return wrap;
   }
 

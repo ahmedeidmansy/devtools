@@ -1,13 +1,13 @@
 # Dev Tools
 
-Free client-side developer utilities. No install, no sign-up, works offline after the first load. Everything runs on your device; nothing is sent anywhere.
+Free developer utilities that process inputs locally in the browser. No install or sign-up for the main catalog. The core site works offline after caching; tools that need a download may need a connection on first use. The optional AI regex explainer downloads its library and model files from external providers, then runs inference in the browser. The separate shared-diagram pilot uses GitHub sign-in and Supabase storage.
 
 Live: https://ahmedeidmansy.github.io/devtools/
 
 Live search at the top filters the tools as you type, in any of the seven languages.
 
 ## Languages
-English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. Pick one in the header; the choice is saved on your device and defaults to your browser language. The README starter generates English Markdown by default, or Arabic when Arabic is selected. English and Arabic are built into `devtools.js`; the others load on demand from `lang/<code>.js`. Text uses system fonts, no webfonts. The translations were written without native-speaker review, so corrections are welcome. The experimental AI regex explainer answers in English or Arabic only.
+English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. Pick one in the header; the choice is saved on your device and defaults to your browser language. The README starter generates English Markdown by default, or Arabic when Arabic is selected. English and Arabic are built into `devtools.js`; the others load on demand from `lang/<code>.js`. The Arabic interface uses the locally bundled IBM Plex Sans Arabic (SIL Open Font License 1.1, bundled in `vendor/ibm-plex-sans-arabic/`). Other languages use the existing system font stacks. The translations were written without native-speaker review, so corrections are welcome. The experimental AI regex explainer answers in English or Arabic only.
 
 ## Site features
 - Copy button on every output, pin your favourite tools to the top (saved on your device), bilingual live search, works offline

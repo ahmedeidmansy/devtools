@@ -13,13 +13,13 @@
     { c: 'ko', n: '\ud55c\uad6d\uc5b4', tag: 'ko' }
   ];
   var STR = {
-    en: { title: 'Dev Tools', picker: 'Language', author: 'Author: @ahmedeidmansy. MIT licence. Open source on GitHub.', note: 'Everything runs on your device. No data is collected or sent anywhere.' },
-    fr: { title: 'Outils de développement', picker: 'Langue', author: 'Auteur : @ahmedeidmansy. Licence MIT. Open source sur GitHub.', note: 'Tout s\'exécute sur votre appareil. Aucune donnée n\'est collectée ni envoyée.' },
-    de: { title: 'Entwickler-Werkzeuge', picker: 'Sprache', author: 'Autor: @ahmedeidmansy. MIT-Lizenz. Open Source auf GitHub.', note: 'Alles läuft auf Ihrem Gerät. Es werden keine Daten gesammelt oder irgendwohin gesendet.' },
-    zh: { title: '开发者工具', picker: '语言', author: '作者：@ahmedeidmansy。MIT 许可。在 GitHub 上开源。', note: '一切都在你的设备上运行。不会收集或发送任何数据。' },
-    ko: { title: '개발자 도구', picker: '언어', author: '작성자: @ahmedeidmansy. MIT 라이선스. GitHub에서 오픈 소스로 공개.', note: '모든 것이 기기에서 실행됩니다. 어떤 데이터도 수집되거나 전송되지 않습니다.' },
-    hi: { title: 'डेवलपर टूल्स', picker: 'भाषा', author: 'लेखक: @ahmedeidmansy। MIT लाइसेंस। GitHub पर ओपन सोर्स।', note: 'सब कुछ आपके डिवाइस पर चलता है। कोई डेटा इकट्ठा या कहीं भेजा नहीं जाता।' },
-    ar: { title: 'أدوات المطوّر', picker: 'اللغة', author: 'المؤلف: @ahmedeidmansy. رخصة MIT. مفتوح المصدر على GitHub.', note: 'كل شيء يعمل على جهازك. لا تُجمع أو تُرسل أي بيانات.' }
+    en: { title: 'Dev Tools', picker: 'Language', author: 'Author: @ahmedeidmansy. MIT licence. Open source on GitHub.', note: "Tool inputs are processed in your browser. The optional AI regex explainer downloads software and model files from external providers. The separate shared-diagram pilot uses GitHub sign-in and Supabase storage." },
+    fr: { title: 'Outils de développement', picker: 'Langue', author: 'Auteur : @ahmedeidmansy. Licence MIT. Open source sur GitHub.', note: "Les outils traitent vos données dans le navigateur. L’assistant regex facultatif télécharge le logiciel et le modèle depuis des services externes. Le test séparé de partage de diagrammes utilise GitHub pour la connexion et Supabase pour le stockage." },
+    de: { title: 'Entwickler-Werkzeuge', picker: 'Sprache', author: 'Autor: @ahmedeidmansy. MIT-Lizenz. Open Source auf GitHub.', note: "Die Werkzeuge verarbeiten Eingaben im Browser. Der optionale KI-RegEx-Erklärer lädt Software und Modelldateien von externen Anbietern. Die separate Testversion zur Diagrammfreigabe nutzt GitHub zur Anmeldung und Supabase zur Speicherung." },
+    zh: { title: '开发者工具', picker: '语言', author: '作者：@ahmedeidmansy。MIT 许可。在 GitHub 上开源。', note: "工具在浏览器中处理输入。可选的 AI 正则表达式解释器从外部服务下载软件和模型文件。独立的图表共享试点使用 GitHub 登录及 Supabase 存储。" },
+    ko: { title: '개발자 도구', picker: '언어', author: '작성자: @ahmedeidmansy. MIT 라이선스. GitHub에서 오픈 소스로 공개.', note: "도구는 입력을 브라우저에서 처리합니다. 선택 기능인 AI 정규식 설명 도구는 외부 서비스에서 소프트웨어와 모델 파일을 다운로드합니다. 별도 다이어그램 공유 시험판은 GitHub 로그인과 Supabase 저장소를 사용합니다." },
+    hi: { title: 'डेवलपर टूल्स', picker: 'भाषा', author: 'लेखक: @ahmedeidmansy। MIT लाइसेंस। GitHub पर ओपन सोर्स।', note: "टूल आपके इनपुट को ब्राउज़र में प्रोसेस करते हैं। वैकल्पिक AI रेगेक्स टूल बाहरी सेवाओं से सॉफ़्टवेयर और मॉडल फ़ाइलें डाउनलोड करता है। अलग डायग्राम शेयरिंग पायलट में GitHub से साइन इन और Supabase पर स्टोरेज होता है।" },
+    ar: { title: 'أدوات المطوّر', picker: 'اللغة', author: 'المؤلف: @ahmedeidmansy. رخصة MIT. مفتوح المصدر على GitHub.', note: "أدوات الموقع تعالج مدخلاتك داخل المتصفح. أداة شرح التعبيرات النمطية الاختيارية تنزّل البرنامج وملفات النموذج من مزوّدين خارجيين. النسخة التجريبية المنفصلة لمشاركة المخططات تستخدم GitHub لتسجيل الدخول وSupabase للتخزين." }
   };
   window.OrthoDevBoot = window.OrthoDevBoot || {};
   window.OrthoDevBoot.STR = STR;
@@ -44,10 +44,23 @@
   }
   function load(c, cb) {
     if (c === 'en' || c === 'ar' || (window.OrthoDevLangs && window.OrthoDevLangs[c])) { cb(true); return; }
-    var s = document.createElement('script'); s.src = 'lang/' + c + '.js?v=' + '43';
+    var s = document.createElement('script'); s.src = 'lang/' + c + '.js?v=' + '44';
     s.onload = function () { cb(!!(window.OrthoDevLangs && window.OrthoDevLangs[c])); }; s.onerror = function () { cb(false); };
     document.head.appendChild(s);
   }
+  var theme = null;
+  var systemTheme = matchMedia('(prefers-color-scheme: dark)');
+  try { theme = localStorage.getItem('devtools-theme'); } catch (e) {}
+  function themeMode() { return theme === 'light' || theme === 'dark' ? theme : systemTheme.matches ? 'dark' : 'light'; }
+  function updateTheme() {
+    var mode = themeMode();
+    document.documentElement.dataset.theme = mode;
+    document.querySelector('meta[name=theme-color]').content = mode === 'dark' ? '#0b1218' : '#f2f5f7';
+    var btn = app.querySelector('.themebtn');
+    if (btn) { btn.textContent = mode === 'dark' ? '☀' : '☾'; btn.setAttribute('aria-pressed', String(mode === 'dark')); }
+  }
+  updateTheme();
+  if (systemTheme.addEventListener) systemTheme.addEventListener('change', updateTheme);
   function render() {
     var S = STR[cur] || STR.en;
     var previous = app.querySelector('header + div');
@@ -55,14 +68,22 @@
     app.innerHTML = '';
     var sel = el('select', { class: 'langsel', 'aria-label': S.picker, onchange: function () { var c = sel.value; var body = app.querySelector('header + div'); if (body && body.confirmWorkbenchReplace && !body.confirmWorkbenchReplace()) { sel.value = cur; return; } load(c, function (ok) { setLang(ok ? c : 'en'); render(); }); } },
       LANGS.map(function (l) { var o = el('option', { value: l.c, text: l.n, lang: l.tag }); if (l.c === cur) o.setAttribute('selected', 'selected'); return o; }));
-    app.appendChild(el('header', {}, [el('strong', { text: S.title }), el('span', { class: 'lang' }, [sel])]));
+    var themeName = {en:'Dark mode', ar:'الوضع الداكن', fr:'Mode sombre', de:'Dunkelmodus', zh:'深色模式', hi:'डार्क मोड', ko:'다크 모드'}[cur];
+    var themeBtn = el('button', { class:'themebtn', type:'button', 'aria-label':themeName, title:themeName });
+    themeBtn.addEventListener('click', function () {
+      theme = themeMode() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('devtools-theme', theme); } catch (e) {}
+      updateTheme();
+    });
+    var brand = el('a', {class:'brand', href:'#', 'aria-label':S.title}, [el('img', {class:'brandmark', src:'brand.svg', alt:'', width:'34', height:'34'}), el('span', {dir:'ltr', text:'DevTools'})]);
+    app.appendChild(el('header', {}, [brand, el('div', {class:'hdrctl'}, [themeBtn, sel])]));
+    updateTheme();
     app.appendChild(window.OrthoDev.page(cur));
     var gh = el('a', { href: 'https://github.com/ahmedeidmansy/devtools', text: 'GitHub' });
     app.appendChild(el('footer', {}, [
       el('p', { class: 'disc', text: S.note }),
       el('p', { text: S.author + ' ' }), gh
     ]));
-    document.title = S.title;
   }
   var saved = null; try { saved = localStorage.getItem('lang'); } catch (e) {}
   var nav = (navigator.language || '').slice(0, 2);
