@@ -13903,8 +13903,11 @@
     var searchBar = el('div', { class: 'dt-search' }, [searchIn, el('kbd', { 'aria-hidden': 'true', text: '/' })]);
     wrap.insertBefore(searchBar, clxNav); wrap.appendChild(noRes);
     secs.push(window.LocalProjects.studioUI(langCode), window.LocalProjects.gitUI(langCode), window.LocalProjects.recipesUI(langCode));
-    secs.push(window.DevHandoffUI(langCode, el));
-    secs.push(window.DevRagUI(langCode, el));
+    var handoff = window.DevHandoffUI(langCode, el);
+    secs.push(handoff.nodes);
+    secs.push(window.DevRagUI(langCode, el, function (context, pins) {
+      if (handoff.importContext(context, pins)) location.hash = '#handoff-audit';
+    }));
     var secDivs = [];
     var favs = loadFavs();
     secs.forEach(function (nodes, i) {

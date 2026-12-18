@@ -261,6 +261,8 @@ English, Arabic (RTL), French, German, Chinese (Simplified), Hindi and Korean. P
 
 - RAG evidence trail: paste the source, ranked retrieval chunks (JSON array of strings) and final context from one run. Locate exact phrases at each stage, ignoring spacing differences. Designed to distinguish retrieval misses from evidence absent after context assembly. Does not run retrieval or generation, verify paraphrases or infer causes.
 
+After checking a RAG run, **Continue to handoff audit** carries the final model context and phrases that occur literally on one of its lines. The RAG check can also match across whitespace differences; these matches are skipped if they do not also occur literally on a single line. Paste the next summary to check what survived after the RAG stage. No text goes into the URL, storage, or a request.
+
 The catalog has 300 indexed tools. The context handoff and RAG evidence sections sit outside that count, as do workflow shortcuts and chain presets.
 
 ## Development

@@ -10,6 +10,15 @@
     hi: ['संदर्भ सौंपने की जाँच','देखें कि AI सारांश या दूसरे एजेंट को काम सौंपते समय कौन सी बातें बचीं। दोनों पाठ चिपकाएँ, फिर हर पंक्ति में जाँचने के लिए एक सटीक वाक्यांश या पंक्ति लिखें।','मूल पाठ','सौंपा गया पाठ या सारांश','जाँचने के लिए वाक्यांश या पंक्तियाँ','उदाहरण भरें','जाँच करें','पंक्ति संख्याएँ डाउनलोड करें (JSON)','पूरी पंक्ति मिली','पंक्ति में उल्लेख मिला: समीक्षा करें','नहीं मिला: समीक्षा करें','मूल पाठ में नहीं मिला','मूल पाठ की पंक्तियाँ','सौंपे गए पाठ की पंक्तियाँ','सटीक मिलान होता है, बड़े और छोटे अक्षर अलग माने जाते हैं, किनारों की खाली जगह हटती है। अर्थ, नकार या बदले हुए शब्दों की जाँच नहीं होती। पाठ अपलोड नहीं होता; फ़ाइल में केवल गिनती और पंक्ति संख्याएँ हैं।','तीनों फ़ील्ड भरें।','हर फ़ील्ड में 250,000 वर्ण तक; 300 वर्ण वाले अधिकतम 40 वाक्यांश।','दोहराए गए वाक्यांश हटाएँ।','pnpm test से टेस्ट चलाएँ।','सार्वजनिक API न बदलें।','बिल्ड के लिए Node 22 तय है।','बिल्ड के लिए Node 22 तय है। अंत में pnpm test चलाएँ।'],
     ko: ['컨텍스트 인수인계 점검','AI 요약이나 다른 에이전트에 전달한 내용에 무엇이 남았는지 확인하세요. 원문과 인수인계 내용을 붙여넣고 추적할 정확한 구절이나 문장을 한 줄에 하나씩 입력하세요.','원문','인수인계 또는 요약','추적할 구절 또는 문장','예제 불러오기','인수인계 점검','줄 번호 다운로드 (JSON)','줄 전체가 일치','줄 안에 언급됨: 검토','찾을 수 없음: 검토','원문에서 찾을 수 없음','원문 줄 번호','인수인계 줄 번호','대소문자를 구분하고 양끝 공백은 무시합니다. 의미, 부정 표현, 바꿔 쓴 표현은 검사하지 않습니다. 텍스트는 업로드하지 않으며 다운로드에는 개수와 줄 번호만 들어갑니다.','세 항목을 모두 입력하세요.','각 필드 최대 250,000자, 추적 항목 최대 40개 및 항목당 300자.','중복 항목을 제거하세요.','pnpm test로 테스트를 실행하세요.','공개 API를 바꾸지 마세요.','빌드에는 Node 22를 사용합니다.','빌드에는 Node 22를 사용합니다. 끝나면 pnpm test를 실행하세요.']
   };
+  const importLabels = {
+    en: ['Replace the current handoff draft? This will clear its summary.', 'Loaded the final model context and matching phrases. Paste your next summary, then check the handoff.'],
+    ar: ['هل تريد استبدال مسودة المراجعة الحالية؟ سيُمسح ملخصها.', 'تم تحميل السياق النهائي للنموذج والعبارات المطابقة. الصق ملخصك التالي ثم افحصه.'],
+    fr: ['Remplacer le brouillon actuel ? Son résumé sera effacé.', 'Contexte final et phrases correspondantes chargés. Collez le résumé suivant, puis vérifiez le transfert.'],
+    de: ['Den aktuellen Entwurf ersetzen? Seine Zusammenfassung wird geleert.', 'Finaler Kontext und passende Wortfolgen geladen. Füge die nächste Zusammenfassung ein und prüfe die Übergabe.'],
+    zh: ['替换当前交接草稿？其中的摘要将被清空。', '已载入最终上下文和匹配短语。请粘贴下一份摘要，再检查交接。'],
+    hi: ['मौजूदा मसौदा बदलें? उसका सारांश मिट जाएगा।', 'अंतिम संदर्भ और मेल खाने वाले वाक्यांश लोड हो गए हैं। अगला सारांश चिपकाएँ, फिर जाँच करें।'],
+    ko: ['현재 초안을 바꾸시겠습니까? 기존 요약은 지워집니다.', '최종 컨텍스트와 일치하는 구절을 불러왔습니다. 다음 요약을 붙여넣고 인수인계를 점검하세요.']
+  };
   root.DevHandoffUI = function (lang, el) {
     const s = labels[lang] || labels.en, api = root.DevHandoff;
     const ids = ['handoff-original', 'handoff-summary', 'handoff-pins'];
@@ -64,9 +73,22 @@
       inputs[2].value = ['pnpm test', s[19], s[20]].join('\n');
       run();
     } });
-    return [el('h2', { text: s[0] }), el('p', { text: s[1] }),
+    function importContext(context, pins) {
+      const [confirmLabel, readyLabel] = importLabels[lang] || importLabels.en;
+      const pinText = pins.join('\n');
+      if (inputs[0].value === context && inputs[2].value === pinText) return true;
+      if (inputs.some(i => i.value !== '') && !root.confirm(confirmLabel)) return false;
+      inputs[0].value = context;
+      inputs[1].value = '';
+      inputs[2].value = pinText;
+      reset();
+      live.textContent = readyLabel;
+      return true;
+    }
+    const nodes = [el('h2', { text: s[0] }), el('p', { text: s[1] }),
       ...inputs.flatMap((input, i) => [el('label', { class: 'handoff-label', for: ids[i], text: s[2 + i] }), input]),
       el('div', { class: 'dtrow' }, [el('button', { type: 'button', id: 'handoff-run', text: s[6], onclick: run }), example, download]),
       el('p', { class: 'muted', text: s[14] }), live, result];
+    return { nodes, importContext };
   };
 })(window);

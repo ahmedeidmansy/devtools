@@ -1,11 +1,13 @@
 const assert = require('node:assert/strict');
-const { audit } = require('../rag-evidence.js');
+const { audit, handoffPins } = require('../rag-evidence.js');
 const source = '14 days. unopened only. no vouchers. proof of purchase.';
 const chunks = '["14 days unopened only proof of","purchase","14 days"]';
 const context = '14\n days, no vouchers';
 const pins = '14 days\nunopened only\nno vouchers\nproof of purchase\nnot in source';
 const measured = audit(source, chunks, context, pins).rows;
 assert.deepEqual(measured.map(r => r.status), ['present','lost','finalOnly','notRetrieved','source']);
+assert.deepEqual(handoffPins(context, measured), ['no vouchers']);
+assert.deepEqual(handoffPins('14  days\r\nNO VOUCHERS', measured), []);
 assert.deepEqual(measured[0].ranks, [1, 3]);
 assert.deepEqual(measured[3].ranks, []); // never join adjacent retrieved chunks
 assert.equal(audit(source, '[]', 'NOTHING', '14 days').rows[0].status, 'notRetrieved');

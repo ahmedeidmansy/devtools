@@ -9,6 +9,16 @@
     hi: ['RAG में साक्ष्य की जाँच','देखें कि कोई उद्धरण किस दर्ज चरण में गायब हुआ। स्रोत पाठ, खोज से मिले अंशों की JSON सूची (सबसे अच्छा रैंक पहले) और मॉडल को भेजा गया अंतिम संदर्भ चिपकाएँ। हर पंक्ति में एक सटीक वाक्यांश लिखें।','स्रोत पाठ','खोज से मिले अंश (JSON)','मॉडल का अंतिम संदर्भ','साक्ष्य के वाक्यांश','साक्ष्य जाँचें','उदाहरण भरें','स्रोत में नहीं मिला','किसी अंश या अंतिम संदर्भ में नहीं मिला','सिर्फ अंतिम संदर्भ में मिला: समीक्षा करें','खोज में मिला, अंतिम संदर्भ में नहीं','खोज और अंतिम संदर्भ दोनों में मिला','मेल खाने वाले अंशों के रैंक','बड़े और छोटे अक्षर अलग माने जाते हैं; खाली जगह का अंतर अनदेखा होता है। हर अंश अलग जाँचा जाता है। एक ही रन की जानकारी इस्तेमाल करें। मिलान से अर्थ, प्रासंगिकता या मॉडल द्वारा उपयोग साबित नहीं होता। कुछ भी अपलोड नहीं होता।','चारों फ़ील्ड भरें। कोई अंश नहीं मिला हो तो [] लिखें।','अधिकतम 200 स्ट्रिंग वाला JSON ऐरे दें।','हर फ़ील्ड में 250,000 वर्ण तक; 300 वर्ण वाले अधिकतम 40 वाक्यांश।','दोहराए गए वाक्यांश हटाएँ।'],
     ko: ['RAG 근거 추적','기록된 단계 중 인용문이 어디서 사라졌는지 확인하세요. 원문, 검색된 텍스트 조각(JSON 문자열 배열, 높은 순위부터), 모델에 보낸 최종 컨텍스트를 붙여넣으세요. 추적할 정확한 구절은 한 줄에 하나씩 입력하세요.','원문','검색된 텍스트 조각 (JSON)','최종 모델 컨텍스트','근거 구절','근거 확인','예제 불러오기','원문에서 찾을 수 없음','검색 조각과 최종 컨텍스트에 없음','최종 컨텍스트에만 있음: 검토','검색 조각에 있으나 최종 컨텍스트에 없음','검색 조각과 최종 컨텍스트에 모두 있음','일치하는 조각의 순위','대소문자를 구분하고 공백 차이는 무시합니다. 조각을 개별 검사합니다. 한 번의 실행에서 얻은 데이터를 사용하세요. 일치는 의미, 관련성, 모델이 사용했는지 여부를 증명하지 않습니다. 업로드하지 않습니다.','네 항목을 모두 입력하세요. 검색 조각이 없으면 []를 사용하세요.','최대 200개의 문자열을 담은 JSON 배열을 사용하세요.','각 필드 최대 250,000자, 추적 구절 최대 40개 및 구절당 300자.','중복 구절을 제거하세요.']
   };
+  // Button, phrase counts, and the explanation shown with a completed check.
+  const nextLabels = {
+    en: ['Continue to handoff audit', 'Phrases to carry: {n}. Skipped: {s}.', 'Carry the final model context and phrases found literally on one of its lines. Paste the next summary in the handoff audit to see what survived.'],
+    ar: ['تابع إلى مراجعة ملخص تسليم العمل', 'عبارات ستُنقل: {n}. عبارات مستبعدة: {s}.', 'ننقل السياق النهائي للنموذج والعبارات الموجودة حرفيًا في أحد سطوره. الصق الملخص التالي في أداة المراجعة لمعرفة ما بقي منه.'],
+    fr: ['Passer à l’audit de transmission', 'Phrases à transférer : {n}. Ignorées : {s}.', 'Transférez le contexte final et les phrases présentes mot pour mot sur une de ses lignes. Collez le résumé suivant dans l’audit pour vérifier ce qui reste.'],
+    de: ['Weiter zur Übergabeprüfung', 'Zu übernehmende Wortfolgen: {n}. Übersprungen: {s}.', 'Übernimm den finalen Modellkontext und die Wortfolgen, die dort wörtlich in einer Zeile stehen. Füge die nächste Zusammenfassung in der Übergabeprüfung ein.'],
+    zh: ['继续检查上下文交接', '将带入的短语：{n}。跳过：{s}。', '带入模型最终上下文及在其任一行逐字出现的短语。将下一份摘要粘贴到交接检查中，查看保留了哪些信息。'],
+    hi: ['संदर्भ सौंपने की जाँच पर जाएँ', 'साथ जाने वाले वाक्यांश: {n}। छोड़े गए: {s}।', 'मॉडल का अंतिम संदर्भ और उसकी किसी एक पंक्ति में ठीक वैसे ही मौजूद वाक्यांश साथ ले जाएँ। आगे क्या बचा, यह देखने के लिए अगला सारांश जाँच में चिपकाएँ।'],
+    ko: ['인수인계 점검으로 계속', '가져올 구절: {n}개. 제외: {s}개.', '모델의 최종 컨텍스트와 그 안의 한 줄에 그대로 있는 구절을 가져옵니다. 다음 요약을 점검 도구에 붙여넣고 무엇이 남았는지 확인하세요.']
+  };
   const demos = {
     "en": [
       "Return within 14 days.",
@@ -46,18 +56,35 @@
       "기프트 카드는 제외됩니다."
     ]
   };
-  root.DevRagUI = (lang, el) => {
+  root.DevRagUI = (lang, el, openHandoff) => {
     const s = translations[lang] || translations.en, api = root.DevRagEvidence;
     const ids = ['rag-evidence-source','rag-evidence-chunks','rag-evidence-context','rag-evidence-pins'];
     const inputs = ids.map((id, i) => el('textarea', { id, class: 'dt', dir: i === 1 ? 'ltr' : 'auto', rows: 4, maxlength: api.MAX, spellcheck: 'false', autocomplete: 'off' }));
     const live = el('p', { class: 'muted', role: 'status' }), results = el('div', { id: 'rag-evidence-results' });
     const codes = ['source','notRetrieved','finalOnly','lost','present'];
-    const clear = () => { live.textContent = ''; results.replaceChildren(); };
+    const next = nextLabels[lang] || nextLabels.en;
+    const explanation = el('p', { class: 'muted', id: 'rag-handoff-explanation' });
+    const continueButton = el('button', { id: 'rag-handoff-continue', type: 'button', text: next[0], 'aria-describedby': explanation.id });
+    const workflow = el('div', { id: 'rag-handoff-workflow' }, [el('div', { class: 'dtrow' }, [continueButton]), explanation]);
+    let transfer;
+    continueButton.addEventListener('click', () => {
+      if (transfer) openHandoff(transfer.context, transfer.pins);
+    });
+    const clear = () => {
+      live.textContent = ''; results.replaceChildren();
+      transfer = null; workflow.hidden = true; continueButton.disabled = true;
+    };
+    clear();
     function run() {
       clear();
       const outcome = api.audit(...inputs.map(i => i.value));
       if (outcome.error) { live.textContent = s[{required:15,chunks:16,size:17,duplicates:18}[outcome.error]]; return; }
       live.textContent = codes.map((code, i) => [s[8+i], outcome.rows.filter(r => r.status === code).length]).filter(pair => pair[1]).map(([label, count]) => label + ': ' + count.toLocaleString(lang)).join(' · ');
+      const context = inputs[2].value, pins = api.handoffPins(context, outcome.rows);
+      transfer = pins.length ? { context, pins } : null;
+      continueButton.disabled = !transfer;
+      explanation.textContent = next[1].replace('{n}', pins.length.toLocaleString(lang)).replace('{s}', (outcome.rows.length - pins.length).toLocaleString(lang)) + ' ' + next[2];
+      workflow.hidden = false;
       results.appendChild(el('ol', {}, outcome.rows.map(row => el('li', {}, [
         el('strong', { text: s[8 + codes.indexOf(row.status)] }), el('blockquote', { dir: 'auto', text: row.pin }),
         el('div', { class: 'muted', text: s[13] + ': ' + (row.ranks.map(n => n.toLocaleString(lang)).join(', ') || '∅') })
@@ -71,6 +98,6 @@
       inputs[3].value = pins.join('\n'); run();
     }
     inputs.forEach(input => input.addEventListener('input', clear));
-    return [el('h2', { text:s[0] }), el('p', { text:s[1] }), ...inputs.flatMap((input, i) => [el('label', {class:'rag-evidence-label', for:ids[i], text:s[2+i]}),input]), el('div', {class:'dtrow'}, [el('button',{id:'rag-evidence-run',type:'button',text:s[6],onclick:run}), el('button',{id:'rag-evidence-demo',type:'button',text:s[7],onclick:example})]),el('p',{class:'muted',text:s[14]}),live,results];
+    return [el('h2', { text:s[0] }), el('p', { text:s[1] }), ...inputs.flatMap((input, i) => [el('label', {class:'rag-evidence-label', for:ids[i], text:s[2+i]}),input]), el('div', {class:'dtrow'}, [el('button',{id:'rag-evidence-run',type:'button',text:s[6],onclick:run}), el('button',{id:'rag-evidence-demo',type:'button',text:s[7],onclick:example})]),el('p',{class:'muted',text:s[14]}),live,workflow,results];
   };
 })(window);

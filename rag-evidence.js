@@ -21,6 +21,11 @@
       return { pin, status, ranks };
     }) };
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { audit };
-  else root.DevRagEvidence = { audit, MAX };
+  // The handoff audit checks each line literally, unlike the whitespace-normalized RAG audit.
+  function handoffPins(context, rows) {
+    const contextLines = context.split(/\r\n|\r|\n/);
+    return rows.map(row => row.pin).filter(pin => contextLines.some(line => line.includes(pin)));
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { audit, handoffPins };
+  else root.DevRagEvidence = { audit, handoffPins, MAX };
 })(typeof window === 'undefined' ? globalThis : window);
