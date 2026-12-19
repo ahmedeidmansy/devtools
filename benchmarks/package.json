@@ -1,0 +1,9 @@
+{
+  "name": "devtools-benchmarks",
+  "private": true,
+  "scripts": { "bench": "node devtools.bench.mjs" },
+  "devDependencies": {
+    "@codspeed/tinybench-plugin": "6.1.1",
+    "tinybench": "6.2.5"
+  }
+}
